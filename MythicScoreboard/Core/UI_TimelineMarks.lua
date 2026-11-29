@@ -474,7 +474,9 @@ local function DrawLiveHead(strip, c, prevT, liveSeg)
         local last = 0
         strip:SetScript("OnUpdate", function()
             local now = GetTime()
-            if now - last >= 0.1 then
+            -- (four times a second: the clock shows whole seconds, and the
+            -- head moves under a pixel a second on a long run)
+            if now - last >= 0.25 then
                 last = now
                 if strip.UpdateLive then strip.UpdateLive(run, totalDur) end
             end
