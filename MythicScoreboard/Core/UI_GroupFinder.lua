@@ -495,6 +495,68 @@ local function PaintChips(f, hidden)
     f.clear:SetShown(any)
 end
 
+-- The dungeon list under the Dungeons button: All dungeons, then each one
+-- (highest first, its levels coloured by how they fit you). A click puts
+-- its name in the search and searches for it.
+local PICK_W, PICK_ROW = 300, 22
+function UI.BuildDungeonPicker(f, anchor)
+    local d = CreateFrame("Frame", nil, f)
+    d:SetFrameStrata("FULLSCREEN_DIALOG")
+    d:SetSize(PICK_W, 380)
+    d:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+    UI.BuildChrome(d, 20)
+    d:EnableMouse(true)
+    d.list = UI.MakeScrollFrame(d)
+    d.list:SetPoint("TOPLEFT", 4, -6); d.list:SetPoint("BOTTOMRIGHT", 6, 6)
+    local content = d.list.scrollContent
+    content:SetWidth(PICK_W - 12)
+    d.rows = {}
+    local function Pick(name)
+        d:Hide()
+        f.searchBox:SetText(name or "")
+        f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+        f.refresh:GetScript("OnClick")(f.refresh)
+    end
+    function d.Fill()
+        local list = { { all = true, name = L["All dungeons"] } }
+        for _, x in ipairs(MS:ListableDungeons()) do list[#list + 1] = x end
+        for i, x in ipairs(list) do
+            local r = d.rows[i]
+            if not r then
+                r = Btn(content); r:SetSize(PICK_W - 16, PICK_ROW)
+                r:SetPoint("TOPLEFT", 2, -(i - 1) * PICK_ROW)
+                r.hover = Solid(r, "BACKGROUND", 0, 1, 1, 1, 0.06); r.hover:SetAllPoints(); r.hover:Hide()
+                r.t = Text(r, "medium", 13, P.ivory); r.t:SetPoint("LEFT", 8, 0)
+                r.lv = Text(r, "medium", 12, P.ash, "RIGHT"); r.lv:SetPoint("RIGHT", -8, 0)
+                r:SetScript("OnEnter", function(self) self.hover:Show() end)
+                r:SetScript("OnLeave", function(self) self.hover:Hide() end)
+                d.rows[i] = r
+            end
+            r.t:SetText(x.name)
+            r.lv:SetText(x.lo and (x.lo == x.hi and tostring(x.lo) or _fmt("%d-%d", x.lo, x.hi)) or "")
+            local fc = FIT_COL[x.fit] or P.ash
+            r.lv:SetTextColor(fc[1], fc[2], fc[3])
+            local name = (not x.all) and x.name or nil
+            r:SetScript("OnClick", function() Pick(name) end)
+            r:Show()
+        end
+        for i = #list + 1, #d.rows do d.rows[i]:Hide() end
+        content:SetHeight(#list * PICK_ROW)
+        d.list.UpdateRange()
+    end
+    d:SetScript("OnShow", function(self)
+        self.Fill()
+        pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN")
+    end)
+    d:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+    -- A click anywhere else closes it.
+    d:SetScript("OnEvent", function(self)
+        if not self:IsMouseOver() and not anchor:IsMouseOver() then self:Hide() end
+    end)
+    d:Hide()
+    return d
+end
+
 -- ── Who wants in (a row) ───────────────────────────────────────────────────
 local REQ_H = 66
 local FRIEND_COL, GUILD_COL = { 0.51, 0.77, 1 }, { 0.25, 1, 0.25 }
@@ -737,6 +799,14 @@ local function BuildFind(f)
         end)
     end)
     sbx:SetWidth(280)
+    -- Beside it: every dungeon in a list; picking one searches for it.
+    f.pick = Button(pg, L["Dungeons"])
+    f.pick:SetHeight(24); f.pick:SetPoint("LEFT", sbx, "RIGHT", 8, 0)
+    f.pick.Label(L["Dungeons"] .. "  v", 96)
+    f.pick:SetScript("OnClick", function(self)
+        f.picker = f.picker or UI.BuildDungeonPicker(f, self)
+        f.picker:SetShown(not f.picker:IsShown())
+    end)
     -- The filters, as chips; how many groups and when searched, on the right.
     BuildChips(f, pg, -52)
     f.filtersLine = Text(pg, "medium", 12, P.ash, "RIGHT"); f.filtersLine:SetPoint("TOPRIGHT", -PAD, -56)
@@ -1164,6 +1234,7 @@ function UI.ShowGroupPage(key)
     local f = frame
     if not f then return end
     f.page = key
+    if f.picker then f.picker:Hide() end
     for k, pg in pairs(f.pages) do pg:SetShown(k == key) end
     for _, e in ipairs(NAV) do f.nav[e.key].Set(e.key == key) end
     if key == "find" then UI.RefreshGroupFinder()
