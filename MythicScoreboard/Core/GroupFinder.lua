@@ -125,16 +125,58 @@ local function Records()
 end
 
 -- Roughly how long to get to a dungeon's entrance, in seconds (the
--- directions' own estimate): worked out once a minute per dungeon (it's a
--- route search), or when you've moved on a good way.
-local travelCache = {}
+-- directions' own estimate). A route search takes a millisecond or two, and
+-- a list can hold thirty dungeons, so they're never all worked out at once:
+-- each is asked for when its group is drawn, worked out a few at a time
+-- over the next frames, and kept for two minutes or until you've moved a
+-- couple of hundred yards. Until then the last known time is shown (or none).
+local travelCache, travelQueue, travelQueued = {}, {}, {}
+local TRAVEL_KEEP = 120
+local function Bucket(here) return here and _fmt("%s:%d:%d", tostring(here.c), (here.x or 0) * 50, (here.y or 0) * 50) end
 local function TravelSecs(dungeon, here)
-    local key = dungeon and here and _fmt("%s:%s:%.2f:%.2f", dungeon, tostring(here.c), here.x, here.y)
-    local hit = dungeon and travelCache[dungeon]
-    if hit and hit.key == key and GetTime() - hit.at < 60 then return hit.secs or nil end
-    local secs = MS._GroupTravelNow(dungeon, here)
-    if dungeon then travelCache[dungeon] = { key = key, at = GetTime(), secs = secs or false } end
-    return secs
+    if not (dungeon and here) then return nil end
+    local key, hit = Bucket(here), travelCache[dungeon]
+    if hit and hit.key == key and GetTime() - hit.at < TRAVEL_KEEP then return hit.secs or nil end
+    if not travelQueued[dungeon] then
+        travelQueued[dungeon] = true
+        travelQueue[#travelQueue + 1] = { dungeon = dungeon, here = here, key = key }
+    end
+    return hit and hit.secs or nil
+end
+-- The queue, worked through a little each frame (about 3 ms at most).
+local travelWorker = CreateFrame("Frame", nil, UIParent)
+travelWorker:SetScript("OnUpdate", function()
+    if #travelQueue == 0 then return end
+    local clock = G("debugprofilestop")
+    local t0 = clock and clock()
+    repeat
+        local job = table.remove(travelQueue, 1)
+        travelQueued[job.dungeon] = nil
+        local secs = MS._GroupTravelNow(job.dungeon, job.here)
+        travelCache[job.dungeon] = { key = job.key, at = GetTime(), secs = secs or false }
+    until #travelQueue == 0 or not t0 or clock() - t0 > 3
+    if #travelQueue == 0 and MS.OnGroupTravel then MS.OnGroupTravel() end
+end)
+-- A group's travel time (asked for when it's drawn).
+function MS:GroupTravel(g)
+    if not (g and g.dungeon) then return nil end
+    local c, x, y
+    if MS.PlayerSpot then c, x, y = MS:PlayerSpot() end
+    g.travel = TravelSecs(g.dungeon, x and { c = c, x = x, y = y })
+    return g.travel
+end
+function MS._GroupTravelReset() travelCache, travelQueue, travelQueued = {}, {}, {} end
+function MS._GroupTravelPending() return #travelQueue end
+
+-- How far, as the crow flies (for the order: cheap, and doesn't wait for
+-- routes): on another continent, a long way.
+local function Distance(dungeon, here)
+    local e = dungeon and Entrance(dungeon)
+    if not (e and here and MS.OnContinent) then return nil end
+    local c, x, y = MS:OnContinent(e.map, e.x, e.y)
+    if not c then return nil end
+    if c ~= here.c then return 10 end
+    return math.sqrt((x - here.x) ^ 2 + (y - here.y) ^ 2)
 end
 function MS._GroupTravelNow(dungeon, here)
     local e = dungeon and Entrance(dungeon)
@@ -270,7 +312,7 @@ local function ReadListing(C, id, ctx, anyActivity)
     g.full = #g.open == 0
     g.fit = MS.LevelFit(g.lo, g.hi, ctx.level)
     g.atLimit, g.nextFree = AtLimit(g.dungeon)
-    g.travel = TravelSecs(g.dungeon, ctx.here)
+    g.dist = Distance(g.dungeon, ctx.here)
     local rec = g.dungeon and ctx.records[g.dungeon]
     g.record = rec and { clears = rec.cleared or 0, best = rec.best, runs = rec.runs or 0 } or { clears = 0, runs = 0 }
     g.needsMe = false
@@ -409,7 +451,7 @@ function MS:GroupFinderList(all, query)
         local fa, fb = FIT_RANK[a.fit] or 4, FIT_RANK[b.fit] or 4
         if fa ~= fb then return fa < fb end
         if a.needsMe ~= b.needsMe then return a.needsMe end
-        local ta, tb = a.travel or 1e9, b.travel or 1e9
+        local ta, tb = a.dist or 1e9, b.dist or 1e9
         if ta ~= tb then return ta < tb end
         return (a.age or 0) < (b.age or 0)
     end)

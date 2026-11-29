@@ -482,6 +482,26 @@ check("the key: given back when turned off", next(overrides) == nil)
 f.gameWindow:GetScript("OnClick")(f.gameWindow)
 check("game's window: ours closes", not f._shown)
 MS:ShowGroupFinder()
+-- Travel times: never all at once; a few a frame, then the rows redrawn.
+MS._GroupTravelReset()
+local routes, now0 = 0, MS._GroupTravelNow
+MS._GroupTravelNow = function() routes = routes + 1; return 240 end
+local spot0 = MS.PlayerSpot
+MS.PlayerSpot = function() return 1414, 0.5, 0.5 end
+f.listings = nil; f.nav.find:GetScript("OnClick")(f.nav.find)
+check("travel: none worked out while drawing", routes == 0 and MS._GroupTravelPending() > 0, routes)
+local redrawn = false
+local hook0 = MS.OnGroupTravel
+MS.OnGroupTravel = function() redrawn = true; hook0() end
+for _ = 1, 20 do for _, w in ipairs(M.allFrames) do
+    if w._scripts and w._scripts.OnUpdate and w ~= f and w._parent == UIParent then pcall(w._scripts.OnUpdate, w, 0.016) end
+end end
+check("travel: worked out over the next frames, then redrawn", MS._GroupTravelPending() == 0 and routes > 0 and redrawn, routes)
+check("travel: shown", rowOf(11) and rowOf(11).sub._text:find("away"), rowOf(11) and rowOf(11).sub._text)
+local before = routes
+f.listings = nil; UI.RefreshGroupFinder()
+check("travel: kept, not worked out again", routes == before and MS._GroupTravelPending() == 0)
+MS._GroupTravelNow, MS.PlayerSpot, MS.OnGroupTravel = now0, spot0, hook0
 -- The dump.
 local dump = MS:GroupFinderDump()
 check("dump: functions and a listing's shape", #dump.funcs >= 4 and dump.results == 5 and type(dump.info) == "table")

@@ -157,7 +157,8 @@ local function Sub(g)
     if g.leader and not g.solo then parts[#parts + 1] = Short(g.leader) end
     if g.playstyle then parts[#parts + 1] = g.playstyle end
     parts[#parts + 1] = Ago((g.age or 0) + GetTime() - (g.seenAt or GetTime()))
-    if g.travel then parts[#parts + 1] = _fmt(L["~%s away"], MS.MinutesFrom(g.travel)) end
+    local travel = MS:GroupTravel(g)
+    if travel then parts[#parts + 1] = _fmt(L["~%s away"], MS.MinutesFrom(travel)) end
     -- What the addon knows: your blacklist, your limit, people you know, your record.
     if #(g.blacklisted or {}) > 0 then parts[#parts + 1] = Coloured(_fmt(L["On your blacklist: %s"], Short(g.blacklisted[1])), RED) end
     if g.atLimit then
@@ -922,7 +923,13 @@ end
 -- (older name: the listing page in place of the groups, or back)
 function UI.ShowListPage(on) UI.ShowGroupPage(on and "listing" or "find") end
 
--- New requests: the sidebar's count, and the pages showing them.
+-- Travel times worked out (a few each frame): the rows redrawn with them.
+MS.OnGroupTravel = function()
+    local f = frame
+    if f and f:IsShown() and f.page == "find" then UI.RefreshGroupFinder() end
+end
+
+-- New requests: the header's count, and the pages showing them.
 MS.OnGroupRequests = function()
     PaintFloat()
     local f = frame
@@ -984,7 +991,8 @@ local function Build()
             self.status = L["No results yet"]
             MS.Say(L["The search didn't go through. Try Refresh again."])
         else
-            self.listings, self.searchedAt, self.status = nil, time(), nil
+            -- (noted as seen, so the once-a-second check doesn't read it all again)
+            self.listings, self.searchedAt, self.status, self.mark = nil, time(), nil, MS:GroupResultsMark()
         end
         if self:IsShown() then UI.RefreshGroupFinder() end
     end)
