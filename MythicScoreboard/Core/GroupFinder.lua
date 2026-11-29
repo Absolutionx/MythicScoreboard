@@ -431,6 +431,16 @@ local FIT_RANK = { fits = 0, stretch = 1, high = 2, low = 3 }
 -- you can play, close by, newest; those you can't join this hour last.
 -- Whether a listing fits what's typed in the search box: its dungeons, or
 -- the leader's name (any part, any case, punctuation ignored).
+-- Which of a listing's dungeons the search names (to show that one first), or nil.
+function MS.GroupMatchedActivity(g, query)
+    local q = Flat(query)
+    if q == "" then return nil end
+    for _, a in ipairs(g.activities or {}) do
+        if Flat(a.name):find(q, 1, true) then return a end
+    end
+    return nil
+end
+
 function MS.GroupMatches(g, query)
     local q = Flat(query)
     if q == "" then return true end

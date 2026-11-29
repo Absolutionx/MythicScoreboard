@@ -495,6 +495,9 @@ check("names a dungeon: Enter to search for it", f.filtersLine._text:find("Enter
 f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
 check("Enter: the game asked for that dungeon alone", sent and #sent[7] == 1 and sent[7][1] == 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+f.searchBox:SetText("scholo"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+check("another dungeon typed: the last one's groups not filtered, how to search it instead",
+    #f.shown == 0 and f.empty._shown and f.empty._text:find("Enter"), f.empty._text)
 f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
 check("cleared: Refresh for every dungeon", f.filtersLine._text:find("every dungeon"), f.filtersLine._text)
 f.searchBox:SetText("Corvan"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)

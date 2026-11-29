@@ -267,7 +267,10 @@ local function Paint(c, g, open)
     c:SetAlpha(g.atLimit and 0.55 or 1)
     local fc = #(g.blacklisted or {}) > 0 and RED or (FIT_COL[g.fit] or P.ash)
     c.fit:SetColorTexture(fc[1], fc[2], fc[3], 1)
-    local title = g.name
+    -- (searching for a dungeon: the one it names, when the listing has several)
+    local f = frame
+    local hit = f and f.searchBox and MS.GroupMatchedActivity(g, f.searchBox:GetText())
+    local title = hit and hit.name or g.name
     if g.solo then title = title .. "  " .. Coloured(L["looking for a group"], P.ash) end
     if #(g.activities or {}) > 1 then title = title .. "  " .. Coloured(_fmt(L["+%d more"], #g.activities - 1), P.ash) end
     c.title:SetText(title)
@@ -555,6 +558,8 @@ local function BuildFind(f)
         local how, narrowed = MS:GroupFinderSearch(text)
         f.searchHow = how
         f.narrowedTo = narrowed and text or nil
+        local _, ids = MS:GroupSearchIDs(text)
+        f.narrowedIDs = narrowed and table.concat(ids, ",") or nil
         if not how then
             f.searching, f.status = false, L["No results yet"]
             MS.Say(L["The search didn't go through. Try Refresh again."])
@@ -1146,7 +1151,13 @@ function UI.RefreshGroupFinder()
     UI.PaintHeaderLine()
     -- Read from the game once per search; filters work on what was read.
     f.listings = f.listings or MS:GroupListings()
-    local list, total, hidden = MS:GroupFinderList(f.listings, f.searchBox:GetText())
+    local text = f.searchBox:GetText()
+    local list, total, hidden = MS:GroupFinderList(f.listings, text)
+    -- A dungeon typed other than the one last searched for alone: what's
+    -- loaded is another dungeon's, so nothing's shown but how to search it.
+    local _, ids, names = MS:GroupSearchIDs(text)
+    local other = names and f.narrowedIDs and table.concat(ids, ",") ~= f.narrowedIDs
+    if other then list, hidden = {}, 0 end
     local found = f.searchedAt and _fmt(L["%d dungeon groups, searched at %s"], total, MS.ClockTime(f.searchedAt))
         or _fmt(L["%d dungeon groups"], total)
     f.foundLine = found
@@ -1172,7 +1183,8 @@ function UI.RefreshGroupFinder()
     f.content:SetHeight(_max(1, y))
     f.scroll.UpdateRange()
     f.empty:SetShown(#list == 0 and f.page == "find")
-    f.empty:SetText(total == 0 and L["No groups yet. Click Refresh to search."]
+    f.empty:SetText(other and L["Press Enter to search for this dungeon."]
+        or total == 0 and L["No groups yet. Click Refresh to search."]
         or L["No groups match your filters."])
     f.shown = { unpack(list, 1, n) }                          -- (for tests)
 end
