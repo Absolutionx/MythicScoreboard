@@ -575,7 +575,7 @@ local function BuildFind(f)
             end
         end)
     end)
-    sbx:SetPoint("RIGHT", f.refresh, "LEFT", -8, 0)
+    sbx:SetWidth(280)
     -- The filters, as chips; how many groups and when searched, on the right.
     BuildChips(f, pg, -52)
     f.filtersLine = Text(pg, "medium", 12, P.ash, "RIGHT"); f.filtersLine:SetPoint("TOPRIGHT", -PAD, -56)
