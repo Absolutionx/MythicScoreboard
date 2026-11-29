@@ -42,6 +42,7 @@ Core\Bootstrap.lua
 Core\RunStats.lua
 Data\ForeverDungeons.lua
 Data\ForeverTravel.lua
+Data\ForeverPlaces.lua
 Data\ForeverBossNpcs.lua
 Data\ForeverEncounters.lua
 Core\Forever.lua

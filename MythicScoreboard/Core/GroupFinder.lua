@@ -1082,13 +1082,22 @@ function MS:WhoFor(name)
     if w and not w.pending and GetTime() - (w.at or 0) > 600 then return nil end
     return w
 end
+-- (the game answers a /who only every few seconds: one sooner comes back
+-- empty, so the buttons wait it out, and say how long)
+local WHO_GAP, lastWho = 5, -100
+function MS:WhoReadyIn()
+    local left = WHO_GAP - (GetTime() - lastWho)
+    return left > 0 and math.ceil(left) or 0
+end
 function MS:WhoLookup(name, r)
     local FL = G("C_FriendList")
     if not (name and FL and FL.SendWho) then return false end
-    if whoFor and GetTime() - whoFor.at < 5 then
-        MS.Say(L["Wait a moment: the last /who isn't back yet."])
+    local wait = self:WhoReadyIn()
+    if wait > 0 then
+        MS.Say(_fmt(L["Who is ready again in %d s."], wait))
         return false
     end
+    lastWho = GetTime()
     if FL.SetWhoToUi then pcall(FL.SetWhoToUi, true) end
     local shown = {}
     for _, wn in ipairs(WHO_WINDOWS) do
@@ -1168,7 +1177,7 @@ end
 -- dungeon's entrance, in seconds: from the middle of the zone, by the
 -- directions' own estimate (your flight paths, not theirs: a rough idea).
 -- nil when the zone isn't known; 0 when it's the dungeon itself.
-local zoneMaps, zoneTravel = nil, {}
+local zoneMaps, zoneTravel, placesFlat = nil, {}, nil
 local function ZoneMap(zone)
     if not zoneMaps then
         zoneMaps = {}
@@ -1182,7 +1191,14 @@ local function ZoneMap(zone)
             end
         end
     end
-    return zone and zoneMaps[Flat(zone)]
+    if not zone then return nil end
+    -- (a town or named area: the zone it's in, from the shipped list)
+    local places = MS.ForeverData and MS.ForeverData.PLACES
+    if places and not placesFlat then
+        placesFlat = {}
+        for name, map in pairs(places) do placesFlat[Flat(name)] = map end
+    end
+    return (placesFlat and placesFlat[Flat(zone)]) or zoneMaps[Flat(zone)]
 end
 function MS:TravelFromZone(zone, dungeon)
     if not (zone and dungeon) then return nil end
@@ -1197,6 +1213,7 @@ function MS:TravelFromZone(zone, dungeon)
     zoneTravel[key] = secs or false
     return secs
 end
+MS._GroupZoneMap = ZoneMap                 -- for tests
 function MS._GroupZoneReset() zoneMaps, zoneTravel = nil, {} end
 
 -- ── Trying it out: /sb groups test ─────────────────────────────────────────

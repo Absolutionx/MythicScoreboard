@@ -155,6 +155,16 @@ end
 -- ── Find a group: one line per group ───────────────────────────────────────
 -- Who leads it: the listing's leader, or (when the game hasn't said yet)
 -- the member marked as leader, or the first one.
+-- Who buttons say how long until the next /who (the game allows one every few seconds).
+UI.whoButtons = setmetatable({}, { __mode = "k" })
+function UI.PaintWhoButtons()
+    local wait = MS:WhoReadyIn()
+    local label = wait > 0 and _fmt(L["%d s"], wait) or L["Who"]
+    for b in pairs(UI.whoButtons) do
+        if b:IsVisible() and b.label:GetText() ~= label then b.Label(label, 52) end
+    end
+end
+
 -- What /who said about someone, and how far that is from a dungeon.
 function UI.WhereLine(w, dungeon)
     if not w then return "" end
@@ -334,7 +344,7 @@ local function Paint(c, g, open)
             m.level:SetText(who.level and tostring(who.level) or "")
             m.name:Show(); m.level:Show()
             if not m.who then
-                m.who = Button(c, L["Who"]); m.who:SetSize(52, 20)
+                m.who = Button(c, L["Who"]); m.who:SetSize(52, 20); UI.whoButtons[m.who] = true
                 m.where = Text(c, "medium", 12, P.ash); m.where:SetWidth(LIST_W - 360); m.where:SetWordWrap(false)
             end
             m.who:ClearAllPoints(); m.who:SetPoint("TOPLEFT", x + 250, yy + 3)
@@ -504,7 +514,7 @@ local function MakeRequestRow(parent, w)
     end)
     r.b1:HookScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
     r.b2 = Button(r, L["Message"]); r.b2:SetPoint("RIGHT", r.b1, "LEFT", -6, 0)
-    r.who = Button(r, L["Who"]); r.who:SetPoint("RIGHT", r.b2, "LEFT", -6, 0)
+    r.who = Button(r, L["Who"]); r.who:SetPoint("RIGHT", r.b2, "LEFT", -6, 0); UI.whoButtons[r.who] = true
     r.x = Box(Btn(r), true); r.x:SetSize(24, 24); r.x:SetPoint("RIGHT", r.who, "LEFT", -6, 0)
     -- (the whole box, centred both ways: the letter sits in the middle)
     local xt = Text(r.x, "semibold", 12, P.ash, "CENTER"); xt:SetAllPoints(); xt:SetText("x")
@@ -586,7 +596,7 @@ local function FillRequestRow(row, q)
         row.b2:SetScript("OnClick", function() MS:GroupRequestAnswer(q, false) end)
     end
     row.about:SetText(About(q))
-    row.who.Label(L["Who"], 52)
+    row.who.Label(MS:WhoReadyIn() > 0 and _fmt(L["%d s"], MS:WhoReadyIn()) or L["Who"], 52)
     row.who:SetScript("OnClick", function() MS:GroupRequestWho(q) end)
     -- (x: an invite or ask to join turned down, as Decline; anything else just cleared)
     row.x:SetScript("OnClick", function()
@@ -1222,7 +1232,7 @@ local function Build()
     f:SetScript("OnUpdate", function(self, elapsed)
         tick, fill = tick + (elapsed or 0), fill + (elapsed or 0)
         -- Names still on their way: looked for a few times a second.
-        if fill >= 0.2 then fill = 0; UI.FillPartialCards() end
+        if fill >= 0.2 then fill = 0; UI.FillPartialCards(); UI.PaintWhoButtons() end
         if tick < 1 then return end
         tick = 0
         UI.PaintHeaderLine()

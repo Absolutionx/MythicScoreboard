@@ -125,6 +125,7 @@ check("member Who: asks the game", sentWho == 'n-"Sefira"', sentWho)
 results = { { fullName = "Sefira", level = 23, area = "Silverpine Forest", filename = "ROGUE" } }
 M.Fire("WHO_LIST_UPDATE"); M.RunTimers(1)
 sfk = rowOf(11)
+check("member Who: a subzone placed in its zone", MS._GroupZoneMap("Haldarr Encampment") == 1447 and MS._GroupZoneMap("Lost Rigger Cove") == 1446)
 check("member Who: where, and how far from the dungeon", sfk.members[3].where._text:find("Silverpine Forest")
     and sfk.members[3].where._text:find("5 min"), sfk.members[3].where._text)
 MS.TravelFromZone = tz0
@@ -556,6 +557,11 @@ check("row: friend tag and what's known", row.tags._text:find("Friend") and row.
 local gameLFG = CreateFrame("Frame", "SomePeopleTab", UIParent); gameLFG:Hide()
 gameLFG:RegisterEvent("WHO_LIST_UPDATE")
 gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
+-- (one /who every few seconds: a second straight after is held, and said)
+whoSent = nil
+row.who:GetScript("OnClick")(row.who)
+check("Who: too soon after the last, held and said", whoSent == nil and M.printed[#M.printed]:find("ready again"), M.printed[#M.printed])
+M.now = M.now + 6
 row.who:GetScript("OnClick")(row.who)
 check("Who: asks the game", whoSent == 'n-"Ally"' and row.about._text:find("/who"), whoSent)
 whoResults = { { fullName = "Ally-Realm", fullGuildName = "Night Watch", level = 58, area = "Orgrimmar", filename = "ROGUE" } }
