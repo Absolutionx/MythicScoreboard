@@ -546,9 +546,23 @@ function MS._GroupResetSearch() dungeonSearch = nil end
 -- Which dungeons to ask for: all of them, or with "Fits my level" on, only
 -- those in reach (the game sends at most a couple of hundred groups a
 -- search, so asking for fewer leaves room for the ones that matter).
-function MS:GroupSearchIDs()
+-- With something typed that names dungeons ("strat", "dire maul"): only
+-- those (the game sends at most a couple of hundred groups a search, so
+-- asking for one dungeon gets all of its groups, as the game's window does).
+-- Returns the category, the activities, and whether it's narrowed by what's typed.
+function MS:GroupSearchIDs(query)
     local ds = DungeonSearch()
     if not ds then return nil end
+    local q = Flat(query)
+    if q ~= "" then
+        local ids = {}
+        for _, id in ipairs(ds.ids) do
+            local a = Activity(id)
+            local info = a and a.info or {}
+            if (a and Flat(a.name):find(q, 1, true)) or Flat(R(info.fullName)):find(q, 1, true) then ids[#ids + 1] = id end
+        end
+        if #ids > 0 then return ds.category, ids, true end
+    end
     if not self:GetGroupFilter("fitsMe") then return ds.category, ds.ids end
     local level, ids = UnitLevel("player") or 0, {}
     for _, id in ipairs(ds.ids) do
@@ -563,10 +577,10 @@ end
 -- the way the game's own window asks: category, no filters, no language
 -- choice, not cross-faction, then the activities. If the game won't take
 -- that, its own window's Refresh (whatever's picked there). Returns how.
-function MS:GroupFinderSearch()
+function MS:GroupFinderSearch(query)
     local C = LFG()
-    local cat, ids = self:GroupSearchIDs()
-    if cat and C and C.Search and pcall(C.Search, cat, 0, 0, nil, false, nil, ids) then return "direct" end
+    local cat, ids, narrowed = self:GroupSearchIDs(query)
+    if cat and C and C.Search and pcall(C.Search, cat, 0, 0, nil, false, nil, ids) then return "direct", narrowed end
     local b = Browse()
     local btn = b and b.RefreshButton
     if btn and btn.Click and pcall(btn.Click, btn) then return "game" end

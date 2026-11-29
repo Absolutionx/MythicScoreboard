@@ -486,6 +486,24 @@ nl.signUp:GetScript("OnEnter")(nl.signUp); nl.signUp:GetScript("OnLeave")(nl.sig
 local e = nl.signUp._lit[1]
 check("hovered: the bronze edge kept", e._color and math.abs(e._color[1] - UI.P.bronze[1]) < 0.01, e._color and e._color[1])
 RES[21] = nil; f.opened = nil; MS:SetGroupFilter("fitsMe", true); f.listings = nil; UI.RefreshGroupFinder()
+-- Typing a dungeon: Enter searches the game for that dungeon alone.
+f.nav.find:GetScript("OnClick")(f.nav.find)
+local sent
+C_LFGList.Search = function(...) sent = { ... } end
+f.searchBox:SetText("shadowfang"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+check("names a dungeon: Enter to search for it", f.filtersLine._text:find("Enter"), f.filtersLine._text)
+f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
+check("Enter: the game asked for that dungeon alone", sent and #sent[7] == 1 and sent[7][1] == 1, sent and #sent[7])
+f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+check("cleared: Refresh for every dungeon", f.filtersLine._text:find("every dungeon"), f.filtersLine._text)
+f.searchBox:SetText("Corvan"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+sent = nil
+f.refresh:GetScript("OnClick")(f.refresh)
+check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
+f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+C_LFGList.Search = nil; M.RunTimers(6)
 -- Ways in: the floating button, and the game's Looking For Group key.
 check("floating button: off by default", UI._GroupFloat() == nil and not MS:GetGroupButton())
 MS:SetGroupButton(true)

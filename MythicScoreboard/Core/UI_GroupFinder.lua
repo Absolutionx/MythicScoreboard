@@ -521,12 +521,24 @@ local function BuildFind(f)
     local hint = Text(sbx, "medium", 12, P.ash2 or P.ash); hint:SetPoint("LEFT", 24, 0)
     hint:SetText(L["Search dungeons or leaders"])
     sbx:SetScript("OnTextChanged", function(self)
-        hint:SetShown(self:GetText() == "")
+        local text = self:GetText()
+        hint:SetShown(text == "")
         f.limit = PAGE
+        -- Names a dungeon: the last search may not hold all its groups; Enter
+        -- (or Refresh) asks the game for that dungeon alone.
+        if not f.searching then
+            local _, _, narrowed = MS:GroupSearchIDs(text)
+            if narrowed and f.narrowedTo ~= text then f.status = L["Press Enter to search for this"]
+            elseif not narrowed and f.narrowedTo then f.status = L["Refresh to search every dungeon"]
+            else f.status = nil end
+        end
         UI.RefreshGroupFinder()
     end)
     sbx:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
-    sbx:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    sbx:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        f.refresh:GetScript("OnClick")(f.refresh)
+    end)
     f.searchBox = sbx
 
     f.refresh = Button(pg, L["Refresh"], true)
@@ -539,8 +551,10 @@ local function BuildFind(f)
         f.searching = true
         f.status = L["Searching..."]
         UI.RefreshGroupFinder()
-        local how = MS:GroupFinderSearch()
+        local text = f.searchBox:GetText()
+        local how, narrowed = MS:GroupFinderSearch(text)
         f.searchHow = how
+        f.narrowedTo = narrowed and text or nil
         if not how then
             f.searching, f.status = false, L["No results yet"]
             MS.Say(L["The search didn't go through. Try Refresh again."])
