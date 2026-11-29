@@ -41,6 +41,15 @@ if forever then
     check("always a WoW Forever dungeon", bad == nil, bad)
     local okDraw, errDraw = pcall(MS.RefreshOverview, MS); M.RunTimers(2)
     check("the scoreboard draws it", okDraw, errDraw)
+    -- /sb demo 10: a ten-player run of Upper Blackrock Spire, ten in the group.
+    SlashCmdList.MYTHICSCOREBOARD("demo 10"); M.RunTimers(2)
+    local t = MS.displayRun
+    local n = 0
+    for _ in pairs(t.players) do n = n + 1 end
+    check("demo 10: Upper Blackrock Spire", t.wingName == "Upper Blackrock Spire", t.wingName)
+    check("demo 10: ten players", n == 10, n)
+    local okTen, errTen = pcall(MS.RefreshOverview, MS); M.RunTimers(2)
+    check("demo 10: the scoreboard draws it", okTen, errTen)
 else
     check("retail: a key", r.keystoneLevel == 15 and r.dungeonName == "Ara-Kara, City of Echoes")
 end

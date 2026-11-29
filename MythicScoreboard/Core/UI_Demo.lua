@@ -83,8 +83,9 @@ UI.DemoRun = DemoRun          -- (the in-run frame's sample, UI_Compact.lua)
 -- WoW Forever: a finished run of one of its dungeons, picked at random from
 -- the ones near your level (any, with none near), with its own bosses, a
 -- group of the classes it has, numbers to suit the level, and the XP, kills
--- and gold a run gives.
-local function ForeverDemoRun()
+-- and gold a run gives. ten: a ten-player run instead (Upper Blackrock
+-- Spire, the ten-player dungeon), with ten in the group.
+local function ForeverDemoRun(ten)
     local D = MS.ForeverData and MS.ForeverData.DUNGEONS or {}
     local lvl = UnitLevel and UnitLevel("player")
     if MS.IsSecret(lvl) or type(lvl) ~= "number" then lvl = 30 end
@@ -98,6 +99,7 @@ local function ForeverDemoRun()
     local pool = #near > 0 and near or all
     table.sort(pool)
     local name = pool[math.random(math.max(1, #pool))] or "Zul'Farrak"
+    if ten and D["Upper Blackrock Spire"] then name = "Upper Blackrock Spire" end
     local d = D[name] or { levels = { lvl, lvl }, bosses = {} }
 
     local run = MS.NewRunData()
@@ -137,7 +139,14 @@ local function ForeverDemoRun()
         { "Shadestep",   "ROGUE",   "DAMAGER" },
         { "Arrowyn",     "HUNTER",  "DAMAGER" },   -- if one above stayed home
     }
-    -- Five: you and four others (a stand-in of your own class stays home,
+    if ten then
+        for _, g in ipairs({ { "Grimtusk", "WARRIOR", "TANK" }, { "Sunpriest", "PRIEST", "HEALER" },
+                             { "Hexfire", "WARLOCK", "DAMAGER" }, { "Ashbloom", "MAGE", "DAMAGER" },
+                             { "Duskfang", "HUNTER", "DAMAGER" } }) do
+            group[#group + 1] = g
+        end
+    end
+    -- Five (or ten): you and the others (a stand-in of your own class stays home,
     -- or else the spare at the end).
     local home = #group
     for i = 2, #group do

@@ -47,14 +47,16 @@ end
 -- diamonds, your rating gain, the +3/+2/+1 marks, specializations) without
 -- running one. Shown only; never saved to history or stats. The number is
 -- the upgrade it got (0 = over time; 2 if left out). On WoW Forever: a
--- made-up run of one of its own dungeons near your level instead (ForeverDemoRun).
+-- made-up run of one of its own dungeons near your level instead (ForeverDemoRun);
+-- /sb demo 10 there: a ten-player one.
 
 local function DemoCommand(arg)
     local up = tonumber(arg)
     if not (up and DEMO_TIMES[up]) then up = 2 end
     MS:ShowScoreboard()
     if UI.statsOpen then UI.CloseStats() end
-    MS.displayRun = MS.Flavor.progressStats and ForeverDemoRun() or DemoRun(up)
+    -- (/sb demo 10 on WoW Forever: a ten-player run)
+    MS.displayRun = MS.Flavor.progressStats and ForeverDemoRun(arg == "10") or DemoRun(up)
     MS:RefreshOverview()
     MS.Say(MS.Flavor.progressStats and L["A sample run, not saved. Pick a run from history to go back."]
         or L["A sample key, not saved. Pick a run from history to go back."])
