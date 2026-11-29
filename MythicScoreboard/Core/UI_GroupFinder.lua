@@ -495,6 +495,32 @@ local function PaintChips(f, hidden)
     f.clear:SetShown(any)
 end
 
+-- /sb groups trace: every search (the addon's or the game's) and what came
+-- back, said in chat, to see where one goes missing.
+local function Trace(...)
+    if MS._groupTrace then print(_fmt("|cffd4a85aMS trace|r %.1f ", GetTime()) .. _fmt(...)) end
+end
+local function ResultCount()
+    local C = rawget(_G, "C_LFGList")
+    local ok, a, b = pcall(C and C.GetSearchResults or error)
+    local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
+    return #ids
+end
+function MS:GroupTrace()
+    MS._groupTrace = not MS._groupTrace
+    MS.Say(MS._groupTrace and "Group finder trace on: /sb groups trace again to stop." or "Group finder trace off.")
+    local C = rawget(_G, "C_LFGList")
+    if MS._groupTrace and not MS._groupTraceHooked and C and C.Search and hooksecurefunc then
+        MS._groupTraceHooked = true
+        hooksecurefunc(C, "Search", function(cat, _, _, _, _, _, ids)
+            local list = {}
+            for i, id in ipairs(type(ids) == "table" and ids or {}) do if i <= 6 then list[#list + 1] = tostring(id) end end
+            Trace("Search sent: category %s, %d activities (%s%s)", tostring(cat),
+                type(ids) == "table" and #ids or 0, table.concat(list, ","), (type(ids) == "table" and #ids > 6) and ",..." or "")
+        end)
+    end
+end
+
 -- The dungeon list under the Dungeons button: All dungeons, then each one
 -- (highest first, its levels coloured by how they fit you). A click puts
 -- its name in the search and searches for it.
@@ -511,11 +537,13 @@ function UI.BuildDungeonPicker(f, anchor)
     local content = d.list.scrollContent
     content:SetWidth(PICK_W - 12)
     d.rows = {}
+    -- (searched first, while the click is still going: the list put away after)
     local function Pick(name)
-        d:Hide()
+        Trace("Picked from the list: %s", tostring(name or "all"))
         f.searchBox:SetText(name or "")
         f.searchBox:GetScript("OnTextChanged")(f.searchBox)
         f.refresh:GetScript("OnClick")(f.refresh)
+        d:Hide()
     end
     function d.Fill()
         local list = { { all = true, name = L["All dungeons"] } }
@@ -718,32 +746,6 @@ local function Page(f)
     pg:EnableMouse(true)                     -- (no clicking through to the world)
     pg:Hide()
     return pg
-end
-
--- /sb groups trace: every search (the addon's or the game's) and what came
--- back, said in chat, to see where one goes missing.
-local function Trace(...)
-    if MS._groupTrace then print("|cffd4a85aMS trace|r " .. _fmt(...)) end
-end
-local function ResultCount()
-    local C = rawget(_G, "C_LFGList")
-    local ok, a, b = pcall(C and C.GetSearchResults or error)
-    local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
-    return #ids
-end
-function MS:GroupTrace()
-    MS._groupTrace = not MS._groupTrace
-    MS.Say(MS._groupTrace and "Group finder trace on: /sb groups trace again to stop." or "Group finder trace off.")
-    local C = rawget(_G, "C_LFGList")
-    if MS._groupTrace and not MS._groupTraceHooked and C and C.Search and hooksecurefunc then
-        MS._groupTraceHooked = true
-        hooksecurefunc(C, "Search", function(cat, _, _, _, _, _, ids)
-            local list = {}
-            for i, id in ipairs(type(ids) == "table" and ids or {}) do if i <= 6 then list[#list + 1] = tostring(id) end end
-            Trace("Search sent: category %s, %d activities (%s%s)", tostring(cat),
-                type(ids) == "table" and #ids or 0, table.concat(list, ","), (type(ids) == "table" and #ids > 6) and ",..." or "")
-        end)
-    end
 end
 
 -- Find a group.
