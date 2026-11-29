@@ -470,6 +470,11 @@ local function MakeRequestRow(parent, w)
     r.about = Text(r, "medium", 11, P.ash); r.about:SetPoint("TOPLEFT", 12, -42)
     r.about:SetWordWrap(false)
     r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("RIGHT", -8, 0)
+    r.b1:HookScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tip, 1, 1, 1); GameTooltip:Show()
+    end)
+    r.b1:HookScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
     r.b2 = Button(r, L["Message"]); r.b2:SetPoint("RIGHT", r.b1, "LEFT", -6, 0)
     r.who = Button(r, L["Who"]); r.who:SetPoint("RIGHT", r.b2, "LEFT", -6, 0)
     r.x = Box(Btn(r), true); r.x:SetSize(24, 24); r.x:SetPoint("RIGHT", r.who, "LEFT", -6, 0)
@@ -515,19 +520,32 @@ local function FillRequestRow(row, q)
     local cr, cg, cb = UI.ClassColor(cls or "UNKNOWN")
     if cls then row.name:SetTextColor(cr, cg, cb) else row.name:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end
     local tags = {}
+    if q.kind == "declined" then tags[#tags + 1] = Coloured(L["Turned down"], RED)
+    elseif q.info and q.info.black then tags[#tags + 1] = Coloured(L["Blacklist"], RED) end
     if q.info and q.info.friend then tags[#tags + 1] = Coloured(L["Friend"], FRIEND_COL) end
     if q.info and q.info.guild then tags[#tags + 1] = Coloured(L["Guild"], GUILD_COL) end
     if q.test then tags[#tags + 1] = Coloured(L["Test"], P.ash) end
     row.tags:SetText(table.concat(tags, "  "))
     local when = Coloured(Ago(time() - (q.at or time())), P.ash)
-    if q.kind == "whisper" then
+    row.b2:Show()
+    if q.kind == "declined" then
+        -- (turned down for you: what it was, and Undo)
+        row.what:SetText((q.was == "asks" and L["asked to join"] or L["invited you"]) .. "  ·  "
+            .. Coloured(L["turned down: they're on your blacklist"], RED) .. "  ·  " .. when)
+        row.b1.Label(L["Undo"], 70)
+        row.b1:SetScript("OnClick", function() MS:GroupRequestUndo(q) end)
+        row.b1.tip = q.was == "asks" and L["Invite them after all."] or L["Ask them for an invite after all."]
+        row.b2:Hide()
+    elseif q.kind == "whisper" then
         row.what:SetText(Coloured("\"" .. (q.text or "") .. "\"", P.ivory) .. "  ·  " .. Coloured(L["whispered"], P.ash) .. " " .. when)
         row.b1.Label(L["Invite"], 70); row.b2.Label(L["Message"], 70)
+        row.b1.tip = nil
         row.b1:SetScript("OnClick", function() MS:GroupRequestInvite(q) end)
         row.b2:SetScript("OnClick", function() MS:GroupFinderMessage(q.name) end)
     else
         row.what:SetText((q.kind == "asks" and L["asks to join"] or L["invited you"]) .. "  ·  " .. when)
         row.b1.Label(q.kind == "asks" and L["Invite"] or L["Accept"], 70); row.b2.Label(L["Decline"], 70)
+        row.b1.tip = nil
         row.b1:SetScript("OnClick", function() MS:GroupRequestAnswer(q, true) end)
         row.b2:SetScript("OnClick", function() MS:GroupRequestAnswer(q, false) end)
     end
@@ -926,7 +944,8 @@ local function BuildListing(f)
         if mine.comment and mine.comment ~= "" then me[#me + 1] = Coloured("\"" .. mine.comment .. "\"", P.ivory) end
         if mine.newFriendly then me[#me + 1] = L["New players welcome"] end
         pg.me:SetText(table.concat(me, "   ·   "))
-        local list = MS:GroupRequests()
+        local list = {}
+        for _, q in ipairs(MS:GroupRequests()) do if q.kind ~= "declined" then list[#list + 1] = q end end
         local shown = FillRequests(pg.want, list)
         pg.wantEmpty:SetShown(#list == 0)
         pg.wantCount:SetText(#list > 0 and tostring(#list) or "")
@@ -1044,7 +1063,7 @@ function UI.PaintHeaderLine()
     local f = frame
     if not (f and f.you) then return end
     f.you:SetText(_fmt(L["Level %d"], UnitLevel("player") or 0))
-    local n = #MS:GroupRequests()
+    local n = MS:GroupRequestCount()
     f.nav.requests.count:SetText(n > 0 and tostring(n) or "")
     local t = MS:ListedFor()
     f.statusMain:SetText(t and Coloured(_fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi) or L["Not listed"])
@@ -1296,7 +1315,7 @@ end
 -- window is locked); where it is is kept.
 PaintFloat = function()
     if not float then return end
-    local n = #MS:GroupRequests()
+    local n = MS:GroupRequestCount()
     float.count:SetText(n > 0 and tostring(n) or "")
     float.edge:SetColor(MS:MyListing() and P.verdHi or P.bronze, 1)
 end
@@ -1328,7 +1347,7 @@ local function BuildFloat()
         GameTooltip:SetText(L["Group finder"], 1, 1, 1)
         local t = MS:ListedFor()
         if t then GameTooltip:AddLine(_fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi[1], P.verdHi[2], P.verdHi[3]) end
-        local n = #MS:GroupRequests()
+        local n = MS:GroupRequestCount()
         if n > 0 then GameTooltip:AddLine(_fmt(L["%d want in"], n), P.bronzeHi[1], P.bronzeHi[2], P.bronzeHi[3]) end
         if not MS:GetWindowLocked() then GameTooltip:AddLine(L["Drag to move it."], P.ash[1], P.ash[2], P.ash[3]) end
         GameTooltip:Show()

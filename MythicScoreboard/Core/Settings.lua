@@ -36,7 +36,7 @@ local DEFAULTS = {
     blacklistScreen         = true,        -- WoW Forever: ... on screen
     blacklistSound          = true,        -- WoW Forever: ... with a sound
     blacklistBorder         = true,        -- WoW Forever: a red border round their listings in Looking For Group
-    blacklistHide           = true,        -- WoW Forever: their groups and requests left out of the addon's group finder
+    blacklistShow           = "hide",      -- WoW Forever: in the addon's group finder, their groups and requests: hide | mark (shown in red)
     blacklistDecline        = true,        -- WoW Forever: their invites (and asks to join) turned down, and said so
     blacklistWarn           = true,        -- WoW Forever: a warning when someone on your blacklist is in your group
     -- Combat logging (UI_CombatLog.lua): off | remind | auto. Off until turned on.
@@ -142,7 +142,14 @@ MS.GetBlacklistChat,        MS.SetBlacklistChat        = Bool("blacklistChat")
 MS.GetBlacklistScreen,      MS.SetBlacklistScreen      = Bool("blacklistScreen")
 MS.GetBlacklistSound,       MS.SetBlacklistSound       = Bool("blacklistSound")
 MS.GetBlacklistBorder,      MS.SetBlacklistBorder      = Bool("blacklistBorder")
-MS.GetBlacklistHide,        MS.SetBlacklistHide        = Bool("blacklistHide")
+local BLACK_SHOW = { hide = true, mark = true }
+function MS:GetBlacklistShow()
+    local v = self:GetSetting("blacklistShow")
+    return BLACK_SHOW[v] and v or "hide"
+end
+function MS:SetBlacklistShow(v) self:SetSetting("blacklistShow", BLACK_SHOW[v] and v or "hide") end
+function MS:GetBlacklistHide() return self:GetBlacklistShow() == "hide" end
+function MS:SetBlacklistHide(on) self:SetBlacklistShow(on and "hide" or "mark") end
 MS.GetBlacklistDecline,     MS.SetBlacklistDecline     = Bool("blacklistDecline")
 function MS:GetCompactLocked() return self:GetSetting("compactLocked") == true end
 function MS:SetCompactLocked(v) self:SetSetting("compactLocked", v and true or false) end

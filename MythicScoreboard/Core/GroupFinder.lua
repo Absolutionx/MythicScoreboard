@@ -877,30 +877,68 @@ function MS:GroupRequests()
 end
 
 -- Someone on your blacklist: their invite or ask to join turned down (a
--- setting), and said so; nothing of theirs listed (a setting).
-local function TurnDown(kind, name, guid)
-    if kind == "invited" then
-        local decline = G("DeclineGroup")
-        if decline then pcall(decline) end
-    elseif kind == "asks" then
-        local respond = G("RespondToInviteConfirmation")
-        if guid and respond then pcall(respond, guid, false) end
-    end
-    -- (the game's popups for it, put away once they're up)
-    local function Away()
-        local hide = G("StaticPopup_Hide")
-        if hide then pcall(hide, "PARTY_INVITE"); pcall(hide, "GROUP_INVITE_CONFIRMATION") end
-        local popup, special = G("LFGInvitePopup"), G("StaticPopupSpecial_Hide")
-        if popup and popup.IsShown and popup:IsShown() then
-            if not (special and pcall(special, popup)) then pcall(popup.Hide, popup) end
+-- setting), said in chat, and kept on the Requests tab as a line saying so
+-- (who, when, your note) with Undo: for an ask to join, inviting them; for
+-- an invite, asking them for one. (test: only the line, nothing turned down.)
+local function TurnDown(kind, name, guid, test)
+    if not test then
+        if kind == "invited" then
+            local decline = G("DeclineGroup")
+            if decline then pcall(decline) end
+        elseif kind == "asks" then
+            local respond = G("RespondToInviteConfirmation")
+            if guid and respond then pcall(respond, guid, false) end
         end
+        -- (the game's popups for it, put away once they're up)
+        local function Away()
+            local hide = G("StaticPopup_Hide")
+            if hide then pcall(hide, "PARTY_INVITE"); pcall(hide, "GROUP_INVITE_CONFIRMATION") end
+            local popup, special = G("LFGInvitePopup"), G("StaticPopupSpecial_Hide")
+            if popup and popup.IsShown and popup:IsShown() then
+                if not (special and pcall(special, popup)) then pcall(popup.Hide, popup) end
+            end
+        end
+        Away()
+        if C_Timer then C_Timer.After(0, Away) end
+        MS.Say(_fmt(kind == "invited" and L["Turned down an invite from %s: they're on your blacklist."]
+            or L["Turned down %s's ask to join: they're on your blacklist."], Short(name)))
     end
-    Away()
-    if C_Timer then C_Timer.After(0, Away) end
-    MS.Say(_fmt(kind == "invited" and L["Turned down an invite from %s: they're on your blacklist."]
-        or L["Turned down %s's ask to join: they're on your blacklist."], Short(name)))
+    local list = MS.groupRequests
+    for i = #list, 1, -1 do
+        if list[i].kind == "declined" and Short(list[i].name) == Short(name) then table.remove(list, i) end
+    end
+    local r = { kind = "declined", was = kind, name = name, guid = guid, at = time(), test = test }
+    MS:GroupRequestInfo(r)
+    _ins(list, 1, r)
+    while #list > 20 do table.remove(list) end
+    Changed()
+    return r
 end
 MS._GroupTurnDown = TurnDown
+
+-- Undo a turned-down one: invite them (they'd asked to join), or ask them
+-- for an invite (they'd invited you). From a button: the game wants a click.
+function MS:GroupRequestUndo(r)
+    if r.test then
+        MS.Say(_fmt(r.was == "asks" and L["(Test) Would invite %s."] or L["(Test) Would ask %s for an invite."], r.name))
+        self:DropGroupRequest(r)
+        return true
+    end
+    local fn = Party(r.was == "asks" and "InviteUnit" or "RequestInviteFromUnit")
+    local ok = fn and pcall(fn, r.name)
+    if ok then
+        MS.Say(_fmt(r.was == "asks" and L["Invited %s."] or L["Asked %s for an invite."], r.name))
+        self:DropGroupRequest(r)
+    end
+    return ok
+end
+
+-- How many want in (the turned-down lines aren't counted).
+function MS:GroupRequestCount()
+    local n = 0
+    for _, r in ipairs(self:GroupRequests()) do if r.kind ~= "declined" then n = n + 1 end end
+    return n
+end
 
 function MS:AddGroupRequest(kind, name, text, guid)
     name = R(name)
@@ -1110,7 +1148,9 @@ function MS:GroupRequestTests()
     -- Your blacklist: what happens when one of them invites you (said, not done).
     local entries = MS.BlacklistEntries and MS:BlacklistEntries() or {}
     local black = entries[1] and (entries[1].entry.name or entries[1].key) or "Blacklistexample"
-    MS.Say(_fmt(L["(Test) %s invites you: it would be turned down, and they'd not be listed (they're on your blacklist)."], Short(black)))
+    local tr = TurnDown("invited", black, nil, true)
+    if not entries[1] then tr.info.black = { note = L["(test) not really on your blacklist"] } end
+    made[#made + 1] = _fmt("%s (%s)", Short(black), L["turned down: your blacklist"])
     if #made == 0 then MS.Say(L["No one to test with: no run history, friends, guild or blacklist yet."])
     else MS.Say(_fmt(L["Test requests added: %s. Their buttons only say what they'd do; Who is real."], table.concat(made, ", "))) end
     return #made

@@ -577,12 +577,29 @@ check("blacklisted whisper: not listed", #MS:GroupRequests() == 0)
 local declined
 rawset(_G, "DeclineGroup", function() declined = true end)
 M.Fire("PARTY_INVITE_REQUEST", "Grumpy")
-check("blacklisted invite: turned down, and said", declined and #MS:GroupRequests() == 0
+check("blacklisted invite: turned down, and said", declined
     and M.printed[#M.printed]:find("Turned down an invite from Grumpy"), M.printed[#M.printed])
+local dl = MS:GroupRequests()[1]
+check("turned down: a line on the Requests tab, not counted", dl and dl.kind == "declined" and dl.was == "invited"
+    and dl.info.black and dl.info.black.note == "ninja looter" and MS:GroupRequestCount() == 0)
+UI.ShowGroupPage("requests")
+local drow = f.pages.requests.rows[1]
+check("turned down: the row says so, with Undo", drow.tags._text:find("Turned down") and drow.what._text:find("blacklist")
+    and drow.b1.label._text == "Undo" and not drow.b2._shown, drow.what._text)
+asked = nil
+drow.b1:GetScript("OnClick")(drow.b1)
+check("Undo: asks them for an invite, line gone", asked == "Grumpy" and #MS:GroupRequests() == 0, asked)
 declined = nil
 MS:SetBlacklistDecline(false)
 M.Fire("PARTY_INVITE_REQUEST", "Grumpy")
 check("setting off: not turned down (and, left out, not listed)", not declined and #MS:GroupRequests() == 0)
+-- Shown in red instead of left out: their whisper listed, tagged.
+MS:SetBlacklistShow("mark")
+M.Fire("CHAT_MSG_WHISPER", "inv", "Grumpy")
+UI.ShowGroupPage("requests")
+check("shown in red: their whisper listed, tagged Blacklist", #MS:GroupRequests() == 1 and f.pages.requests.rows[1].tags._text:find("Blacklist"))
+MS.groupRequests = {}
+MS:SetBlacklistShow("hide")
 MS:SetBlacklistDecline(true)
 entry = nil
 MS:RemoveFromBlacklist("Grumpy")
