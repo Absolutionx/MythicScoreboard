@@ -588,16 +588,35 @@ local function FillRequestRow(row, q)
     row.about:SetText(About(q))
     row.who.Label(L["Who"], 52)
     row.who:SetScript("OnClick", function() MS:GroupRequestWho(q) end)
-    row.x:SetScript("OnClick", function() MS:DropGroupRequest(q) end)
+    -- (x: an invite or ask to join turned down, as Decline; anything else just cleared)
+    row.x:SetScript("OnClick", function()
+        if q.kind == "invited" or q.kind == "asks" then MS:GroupRequestAnswer(q, false) else MS:DropGroupRequest(q) end
+    end)
     row.req = q
     row:Show()
 end
--- A list of request rows under an anchor; returns how many were shown.
-local function FillRequests(rows, list)
-    for i, row in ipairs(rows) do
-        if list[i] then FillRequestRow(row, list[i]) else row.req = nil; row:Hide() end
+-- A scrolling list of request rows: all of them, a row each (made as needed).
+local function RequestList(parent)
+    local sl = UI.MakeScrollFrame(parent)
+    local content = sl.scrollContent
+    content:SetWidth(CW - 2 * PAD)
+    sl.rows = {}
+    function sl.Fill(list)
+        for i, q in ipairs(list) do
+            local row = sl.rows[i]
+            if not row then
+                row = MakeRequestRow(content, CW - 2 * PAD)
+                row:SetPoint("TOPLEFT", 4, -(i - 1) * REQ_H)
+                sl.rows[i] = row
+            end
+            FillRequestRow(row, q)
+        end
+        for i = #list + 1, #sl.rows do sl.rows[i].req = nil; sl.rows[i]:Hide() end
+        content:SetHeight(_max(1, #list * REQ_H))
+        sl.UpdateRange()
+        return #list
     end
-    return _min(#rows, #list)
+    return sl
 end
 
 -- ── The pages ──────────────────────────────────────────────────────────────
@@ -739,13 +758,10 @@ local function BuildListing(f)
     pg.wantCount = Text(sum, "medium", 12, P.ash); pg.wantCount:SetPoint("LEFT", wh, "RIGHT", 8, -1)
     pg.wantEmpty = Text(sum, "medium", 12, P.ash); pg.wantEmpty:SetPoint("TOPLEFT", wh, "BOTTOMLEFT", 0, -10)
     pg.wantEmpty:SetText(L["Whispers and requests to join show here while you're listed."])
-    pg.want = {}
-    for i = 1, 4 do
-        local r = MakeRequestRow(sum, CW - 2 * PAD)
-        r:SetPoint("TOPLEFT", wh, "BOTTOMLEFT", 0, -10 - (i - 1) * REQ_H)
-        pg.want[i] = r
-    end
-    pg.wantMore = Text(sum, "medium", 12, P.ash); pg.wantMore:SetPoint("TOPLEFT", pg.want[4], "BOTTOMLEFT", 0, -4)
+    pg.wantList = RequestList(sum)
+    pg.wantList:SetPoint("TOPLEFT", wh, "BOTTOMLEFT", -4, -10)
+    pg.wantList:SetPoint("BOTTOMRIGHT", sum, "BOTTOMRIGHT", -PAD + 12, 12)
+    pg.want = pg.wantList.rows                  -- (for tests)
 
     -- ── The edit screen ──
     local ed = CreateFrame("Frame", nil, pg)
@@ -982,10 +998,9 @@ local function BuildListing(f)
         pg.me:SetText(table.concat(me, "   ·   "))
         local list = {}
         for _, q in ipairs(MS:GroupRequests()) do if q.kind ~= "declined" then list[#list + 1] = q end end
-        local shown = FillRequests(pg.want, list)
+        pg.wantList.Fill(list)
         pg.wantEmpty:SetShown(#list == 0)
         pg.wantCount:SetText(#list > 0 and tostring(#list) or "")
-        pg.wantMore:SetText(#list > shown and _fmt(L["and %d more"], #list - shown) or "")
     end
 
     -- The summary while you're listed; the edit screen when asked, or when
@@ -1020,18 +1035,11 @@ local function BuildRequests(f)
     pg.note = Text(pg, "medium", 12, P.ash); pg.note:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -6)
     pg.note:SetWidth(CW - 2 * PAD); pg.note:SetWordWrap(true)
     pg.note:SetText(L["Whispers and requests to join show here while you're listed, and invites to you."])
-    pg.rows = {}
-    for i = 1, 7 do
-        local r = MakeRequestRow(pg, CW - 2 * PAD)
-        r:SetPoint("TOPLEFT", PAD, -70 - (i - 1) * REQ_H)
-        pg.rows[i] = r
-    end
-    pg.more = Text(pg, "medium", 12, P.ash); pg.more:SetPoint("TOPLEFT", pg.rows[7], "BOTTOMLEFT", 0, -4)
-    function pg.Fill()
-        local list = MS:GroupRequests()
-        local shown = FillRequests(pg.rows, list)
-        pg.more:SetText(#list > shown and _fmt(L["and %d more"], #list - shown) or "")
-    end
+    pg.list = RequestList(pg)
+    pg.list:SetPoint("TOPLEFT", PAD - 4, -70)
+    pg.list:SetPoint("BOTTOMRIGHT", -PAD + 12, 12)
+    pg.rows = pg.list.rows                      -- (for tests)
+    function pg.Fill() pg.list.Fill(MS:GroupRequests()) end
     return pg
 end
 

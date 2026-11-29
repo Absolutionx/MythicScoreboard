@@ -622,6 +622,28 @@ MS:RemoveFromBlacklist("Grumpy")
 MS.groupRequests = {}; entry = nil
 rawset(_G, "C_FriendList", FL0)
 f.nav.find:GetScript("OnClick")(f.nav.find)
+-- Many requests: all of them, in a list that scrolls.
+MS.groupRequests = {}
+entry = { activityIDs = { 1 }, comment = "", generalPlaystyle = 2 }
+for i = 1, 9 do M.Fire("CHAT_MSG_WHISPER", "inv " .. i, "Asker" .. i) end
+f:GetScript("OnEvent")(f, "LFG_LIST_ACTIVE_ENTRY_UPDATE")
+f.nav.listing:GetScript("OnClick")(f.nav.listing)
+local shownWant = 0
+for _, r in ipairs(f.listPage.want) do if r._shown then shownWant = shownWant + 1 end end
+check("who wants in: every one, scrolling", shownWant == 9, shownWant)
+UI.ShowGroupPage("requests")
+local shownReq = 0
+for _, r in ipairs(f.pages.requests.rows) do if r._shown then shownReq = shownReq + 1 end end
+check("requests: every one, scrolling", shownReq == 9, shownReq)
+-- The x on an invite turns it down (as Decline).
+local declinedX
+rawset(_G, "DeclineGroup", function() declinedX = true end)
+M.Fire("PARTY_INVITE_REQUEST", "Inviter")
+local ir = f.pages.requests.rows[1]
+ir.x:GetScript("OnClick")(ir.x)
+check("x on an invite: turned down", declinedX and MS:GroupRequests()[1].name ~= "Inviter")
+MS.groupRequests = {}; entry = nil
+f.nav.find:GetScript("OnClick")(f.nav.find)
 -- Ways in: the floating button, and the game's Looking For Group key.
 check("floating button: off by default", UI._GroupFloat() == nil and not MS:GetGroupButton())
 MS:SetGroupButton(true)
