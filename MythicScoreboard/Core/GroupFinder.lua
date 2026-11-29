@@ -1039,21 +1039,39 @@ end
 -- zone, class } or { offline = true }. The game shows a /who's answer in its
 -- own window (on WoW Forever, the Looking For Group window's people tab):
 -- the windows that do are kept from hearing this one, and put back after.
-local whoFor
+local whoFor, watchFrame
 local WHO_WINDOWS = { "LFGParentFrame", "LFGBrowseFrame", "FriendsFrame", "WhoFrame" }
+-- Every frame of the game's listening for /who answers (found by looking
+-- through them all: which ones do differs by client), kept from hearing
+-- this one; heard again just after.
 local function Muffle(on)
-    for _, name in ipairs(WHO_WINDOWS) do
-        local w = G(name)
-        if w and w.UnregisterEvent and w.RegisterEvent and w.IsEventRegistered then
-            if on then
+    if not on then return end
+    local enum = G("EnumerateFrames")
+    local own = { [watchFrame or false] = true }
+    local f = enum and enum()
+    local n = 0
+    while f and n < 20000 do
+        n = n + 1
+        if not own[f] and f.IsEventRegistered then
+            local okR, was = pcall(f.IsEventRegistered, f, "WHO_LIST_UPDATE")
+            if okR and was and pcall(f.UnregisterEvent, f, "WHO_LIST_UPDATE") then whoFor.muffled[#whoFor.muffled + 1] = f end
+        end
+        f = enum(f)
+    end
+    -- (and those by name, if the look-through isn't to be had)
+    if not enum then
+        for _, name in ipairs(WHO_WINDOWS) do
+            local w = G(name)
+            if w and w.IsEventRegistered then
                 local okR, was = pcall(w.IsEventRegistered, w, "WHO_LIST_UPDATE")
-                if okR and was then pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE"); whoFor.muffled[#whoFor.muffled + 1] = w end
+                if okR and was and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then whoFor.muffled[#whoFor.muffled + 1] = w end
             end
         end
     end
-    if not on then
-        for _, w in ipairs(whoFor and whoFor.muffled or {}) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end
-    end
+end
+local function Unmuffle(job)
+    for _, w in ipairs(job and job.muffled or {}) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end
+    if job then job.muffled = {} end
 end
 function MS:GroupRequestWho(r)
     local FL = G("C_FriendList")
@@ -1068,12 +1086,12 @@ function MS:GroupRequestWho(r)
     Muffle(true)
     r.who = { pending = true }
     local ok = pcall(FL.SendWho, _fmt('n-"%s"', Short(r.name)))
-    if not ok then Muffle(false); r.who = nil; whoFor = nil end
+    if not ok then Unmuffle(whoFor); r.who = nil; whoFor = nil end
     -- (no answer in a few seconds: the windows hear /who again regardless)
     local job = whoFor
     if job and C_Timer then
         C_Timer.After(5, function()
-            if whoFor == job then Muffle(false); whoFor = nil; r.who = { offline = true }; Changed() end
+            if whoFor == job then Unmuffle(job); whoFor = nil; r.who = { offline = true }; Changed() end
         end)
     end
     Changed()
@@ -1084,8 +1102,7 @@ local function WhoArrived()
     if not job then return end
     whoFor = nil
     -- (heard again a moment later: not while this answer is still being handed round)
-    if C_Timer then C_Timer.After(0.1, function() for _, w in ipairs(job.muffled) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end end)
-    else for _, w in ipairs(job.muffled) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end end
+    if C_Timer then C_Timer.After(0.1, function() Unmuffle(job) end) else Unmuffle(job) end
     local FL = G("C_FriendList")
     local r, found = job.r, nil
     local okN, n = pcall(FL.GetNumWhoResults)
@@ -1233,6 +1250,7 @@ function MS:GroupRequestAnswer(r, yes)
 end
 
 local watch = CreateFrame("Frame")
+watchFrame = watch
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
                       "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE" }) do
     pcall(watch.RegisterEvent, watch, ev)

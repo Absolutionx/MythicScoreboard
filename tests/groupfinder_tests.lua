@@ -537,7 +537,7 @@ check("whisper: a friend", q.info.friend == true)
 f.nav.requests:GetScript("OnClick")(f.nav.requests)
 local row = f.pages.requests.rows[1]
 check("row: friend tag and what's known", row.tags._text:find("Friend") and row.about._text:find("Rogue"), row.about._text)
-local gameLFG = CreateFrame("Frame", "LFGParentFrame", UIParent); gameLFG:Hide()
+local gameLFG = CreateFrame("Frame", "SomePeopleTab", UIParent); gameLFG:Hide()
 gameLFG:RegisterEvent("WHO_LIST_UPDATE")
 gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
 row.who:GetScript("OnClick")(row.who)

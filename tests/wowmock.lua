@@ -186,6 +186,11 @@ UISpecialFrames = {}
 EncounterJournal = nil
 
 -- ── Fire an event at every registered frame ────────────────────────────────
+-- EnumerateFrames(): the first frame; EnumerateFrames(f): the one after f.
+EnumerateFrames = function(f)
+    if not f then return M.allFrames[1] end
+    for i, w in ipairs(M.allFrames) do if w == f then return M.allFrames[i + 1] end end
+end
 function M.Fire(event, ...)
     for _, f in ipairs(M.events[event] or {}) do
         local s = f._scripts.OnEvent
