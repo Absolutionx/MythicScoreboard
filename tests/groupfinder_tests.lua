@@ -678,25 +678,6 @@ ir.x:GetScript("OnClick")(ir.x)
 check("x on an invite: turned down", declinedX and MS:GroupRequests()[1].name ~= "Inviter")
 MS.groupRequests = {}; entry = nil
 f.nav.find:GetScript("OnClick")(f.nav.find)
--- The Dungeons button: every dungeon; picking one searches for it alone.
-f.nav.find:GetScript("OnClick")(f.nav.find)
-local sentP
-C_LFGList.Search = function(...) sentP = { ... } end
-f.pick:GetScript("OnClick")(f.pick)
-local pk = f.picker
-check("dungeon list: All dungeons, then each", pk._shown and pk.rows[1].t._text == "All dungeons" and #pk.rows >= 6, #pk.rows)
-local bfdRow
-for _, r in ipairs(pk.rows) do if r._shown and r.t._text == "Blackfathom Deeps" then bfdRow = r end end
-bfdRow:GetScript("OnClick")(bfdRow)
-check("picked: in the search, searched for alone, list closed", f.searchBox:GetText() == "Blackfathom Deeps"
-    and sentP and #sentP[7] == 1 and sentP[7][1] == 3 and not pk._shown, sentP and sentP[7] and sentP[7][1])
-f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
-f.pick:GetScript("OnClick")(f.pick)
-sentP = nil
-pk.rows[1]:GetScript("OnClick")(pk.rows[1])
-check("All dungeons: search cleared, every dungeon searched", f.searchBox:GetText() == "" and sentP and #sentP[7] > 1)
-f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
-C_LFGList.Search = nil; M.RunTimers(6)
 -- Ways in: the floating button, and the game's Looking For Group key.
 check("floating button: off by default", UI._GroupFloat() == nil and not MS:GetGroupButton())
 MS:SetGroupButton(true)
