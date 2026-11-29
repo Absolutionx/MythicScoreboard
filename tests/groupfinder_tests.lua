@@ -512,6 +512,53 @@ check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
 C_LFGList.Search = nil; M.RunTimers(6)
+-- Who wants in: who they are (class, a friend, your guild, your runs, your blacklist), /who, and a test.
+MS.groupRequests = {}
+rawset(_G, "GetPlayerInfoByGUID", function(g) if g == "guid-ally" then return "Rogue", "ROGUE", "Troll" end end)
+local FL0 = rawget(_G, "C_FriendList")
+local whoSent, whoResults = nil, {}
+rawset(_G, "C_FriendList", { IsFriend = function(g) return g == "guid-ally" end, GetNumFriends = function() return 1 end,
+    GetFriendInfoByIndex = function() return { name = "Pal" } end, SendWho = function(q) whoSent = q end, SetWhoToUi = function() end,
+    GetNumWhoResults = function() return #whoResults end, GetWhoInfo = function(i) return whoResults[i] end })
+rawset(_G, "GetNumGuildMembers", function() return 2 end)
+rawset(_G, "GetGuildRosterInfo", function(i) return ({ "Jay-Realm", "Gilda-Realm" })[i] end)
+entry = { activityIDs = { 1 }, comment = "", generalPlaystyle = 2 }
+M.Fire("CHAT_MSG_WHISPER", "inv", "Ally-Realm", "", "", "", "", 0, 0, "", 0, 0, "guid-ally")
+local q = MS:GroupRequests()[1]
+check("whisper: class and race from the player ID", q and q.info.class == "ROGUE" and q.info.race == "Troll", q and q.info.class)
+check("whisper: a friend", q.info.friend == true)
+f.nav.requests:GetScript("OnClick")(f.nav.requests)
+local row = f.pages.requests.rows[1]
+check("row: friend tag and what's known", row.tags._text:find("Friend") and row.about._text:find("Rogue"), row.about._text)
+row.who:GetScript("OnClick")(row.who)
+check("Who: asks the game", whoSent == 'n-"Ally"' and row.about._text:find("/who"), whoSent)
+whoResults = { { fullName = "Ally-Realm", fullGuildName = "Night Watch", level = 58, area = "Orgrimmar", filename = "ROGUE" } }
+M.Fire("WHO_LIST_UPDATE")
+row = f.pages.requests.rows[1]
+check("Who: level, guild and zone", row.about._text:find("Level 58") and row.about._text:find("Night Watch") and row.about._text:find("Orgrimmar"), row.about._text)
+M.Fire("CHAT_MSG_WHISPER", "lfg?", "Gilda-Realm")
+check("guildmate tagged", f.pages.requests.rows[1].tags._text:find("Guild"), f.pages.requests.rows[1].tags._text)
+-- /sb groups test: people you know, marked as tests; their buttons only say.
+MS.groupRequests = {}
+MS:AddToBlacklist("Grumpy", nil, "ninja looter")
+invited = nil
+local made = MS:GroupRequestTests()
+check("test: requests from people you know", made >= 3 and M.printed[#M.printed]:find("Test requests added"), M.printed[#M.printed])
+local tr = MS:GroupRequests()
+local kinds = {}
+for _, r in ipairs(tr) do kinds[#kinds + 1] = r.kind .. ":" .. tostring(r.test) end
+check("test: all marked as tests", not table.concat(kinds, ","):find("nil"), table.concat(kinds, ","))
+local black
+for _, r in ipairs(tr) do if r.info.black then black = r end end
+check("test: the blacklisted one, with the note", black and black.info.black.note == "ninja looter")
+UI.ShowGroupPage("requests")
+local first = f.pages.requests.rows[1]
+first.b1:GetScript("OnClick")(first.b1)
+check("test: buttons only say what they'd do", invited == nil and M.printed[#M.printed]:find("Test"), M.printed[#M.printed])
+MS:RemoveFromBlacklist("Grumpy")
+MS.groupRequests = {}; entry = nil
+rawset(_G, "C_FriendList", FL0)
+f.nav.find:GetScript("OnClick")(f.nav.find)
 -- Ways in: the floating button, and the game's Looking For Group key.
 check("floating button: off by default", UI._GroupFloat() == nil and not MS:GetGroupButton())
 MS:SetGroupButton(true)

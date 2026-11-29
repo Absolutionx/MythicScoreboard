@@ -458,23 +458,65 @@ local function PaintChips(f, hidden)
 end
 
 -- ── Who wants in (a row) ───────────────────────────────────────────────────
-local REQ_H = 50
+local REQ_H = 66
+local FRIEND_COL, GUILD_COL = { 0.51, 0.77, 1 }, { 0.25, 1, 0.25 }
 local function MakeRequestRow(parent, w)
     local r = Panel(parent)
     r:SetSize(w, REQ_H - 6)
     r.name = Text(r, "semibold", 14, P.ivory); r.name:SetPoint("TOPLEFT", 12, -7)
+    r.tags = Text(r, "semibold", 11, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
     r.what = Text(r, "regular", 12, P.ash); r.what:SetPoint("TOPLEFT", 12, -25)
     r.what:SetWordWrap(false)
+    r.about = Text(r, "medium", 11, P.ash); r.about:SetPoint("TOPLEFT", 12, -42)
+    r.about:SetWordWrap(false)
     r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("RIGHT", -8, 0)
     r.b2 = Button(r, L["Message"]); r.b2:SetPoint("RIGHT", r.b1, "LEFT", -6, 0)
-    r.x = Box(Btn(r), true); r.x:SetSize(22, 22); r.x:SetPoint("RIGHT", r.b2, "LEFT", -6, 0)
+    r.who = Button(r, L["Who"]); r.who:SetPoint("RIGHT", r.b2, "LEFT", -6, 0)
+    r.x = Box(Btn(r), true); r.x:SetSize(22, 22); r.x:SetPoint("RIGHT", r.who, "LEFT", -6, 0)
     local xt = Text(r.x, "semibold", 11, P.ash, "CENTER"); xt:SetPoint("CENTER", 0, 1); xt:SetText("x")
     r.what:SetPoint("RIGHT", r.x, "LEFT", -8, 0)
+    r.about:SetPoint("RIGHT", r.x, "LEFT", -8, 0)
     r:Hide()
     return r
 end
+-- The line about them: who they are, what they listed, your history with
+-- them, your blacklist, and what /who said.
+local function About(q)
+    local i, w, parts = q.info or {}, q.who, {}
+    local level = (w and w.level) or i.level
+    local class = i.classText or (w and w.classText)
+    local race = i.race or (w and w.race)
+    local who = {}
+    if level then who[#who + 1] = _fmt(L["Level %d"], level) end
+    if race then who[#who + 1] = race end
+    if class then who[#who + 1] = class end
+    if #who > 0 then parts[#parts + 1] = table.concat(who, " ") end
+    if i.role then parts[#parts + 1] = L[ROLE_LABELS[i.role]] end
+    if i.listedFor then parts[#parts + 1] = _fmt(L["Listed for %s"], i.listedFor) end
+    if w and w.guild and w.guild ~= "" then parts[#parts + 1] = "<" .. w.guild .. ">" end
+    if w and w.zone and w.zone ~= "" then parts[#parts + 1] = w.zone end
+    if w and w.offline then parts[#parts + 1] = L["/who didn't find them (offline?)"] end
+    if w and w.pending then parts[#parts + 1] = L["Asking /who..."] end
+    if i.played then
+        parts[#parts + 1] = Coloured(_fmt(L["%d runs together, %d cleared"], i.played.runs, i.played.cleared), P.bronzeHi)
+    end
+    if i.black then
+        local note = i.black.note and i.black.note ~= "" and (": " .. i.black.note) or ""
+        parts[#parts + 1] = Coloured(L["On your blacklist"] .. note, RED)
+    end
+    if #parts == 0 then return Coloured(L["Nothing known yet: Who looks them up."], P.ash) end
+    return table.concat(parts, "  ·  ")
+end
 local function FillRequestRow(row, q)
     row.name:SetText(Short(q.name))
+    local cls = (q.info and q.info.class) or (q.who and q.who.class)
+    local cr, cg, cb = UI.ClassColor(cls or "UNKNOWN")
+    if cls then row.name:SetTextColor(cr, cg, cb) else row.name:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end
+    local tags = {}
+    if q.info and q.info.friend then tags[#tags + 1] = Coloured(L["Friend"], FRIEND_COL) end
+    if q.info and q.info.guild then tags[#tags + 1] = Coloured(L["Guild"], GUILD_COL) end
+    if q.test then tags[#tags + 1] = Coloured(L["Test"], P.ash) end
+    row.tags:SetText(table.concat(tags, "  "))
     local when = Coloured(Ago(time() - (q.at or time())), P.ash)
     if q.kind == "whisper" then
         row.what:SetText(Coloured("\"" .. (q.text or "") .. "\"", P.ivory) .. "  ·  " .. Coloured(L["whispered"], P.ash) .. " " .. when)
@@ -487,6 +529,9 @@ local function FillRequestRow(row, q)
         row.b1:SetScript("OnClick", function() MS:GroupRequestAnswer(q, true) end)
         row.b2:SetScript("OnClick", function() MS:GroupRequestAnswer(q, false) end)
     end
+    row.about:SetText(About(q))
+    row.who.Label(L["Who"], 52)
+    row.who:SetScript("OnClick", function() MS:GroupRequestWho(q) end)
     row.x:SetScript("OnClick", function() MS:DropGroupRequest(q) end)
     row.req = q
     row:Show()
@@ -639,12 +684,12 @@ local function BuildListing(f)
     pg.wantEmpty = Text(sum, "medium", 12, P.ash); pg.wantEmpty:SetPoint("TOPLEFT", wh, "BOTTOMLEFT", 0, -10)
     pg.wantEmpty:SetText(L["Whispers and requests to join show here while you're listed."])
     pg.want = {}
-    for i = 1, 5 do
+    for i = 1, 4 do
         local r = MakeRequestRow(sum, CW - 2 * PAD)
         r:SetPoint("TOPLEFT", wh, "BOTTOMLEFT", 0, -10 - (i - 1) * REQ_H)
         pg.want[i] = r
     end
-    pg.wantMore = Text(sum, "medium", 12, P.ash); pg.wantMore:SetPoint("TOPLEFT", pg.want[5], "BOTTOMLEFT", 0, -4)
+    pg.wantMore = Text(sum, "medium", 12, P.ash); pg.wantMore:SetPoint("TOPLEFT", pg.want[4], "BOTTOMLEFT", 0, -4)
 
     -- ── The edit screen ──
     local ed = CreateFrame("Frame", nil, pg)
@@ -919,12 +964,12 @@ local function BuildRequests(f)
     pg.note:SetWidth(CW - 2 * PAD); pg.note:SetWordWrap(true)
     pg.note:SetText(L["Whispers and requests to join show here while you're listed, and invites to you."])
     pg.rows = {}
-    for i = 1, 8 do
+    for i = 1, 7 do
         local r = MakeRequestRow(pg, CW - 2 * PAD)
         r:SetPoint("TOPLEFT", PAD, -70 - (i - 1) * REQ_H)
         pg.rows[i] = r
     end
-    pg.more = Text(pg, "medium", 12, P.ash); pg.more:SetPoint("TOPLEFT", pg.rows[8], "BOTTOMLEFT", 0, -4)
+    pg.more = Text(pg, "medium", 12, P.ash); pg.more:SetPoint("TOPLEFT", pg.rows[7], "BOTTOMLEFT", 0, -4)
     function pg.Fill()
         local list = MS:GroupRequests()
         local shown = FillRequests(pg.rows, list)
@@ -1212,6 +1257,11 @@ function MS:ToggleGroupFinder()
 end
 function MS:GroupsCommand(arg)
     if arg == "dump" then MS:GroupFinderDump() return end
+    if arg == "test" then
+        MS:GroupRequestTests()
+        MS:ShowGroupFinder(); UI.ShowGroupPage("requests")
+        return
+    end
     MS:ToggleGroupFinder()
 end
 

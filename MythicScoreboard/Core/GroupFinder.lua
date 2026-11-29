@@ -331,9 +331,11 @@ local function Context()
 end
 
 -- Every dungeon listing the game's last search found.
+local lastListings = {}
 function MS:GroupListings()
     local C = LFG()
     local out = {}
+    lastListings = out
     if not (C and C.GetSearchResults and C.GetSearchResultInfo) then return out end
     local ok, a, b = pcall(C.GetSearchResults)
     local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
@@ -875,9 +877,169 @@ function MS:AddGroupRequest(kind, name, text, guid)
     for i = #list, 1, -1 do
         if Short(list[i].name) == Short(name) and list[i].kind == kind then table.remove(list, i) end
     end
-    _ins(list, 1, { kind = kind, name = name, text = text and R(text) or nil, guid = guid, at = time() })
+    local r = { kind = kind, name = name, text = text and R(text) or nil, guid = guid, at = time() }
+    MS:GroupRequestInfo(r)
+    _ins(list, 1, r)
     while #list > 20 do table.remove(list) end
     Changed()
+    return r
+end
+
+-- ── Who they are ───────────────────────────────────────────────────────────
+-- What the game and the addon know about someone who wants in, worked out
+-- when they ask: their class and race (from the player ID the game sends),
+-- their own listing if they're listed on their own (level, role, dungeons),
+-- your runs together, your blacklist, and whether they're a friend or in
+-- your guild. r.info = { class, classText, race, level, role, listedFor,
+-- comment, played = { runs, cleared }, black = entry, friend, guild }.
+local function IsFriend(name, guid)
+    local FL = G("C_FriendList")
+    if guid and FL and FL.IsFriend then
+        local ok, yes = pcall(FL.IsFriend, guid)
+        if ok and yes then return true end
+    end
+    if guid then
+        local BN = G("C_BattleNet")
+        if BN and BN.GetAccountInfoByGUID then
+            local ok, acc = pcall(BN.GetAccountInfoByGUID, guid)
+            if ok and acc then return true end
+        end
+    end
+    if FL and FL.GetNumFriends and FL.GetFriendInfoByIndex then
+        local okN, n = pcall(FL.GetNumFriends)
+        for i = 1, (okN and n or 0) do
+            local ok, f = pcall(FL.GetFriendInfoByIndex, i)
+            if ok and type(f) == "table" and f.name and Short(f.name) == Short(name) then return true end
+        end
+    end
+    return false
+end
+local function InGuild(name, guid)
+    local isMember = G("IsGuildMember")
+    if guid and isMember then
+        local ok, yes = pcall(isMember, guid)
+        if ok and yes then return true end
+    end
+    local num, info = G("GetNumGuildMembers"), G("GetGuildRosterInfo")
+    if not (num and info) then return false end
+    local okN, n = pcall(num)
+    for i = 1, (okN and n or 0) do
+        local ok, who = pcall(info, i)
+        if ok and who and Short(who) == Short(name) then return true end
+    end
+    return false
+end
+function MS:GroupRequestInfo(r)
+    local info = {}
+    local byGuid = G("GetPlayerInfoByGUID")
+    if r.guid and byGuid then
+        local ok, classText, class, race = pcall(byGuid, r.guid)
+        if ok then info.classText, info.class, info.race = R(classText), R(class), R(race) end
+    end
+    -- Listed on their own, in the last search: what they listed.
+    for _, g in ipairs(lastListings) do
+        if g.solo and g.leader and Short(g.leader) == Short(r.name) then
+            MS:GroupDetails(g)
+            local m = g.members and g.members[1]
+            info.level = m and m.level
+            info.role = m and m.role
+            info.class = info.class or (m and m.class)
+            local names = {}
+            for _, a in ipairs(g.activities or {}) do names[#names + 1] = a.name end
+            info.listedFor = table.concat(names, ", ")
+            if type(g.comment) == "string" and g.comment ~= "" then info.comment = g.comment end
+            break
+        end
+    end
+    local mate = Mates()[r.name] or Mates()[Short(r.name)]
+    if mate then info.played = { runs = mate.runs or 0, cleared = mate.cleared or 0 } end
+    info.black = MS.BlacklistEntry and MS:BlacklistEntry(r.name) or nil
+    info.friend = IsFriend(r.name, r.guid)
+    info.guild = InGuild(r.name, r.guid)
+    r.info = info
+    return info
+end
+
+-- /who for one of them (from a button: the game wants a click): their
+-- level, guild and where they are, a moment later. r.who = { level, guild,
+-- zone, class } or { offline = true }.
+local whoFor
+function MS:GroupRequestWho(r)
+    local FL = G("C_FriendList")
+    if not (FL and FL.SendWho) then return false end
+    if FL.SetWhoToUi then pcall(FL.SetWhoToUi, true) end
+    local friends = G("FriendsFrame")
+    whoFor = { r = r, at = GetTime(), friendsShown = friends and friends.IsShown and friends:IsShown() }
+    r.who = { pending = true }
+    local ok = pcall(FL.SendWho, _fmt('n-"%s"', Short(r.name)))
+    if not ok then r.who = nil; whoFor = nil end
+    Changed()
+    return ok
+end
+local function WhoArrived()
+    local job = whoFor
+    if not job then return end
+    whoFor = nil
+    local FL = G("C_FriendList")
+    local r, found = job.r, nil
+    local okN, n = pcall(FL.GetNumWhoResults)
+    for i = 1, (okN and n or 0) do
+        local ok, w = pcall(FL.GetWhoInfo, i)
+        if ok and type(w) == "table" and w.fullName and Short(w.fullName) == Short(r.name) then found = w; break end
+    end
+    r.who = found and { level = RN(found.level), guild = R(found.fullGuildName), zone = R(found.area),
+                        class = R(found.filename), classText = R(found.classStr), race = R(found.raceStr) }
+        or { offline = true }
+    if found then
+        r.info = r.info or {}
+        r.info.class = r.info.class or r.who.class
+        r.info.level = r.info.level or r.who.level
+    end
+    -- (the game may open its Who list for the answer: put away if it wasn't open)
+    local friends = G("FriendsFrame")
+    local hide = G("HideUIPanel")
+    if friends and not job.friendsShown and friends.IsShown and friends:IsShown() and hide then pcall(hide, friends) end
+    Changed()
+end
+
+-- ── Trying it out: /sb groups test ─────────────────────────────────────────
+-- Requests from people you know, to see the extra details: someone from
+-- your run history, a friend, a guildmate, and someone on your blacklist
+-- (whoever there is of each). Marked as tests: their buttons only say what
+-- they'd do; Who is real.
+function MS:GroupRequestTests()
+    local made = {}
+    local function Add(kind, name, text, why)
+        local r = self:AddGroupRequest(kind, name, text)
+        if r then r.test = true; made[#made + 1] = _fmt("%s (%s)", Short(name), why) end
+    end
+    local ok, s = pcall(MS.StatsOverview, MS)
+    local best
+    for _, m in ipairs(ok and s and s.mates or {}) do
+        if m.name and m.name ~= UnitName("player") and (not best or (m.runs or 0) > (best.runs or 0)) then best = m end
+    end
+    if best then Add("whisper", best.name, "inv? have key", L["your run history"]) end
+    local FL = G("C_FriendList")
+    if FL and FL.GetNumFriends and FL.GetFriendInfoByIndex then
+        local okN, n = pcall(FL.GetNumFriends)
+        if okN and n and n > 0 then
+            local okF, f = pcall(FL.GetFriendInfoByIndex, 1)
+            if okF and type(f) == "table" and f.name then Add("asks", f.name, nil, L["a friend"]) end
+        end
+    end
+    local num, info = G("GetNumGuildMembers"), G("GetGuildRosterInfo")
+    if num and info then
+        local okN, n = pcall(num)
+        for i = 1, (okN and n or 0) do
+            local okI, who = pcall(info, i)
+            if okI and who and Short(who) ~= UnitName("player") then Add("whisper", who, "need a dps?", L["your guild"]); break end
+        end
+    end
+    local entries = MS.BlacklistEntries and MS:BlacklistEntries() or {}
+    if entries[1] then Add("invited", entries[1].entry.name or entries[1].key, nil, L["your blacklist"]) end
+    if #made == 0 then MS.Say(L["No one to test with: no run history, friends, guild or blacklist yet."])
+    else MS.Say(_fmt(L["Test requests added: %s. Their buttons only say what they'd do; Who is real."], table.concat(made, ", "))) end
+    return #made
 end
 
 function MS:DropGroupRequest(r)
@@ -890,6 +1052,7 @@ end
 -- Answers (from buttons). Inviting someone; taking up or turning down an
 -- invite to you; letting in, or not, someone asking to join.
 function MS:GroupRequestInvite(r)
+    if r.test then MS.Say(_fmt(L["(Test) Would invite %s."], r.name)); self:DropGroupRequest(r); return true end
     local fn = Party("InviteUnit")
     local ok = fn and pcall(fn, r.name)
     if ok then MS.Say(_fmt(L["Invited %s."], r.name)); self:DropGroupRequest(r) end
@@ -928,6 +1091,11 @@ local function AnswerRolePopup(yes)
 end
 
 function MS:GroupRequestAnswer(r, yes)
+    if r.test then
+        MS.Say(_fmt(yes and L["(Test) Would let %s in."] or L["(Test) Would turn %s down."], r.name))
+        self:DropGroupRequest(r)
+        return true
+    end
     local ok
     if r.kind == "invited" then
         ok = AnswerRolePopup(yes)
@@ -952,14 +1120,19 @@ end
 
 local watch = CreateFrame("Frame")
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
-                      "PARTY_INVITE_CANCEL" }) do
+                      "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
-watch:SetScript("OnEvent", function(_, event, a1, a2)
+watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
     if event == "CHAT_MSG_WHISPER" then
-        if MS:MyListing() then MS:AddGroupRequest("whisper", a2, a1) end
+        -- (the 12th of the whisper's details is the sender's player ID)
+        local guid = select(10, ...)
+        if MS:MyListing() then MS:AddGroupRequest("whisper", a2, a1, guid) end
     elseif event == "PARTY_INVITE_REQUEST" then
-        MS:AddGroupRequest("invited", a1)
+        -- (the 7th: the inviter's player ID)
+        MS:AddGroupRequest("invited", a1, nil, select(5, ...))
+    elseif event == "WHO_LIST_UPDATE" then
+        WhoArrived()
     elseif event == "GROUP_INVITE_CONFIRMATION" then
         local nextOne, info = G("GetNextPendingInviteConfirmation"), G("GetInviteConfirmationInfo")
         local guid = nextOne and select(2, pcall(nextOne))
