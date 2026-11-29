@@ -177,6 +177,12 @@ local PAGES = {
             T(LK("Red border round their groups"), "BlacklistBorder",
               LK("Groups with someone from your blacklist get a red border in Looking For Group.")),
         } },
+        { title = LK("Group finder"), shown = MS.Flavor.name == "forever", rows = {
+            T(LK("Leave them out"), "BlacklistHide",
+              LK("Their groups and their whispers and requests don't show in the group finder.")),
+            T(LK("Turn down their invites"), "BlacklistDecline",
+              LK("An invite from someone on your blacklist, or their ask to join, is turned down for you, and chat says so.")),
+        } },
     } },
 }
 

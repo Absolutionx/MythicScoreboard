@@ -60,6 +60,13 @@ check("leader first", by[11].members[1].name == "Corvan")
 MS:AddToBlacklist("Grimy", nil, "ninja", "ROGUE")
 all = MS:GroupListings(); for _, g in ipairs(all) do by[g.id] = g end
 check("blacklisted member", by[13].blacklisted[1] == "Grimy")
+-- Your blacklist: their groups left out of the list (a setting, on by default).
+MS:SetGroupFilter("fitsMe", false)
+local function hasId(id) for _, g in ipairs(MS:GroupFinderList()) do if g.id == id then return true end end end
+check("blacklisted group: not listed", not hasId(13))
+MS:SetBlacklistHide(false)
+check("blacklisted group: listed with the setting off", hasId(13))
+MS:SetGroupFilter("fitsMe", true)
 
 -- Filters and order: right for my level by default; best fit first.
 local list = MS:GroupFinderList()
@@ -545,30 +552,39 @@ check("Who: level, guild and zone", row.about._text:find("Level 58") and row.abo
 M.Fire("CHAT_MSG_WHISPER", "lfg?", "Gilda-Realm")
 check("guildmate tagged", f.pages.requests.rows[1].tags._text:find("Guild"), f.pages.requests.rows[1].tags._text)
 -- /sb groups test: people you know, marked as tests; their buttons only say.
+-- /sb groups test: people you know, marked as tests; their buttons only say.
 MS.groupRequests = {}
-local entries0 = MS.BlacklistEntries
-MS.BlacklistEntries = function() return {} end
-MS:GroupRequestTests()
-MS.BlacklistEntries = entries0
-local ex
-for _, r in ipairs(MS:GroupRequests()) do if r.info.black then ex = r end end
-check("test, blacklist empty: an example shown as blacklisted", ex and ex.test and ex.name == "Blacklistexample")
-MS.groupRequests = {}
+MS:SetBlacklistHide(true)
 MS:AddToBlacklist("Grumpy", nil, "ninja looter")
 invited = nil
 local made = MS:GroupRequestTests()
-check("test: requests from people you know", made >= 3 and M.printed[#M.printed]:find("Test requests added"), M.printed[#M.printed])
+local said = table.concat(M.printed, "\n", math.max(1, #M.printed - 2))
+check("test: requests from people you know", made >= 2 and said:find("Test requests added"), said)
+check("test: the blacklist, said not shown", said:find("would be turned down") and said:find("Grimy") or said:find("Grumpy"), said)
 local tr = MS:GroupRequests()
 local kinds = {}
 for _, r in ipairs(tr) do kinds[#kinds + 1] = r.kind .. ":" .. tostring(r.test) end
 check("test: all marked as tests", not table.concat(kinds, ","):find("nil"), table.concat(kinds, ","))
-local black
-for _, r in ipairs(tr) do if r.info.black then black = r end end
-check("test: the blacklisted one, with the note", black and black.info.black.note == "ninja looter")
 UI.ShowGroupPage("requests")
 local first = f.pages.requests.rows[1]
 first.b1:GetScript("OnClick")(first.b1)
 check("test: buttons only say what they'd do", invited == nil and M.printed[#M.printed]:find("Test"), M.printed[#M.printed])
+-- Someone on your blacklist: their whisper not listed; their invite turned down, and said.
+MS.groupRequests = {}
+entry = { activityIDs = { 1 }, comment = "", generalPlaystyle = 2 }
+M.Fire("CHAT_MSG_WHISPER", "inv", "Grumpy")
+check("blacklisted whisper: not listed", #MS:GroupRequests() == 0)
+local declined
+rawset(_G, "DeclineGroup", function() declined = true end)
+M.Fire("PARTY_INVITE_REQUEST", "Grumpy")
+check("blacklisted invite: turned down, and said", declined and #MS:GroupRequests() == 0
+    and M.printed[#M.printed]:find("Turned down an invite from Grumpy"), M.printed[#M.printed])
+declined = nil
+MS:SetBlacklistDecline(false)
+M.Fire("PARTY_INVITE_REQUEST", "Grumpy")
+check("setting off: not turned down (and, left out, not listed)", not declined and #MS:GroupRequests() == 0)
+MS:SetBlacklistDecline(true)
+entry = nil
 MS:RemoveFromBlacklist("Grumpy")
 MS.groupRequests = {}; entry = nil
 rawset(_G, "C_FriendList", FL0)

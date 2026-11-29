@@ -463,9 +463,15 @@ function MS:GroupFinderList(all, query)
     local list, hidden = {}, 0
     all = all or self:GroupListings()
     local noMine, noDupes = self:GetGroupFilter("noMyClass"), self:GetGroupFilter("noDupes")
+    -- (your blacklist: their groups left out altogether, a setting; needs the
+    -- members, so read only when there's anyone on it)
+    local noBlack = self:GetBlacklistHide() and MS.BlacklistHasAnyone and MS.BlacklistHasAnyone()
     local myClass = noMine and select(2, UnitClass("player"))
     for _, g in ipairs(all) do
         local keep = true
+        local skip = noBlack and g.dungeon and ((g.leader and self:BlacklistEntry(g.leader))
+            or (self:GroupDetails(g) and #(g.blacklisted or {}) > 0))
+        if skip then keep = nil end
         if self:GetGroupFilter("fitsMe") and (g.fit == "high" or g.fit == "low") then keep = false end
         if self:GetGroupFilter("needsMe") and not g.needsMe and not g.solo then keep = false end
         if self:GetGroupFilter("hideFull") and g.full then keep = false end
@@ -475,7 +481,7 @@ function MS:GroupFinderList(all, query)
         if self:GetGroupFilter("hasTank") and not g.hasTank then keep = false end
         if self:GetGroupFilter("hasHealer") and not g.hasHealer then keep = false end
         if keep and g.dungeon and (noMine or noDupes) and ClassClash(g, noMine and myClass, noDupes) then keep = false end
-        if g.dungeon and MS.GroupMatches(g, query) then
+        if g.dungeon and keep ~= nil and MS.GroupMatches(g, query) then
             if keep then _ins(list, g) else hidden = hidden + 1 end
         end
     end
@@ -870,9 +876,39 @@ function MS:GroupRequests()
     return out
 end
 
+-- Someone on your blacklist: their invite or ask to join turned down (a
+-- setting), and said so; nothing of theirs listed (a setting).
+local function TurnDown(kind, name, guid)
+    if kind == "invited" then
+        local decline = G("DeclineGroup")
+        if decline then pcall(decline) end
+    elseif kind == "asks" then
+        local respond = G("RespondToInviteConfirmation")
+        if guid and respond then pcall(respond, guid, false) end
+    end
+    -- (the game's popups for it, put away once they're up)
+    local function Away()
+        local hide = G("StaticPopup_Hide")
+        if hide then pcall(hide, "PARTY_INVITE"); pcall(hide, "GROUP_INVITE_CONFIRMATION") end
+        local popup, special = G("LFGInvitePopup"), G("StaticPopupSpecial_Hide")
+        if popup and popup.IsShown and popup:IsShown() then
+            if not (special and pcall(special, popup)) then pcall(popup.Hide, popup) end
+        end
+    end
+    Away()
+    if C_Timer then C_Timer.After(0, Away) end
+    MS.Say(_fmt(kind == "invited" and L["Turned down an invite from %s: they're on your blacklist."]
+        or L["Turned down %s's ask to join: they're on your blacklist."], Short(name)))
+end
+MS._GroupTurnDown = TurnDown
+
 function MS:AddGroupRequest(kind, name, text, guid)
     name = R(name)
     if not name or name == "" then return end
+    if MS.BlacklistEntry and MS:BlacklistEntry(name) then
+        if (kind == "invited" or kind == "asks") and self:GetBlacklistDecline() then TurnDown(kind, name, guid); return end
+        if self:GetBlacklistHide() then return end
+    end
     local list = self.groupRequests
     for i = #list, 1, -1 do
         if Short(list[i].name) == Short(name) and list[i].kind == kind then table.remove(list, i) end
@@ -1071,18 +1107,10 @@ function MS:GroupRequestTests()
             if okI and who and Short(who) ~= UnitName("player") then Add("whisper", who, "need a dps?", L["your guild"]); break end
         end
     end
+    -- Your blacklist: what happens when one of them invites you (said, not done).
     local entries = MS.BlacklistEntries and MS:BlacklistEntries() or {}
-    if entries[1] then
-        Add("invited", entries[1].entry.name or entries[1].key, nil, L["your blacklist"])
-    else
-        -- (no one on it: a made-up name, shown as if they were, with a sample note)
-        local r = self:AddGroupRequest("invited", "Blacklistexample", nil)
-        if r then
-            r.test = true
-            r.info.black = { note = L["(test) not really on your blacklist"] }
-            made[#made + 1] = _fmt("Blacklistexample (%s)", L["your blacklist"])
-        end
-    end
+    local black = entries[1] and (entries[1].entry.name or entries[1].key) or "Blacklistexample"
+    MS.Say(_fmt(L["(Test) %s invites you: it would be turned down, and they'd not be listed (they're on your blacklist)."], Short(black)))
     if #made == 0 then MS.Say(L["No one to test with: no run history, friends, guild or blacklist yet."])
     else MS.Say(_fmt(L["Test requests added: %s. Their buttons only say what they'd do; Who is real."], table.concat(made, ", "))) end
     return #made

@@ -36,6 +36,8 @@ local DEFAULTS = {
     blacklistScreen         = true,        -- WoW Forever: ... on screen
     blacklistSound          = true,        -- WoW Forever: ... with a sound
     blacklistBorder         = true,        -- WoW Forever: a red border round their listings in Looking For Group
+    blacklistHide           = true,        -- WoW Forever: their groups and requests left out of the addon's group finder
+    blacklistDecline        = true,        -- WoW Forever: their invites (and asks to join) turned down, and said so
     blacklistWarn           = true,        -- WoW Forever: a warning when someone on your blacklist is in your group
     -- Combat logging (UI_CombatLog.lua): off | remind | auto. Off until turned on.
     combatLog               = "off",
@@ -140,6 +142,8 @@ MS.GetBlacklistChat,        MS.SetBlacklistChat        = Bool("blacklistChat")
 MS.GetBlacklistScreen,      MS.SetBlacklistScreen      = Bool("blacklistScreen")
 MS.GetBlacklistSound,       MS.SetBlacklistSound       = Bool("blacklistSound")
 MS.GetBlacklistBorder,      MS.SetBlacklistBorder      = Bool("blacklistBorder")
+MS.GetBlacklistHide,        MS.SetBlacklistHide        = Bool("blacklistHide")
+MS.GetBlacklistDecline,     MS.SetBlacklistDecline     = Bool("blacklistDecline")
 function MS:GetCompactLocked() return self:GetSetting("compactLocked") == true end
 function MS:SetCompactLocked(v) self:SetSetting("compactLocked", v and true or false) end
 MS.GetCombatLogACL,         MS.SetCombatLogACL         = Bool("combatLogACL")
