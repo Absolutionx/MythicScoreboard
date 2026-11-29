@@ -167,12 +167,23 @@ function UI.PaintWhoButtons()
     local f = frame
     if f and f.refresh then
         local sw = MS:GroupSearchReadyIn()
-        local rl = sw > 0 and _fmt(L["%d s"], sw) or L["Refresh"]
-        if f.refresh.label:GetText() ~= rl then f.refresh.Label(rl, 78) end
-        if sw == 0 and f.status and f.status:find("%d") and f.heldNote then
-            f.status, f.heldNote = nil, nil
+        -- The wait over after a held search: "Search now", in green, pulsing,
+        -- until it's clicked (the game wants the click: it can't search by itself).
+        if sw == 0 and f.heldNote then
+            f.heldNote, f.readyNow = nil, true
+            f.status = L["Ready to search again."]
             UI.RefreshGroupFinder()
         end
+        local rl = sw > 0 and _fmt(L["%d s"], sw) or f.readyNow and L["Search now"] or L["Refresh"]
+        if f.refresh.label:GetText() ~= rl then f.refresh.Label(rl, 78) end
+        local edge, tc = P.bronze, P.ivory
+        local a = 1
+        if f.readyNow then
+            edge, tc = P.verdHi, P.verdHi
+            a = 0.55 + 0.45 * math.abs(math.sin(GetTime() * 3))
+        end
+        if f.refresh._lit then f.refresh._lit:SetColor(edge, a) end
+        f.refresh.label:SetTextColor(tc[1], tc[2], tc[3])
     end
 end
 
@@ -803,6 +814,7 @@ local function BuildFind(f)
             return
         end
         -- (too fast: held, with how long to wait; the search box is kept)
+        f.readyNow = nil
         local wait = MS:GroupSearchReadyIn()
         if wait > 0 then
             Trace("Held: too fast, %d s", wait)
@@ -1395,6 +1407,10 @@ local function Build()
         tick, fill = tick + (elapsed or 0), fill + (elapsed or 0)
         -- Names still on their way: looked for a few times a second.
         if fill >= 0.2 then fill = 0; UI.FillPartialCards(); UI.PaintWhoButtons() end
+        -- (Search now's pulse, smooth)
+        if self.readyNow and self.refresh._lit then
+            self.refresh._lit:SetColor(P.verdHi, 0.55 + 0.45 * math.abs(math.sin(GetTime() * 3)))
+        end
         if tick < 1 then return end
         tick = 0
         UI.PaintHeaderLine()

@@ -586,9 +586,11 @@ do
     check("too fast: Refresh counts down", f.refresh.label._text:find("s$"), f.refresh.label._text)
     MS._GroupSearchReset()                   -- (as if the wait were over)
     UI.PaintWhoButtons()
-    check("too fast: ready again after", f.refresh.label._text == "Refresh" and not f.status, f.status)
+    check("too fast: ready again after: Search now", f.refresh.label._text == "Search now" and f.readyNow, f.refresh.label._text)
     f.refresh:GetScript("OnClick")(f.refresh)
     check("too fast: searches again", sent == 4)
+    UI.PaintWhoButtons()
+    check("searched: back to Refresh", f.refresh.label._text == "Refresh" and not f.readyNow, f.refresh.label._text)
     f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
     MS.GroupSearchReadyIn = function() return 0 end
 end
