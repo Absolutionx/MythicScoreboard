@@ -1346,6 +1346,40 @@ function MS:GroupRequestTests()
     return #made
 end
 
+-- The Blacklist button on a request: on your blacklist (with a note, the
+-- way the right-click menus ask), or off it again. Once they're on it, the
+-- request goes the way the blacklist settings say (an invite or ask to
+-- join turned down, with Undo; anything else left out when they're hidden).
+function MS:GroupRequestBlacklist(r)
+    if self:BlacklistEntry(r.name) then
+        self:RemoveFromBlacklist(r.name)
+        return false
+    end
+    r.blackAsk = true
+    local cls = (r.info and r.info.class) or (r.who and r.who.class)
+    self:AskBlacklistNote(r.name, nil, cls)
+    return true
+end
+if MS.OnBlacklistChanged then
+    MS:OnBlacklistChanged(function()
+        local list = MS.groupRequests or {}
+        for i = #list, 1, -1 do
+            local r = list[i]
+            MS:GroupRequestInfo(r)
+            if r.blackAsk and r.info.black then
+                r.blackAsk = nil
+                if (r.kind == "invited" or r.kind == "asks") and MS:GetBlacklistDecline() then
+                    table.remove(list, i)
+                    TurnDown(r.kind, r.name, r.guid, r.test)
+                elseif r.kind ~= "declined" and MS:GetBlacklistHide() then
+                    table.remove(list, i)
+                end
+            end
+        end
+        Changed()
+    end)
+end
+
 function MS:DropGroupRequest(r)
     for i, x in ipairs(self.groupRequests) do
         if x == r then table.remove(self.groupRequests, i); break end

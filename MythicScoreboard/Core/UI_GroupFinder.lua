@@ -515,7 +515,8 @@ local function MakeRequestRow(parent, w)
     r.b1:HookScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
     r.b2 = Button(r, L["Message"]); r.b2:SetPoint("RIGHT", r.b1, "LEFT", -6, 0)
     r.who = Button(r, L["Who"]); r.who:SetPoint("RIGHT", r.b2, "LEFT", -6, 0); UI.whoButtons[r.who] = true
-    r.x = Box(Btn(r), true); r.x:SetSize(24, 24); r.x:SetPoint("RIGHT", r.who, "LEFT", -6, 0)
+    r.black = Button(r, L["Blacklist"]); r.black:SetPoint("RIGHT", r.who, "LEFT", -6, 0)
+    r.x = Box(Btn(r), true); r.x:SetSize(24, 24); r.x:SetPoint("RIGHT", r.black, "LEFT", -6, 0)
     -- (the whole box, centred both ways: the letter sits in the middle)
     local xt = Text(r.x, "semibold", 12, P.ash, "CENTER"); xt:SetAllPoints(); xt:SetText("x")
     if xt.SetJustifyV then xt:SetJustifyV("MIDDLE") end
@@ -598,6 +599,10 @@ local function FillRequestRow(row, q)
     row.about:SetText(About(q))
     row.who.Label(MS:WhoReadyIn() > 0 and _fmt(L["%d s"], MS:WhoReadyIn()) or L["Who"], 52)
     row.who:SetScript("OnClick", function() MS:GroupRequestWho(q) end)
+    -- (on your blacklist already: the button takes them off it)
+    local black = q.info and q.info.black
+    row.black.Label(black and L["Unblacklist"] or L["Blacklist"], black and 92 or 76)
+    row.black:SetScript("OnClick", function() MS:GroupRequestBlacklist(q) end)
     -- (x: an invite or ask to join turned down, as Decline; anything else just cleared)
     row.x:SetScript("OnClick", function()
         if q.kind == "invited" or q.kind == "asks" then MS:GroupRequestAnswer(q, false) else MS:DropGroupRequest(q) end

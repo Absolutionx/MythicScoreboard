@@ -676,6 +676,22 @@ M.Fire("PARTY_INVITE_REQUEST", "Inviter")
 local ir = f.pages.requests.rows[1]
 ir.x:GetScript("OnClick")(ir.x)
 check("x on an invite: turned down", declinedX and MS:GroupRequests()[1].name ~= "Inviter")
+-- The Blacklist button: on the blacklist, and their invite turned down (with Undo).
+declinedX = nil
+local sp = rawget(_G, "StaticPopup_Show"); rawset(_G, "StaticPopup_Show", nil)
+M.Fire("PARTY_INVITE_REQUEST", "Pesky Person")
+local br = f.pages.requests.rows[1]
+check("blacklist button: on a request row", br.black and br.black._shown and br.req.name == "Pesky Person")
+br.black:GetScript("OnClick")(br.black)
+local top = MS:GroupRequests()[1]
+check("blacklist button: on the list, invite turned down", MS:BlacklistEntry("Pesky Person") and declinedX
+    and top.kind == "declined" and top.name == "Pesky Person")
+local br2 = f.pages.requests.rows[1]
+check("blacklist button: takes them off again", br2.req == top and br2.black.Label and true)
+br2.black:GetScript("OnClick")(br2.black)
+check("blacklist button: off the list", not MS:BlacklistEntry("Pesky Person"))
+MS:DropGroupRequest(top)
+rawset(_G, "StaticPopup_Show", sp)
 MS.groupRequests = {}; entry = nil
 f.nav.find:GetScript("OnClick")(f.nav.find)
 -- Ways in: the floating button, and the game's Looking For Group key.
