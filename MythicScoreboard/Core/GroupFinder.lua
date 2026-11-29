@@ -962,17 +962,46 @@ end
 
 -- /who for one of them (from a button: the game wants a click): their
 -- level, guild and where they are, a moment later. r.who = { level, guild,
--- zone, class } or { offline = true }.
+-- zone, class } or { offline = true }. The game shows a /who's answer in its
+-- own window (on WoW Forever, the Looking For Group window's people tab):
+-- the windows that do are kept from hearing this one, and put back after.
 local whoFor
+local WHO_WINDOWS = { "LFGParentFrame", "LFGBrowseFrame", "FriendsFrame", "WhoFrame" }
+local function Muffle(on)
+    for _, name in ipairs(WHO_WINDOWS) do
+        local w = G(name)
+        if w and w.UnregisterEvent and w.RegisterEvent and w.IsEventRegistered then
+            if on then
+                local okR, was = pcall(w.IsEventRegistered, w, "WHO_LIST_UPDATE")
+                if okR and was then pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE"); whoFor.muffled[#whoFor.muffled + 1] = w end
+            end
+        end
+    end
+    if not on then
+        for _, w in ipairs(whoFor and whoFor.muffled or {}) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end
+    end
+end
 function MS:GroupRequestWho(r)
     local FL = G("C_FriendList")
     if not (FL and FL.SendWho) then return false end
     if FL.SetWhoToUi then pcall(FL.SetWhoToUi, true) end
-    local friends = G("FriendsFrame")
-    whoFor = { r = r, at = GetTime(), friendsShown = friends and friends.IsShown and friends:IsShown() }
+    local shown = {}
+    for _, name in ipairs(WHO_WINDOWS) do
+        local w = G(name)
+        if w and w.IsShown then shown[name] = w:IsShown() end
+    end
+    whoFor = { r = r, at = GetTime(), shown = shown, muffled = {} }
+    Muffle(true)
     r.who = { pending = true }
     local ok = pcall(FL.SendWho, _fmt('n-"%s"', Short(r.name)))
-    if not ok then r.who = nil; whoFor = nil end
+    if not ok then Muffle(false); r.who = nil; whoFor = nil end
+    -- (no answer in a few seconds: the windows hear /who again regardless)
+    local job = whoFor
+    if job and C_Timer then
+        C_Timer.After(5, function()
+            if whoFor == job then Muffle(false); whoFor = nil; r.who = { offline = true }; Changed() end
+        end)
+    end
     Changed()
     return ok
 end
@@ -980,6 +1009,9 @@ local function WhoArrived()
     local job = whoFor
     if not job then return end
     whoFor = nil
+    -- (heard again a moment later: not while this answer is still being handed round)
+    if C_Timer then C_Timer.After(0.1, function() for _, w in ipairs(job.muffled) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end end)
+    else for _, w in ipairs(job.muffled) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end end
     local FL = G("C_FriendList")
     local r, found = job.r, nil
     local okN, n = pcall(FL.GetNumWhoResults)
@@ -995,10 +1027,14 @@ local function WhoArrived()
         r.info.class = r.info.class or r.who.class
         r.info.level = r.info.level or r.who.level
     end
-    -- (the game may open its Who list for the answer: put away if it wasn't open)
-    local friends = G("FriendsFrame")
+    -- (and if one opened anyway, put away again if it wasn't open before)
     local hide = G("HideUIPanel")
-    if friends and not job.friendsShown and friends.IsShown and friends:IsShown() and hide then pcall(hide, friends) end
+    for _, name in ipairs(WHO_WINDOWS) do
+        local w = G(name)
+        if w and w.IsShown and w:IsShown() and not job.shown[name] then
+            if not (hide and pcall(hide, w)) then pcall(w.Hide, w) end
+        end
+    end
     Changed()
 end
 
@@ -1036,7 +1072,17 @@ function MS:GroupRequestTests()
         end
     end
     local entries = MS.BlacklistEntries and MS:BlacklistEntries() or {}
-    if entries[1] then Add("invited", entries[1].entry.name or entries[1].key, nil, L["your blacklist"]) end
+    if entries[1] then
+        Add("invited", entries[1].entry.name or entries[1].key, nil, L["your blacklist"])
+    else
+        -- (no one on it: a made-up name, shown as if they were, with a sample note)
+        local r = self:AddGroupRequest("invited", "Blacklistexample", nil)
+        if r then
+            r.test = true
+            r.info.black = { note = L["(test) not really on your blacklist"] }
+            made[#made + 1] = _fmt("Blacklistexample (%s)", L["your blacklist"])
+        end
+    end
     if #made == 0 then MS.Say(L["No one to test with: no run history, friends, guild or blacklist yet."])
     else MS.Say(_fmt(L["Test requests added: %s. Their buttons only say what they'd do; Who is real."], table.concat(made, ", "))) end
     return #made

@@ -164,7 +164,11 @@ end
 function Widget:UnregisterAllEvents()
     for e in pairs(M.events) do self:UnregisterEvent(e) end
 end
-function Widget:IsEventRegistered() return true end
+function Widget:IsEventRegistered(e)
+    if not e then return true end
+    for _, f in ipairs(M.events[e] or {}) do if f == self then return true end end
+    return false
+end
 function Widget:NumLines() return 0 end
 
 function CreateFrame(kind, name, parent) return New(kind or "Frame", parent, name) end

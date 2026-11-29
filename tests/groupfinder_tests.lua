@@ -530,15 +530,29 @@ check("whisper: a friend", q.info.friend == true)
 f.nav.requests:GetScript("OnClick")(f.nav.requests)
 local row = f.pages.requests.rows[1]
 check("row: friend tag and what's known", row.tags._text:find("Friend") and row.about._text:find("Rogue"), row.about._text)
+local gameLFG = CreateFrame("Frame", "LFGParentFrame", UIParent); gameLFG:Hide()
+gameLFG:RegisterEvent("WHO_LIST_UPDATE")
+gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
 row.who:GetScript("OnClick")(row.who)
 check("Who: asks the game", whoSent == 'n-"Ally"' and row.about._text:find("/who"), whoSent)
 whoResults = { { fullName = "Ally-Realm", fullGuildName = "Night Watch", level = 58, area = "Orgrimmar", filename = "ROGUE" } }
+check("Who: the game's windows kept from hearing it", not gameLFG.heard)
 M.Fire("WHO_LIST_UPDATE")
+M.RunTimers(1)
+check("Who: the game's window didn't open, and hears /who again after", not gameLFG.heard and gameLFG:IsEventRegistered("WHO_LIST_UPDATE"))
 row = f.pages.requests.rows[1]
 check("Who: level, guild and zone", row.about._text:find("Level 58") and row.about._text:find("Night Watch") and row.about._text:find("Orgrimmar"), row.about._text)
 M.Fire("CHAT_MSG_WHISPER", "lfg?", "Gilda-Realm")
 check("guildmate tagged", f.pages.requests.rows[1].tags._text:find("Guild"), f.pages.requests.rows[1].tags._text)
 -- /sb groups test: people you know, marked as tests; their buttons only say.
+MS.groupRequests = {}
+local entries0 = MS.BlacklistEntries
+MS.BlacklistEntries = function() return {} end
+MS:GroupRequestTests()
+MS.BlacklistEntries = entries0
+local ex
+for _, r in ipairs(MS:GroupRequests()) do if r.info.black then ex = r end end
+check("test, blacklist empty: an example shown as blacklisted", ex and ex.test and ex.name == "Blacklistexample")
 MS.groupRequests = {}
 MS:AddToBlacklist("Grumpy", nil, "ninja looter")
 invited = nil
