@@ -202,13 +202,15 @@ rawset(_G, "InCombatLockdown", function() return false end)
 M.RunTimers(6)
 C_LFGList.Search = nil
 -- Filters dropdown.
-f.filtersButton:GetScript("OnClick")(f.filtersButton)
-check("filters open", f.filters and f.filters._shown and #f.filters.rows == 9)
-f.filters.rows[1]:GetScript("OnClick")(f.filters.rows[1])
-check("a filter from the dropdown", not MS:GetGroupFilter("fitsMe") and #f.shown == 5, #f.shown)
-f.filters.rows[1]:GetScript("OnClick")(f.filters.rows[1])
-M.Fire("GLOBAL_MOUSE_DOWN", "LeftButton")
-check("filters close on a click elsewhere", not f.filters._shown)
+check("filters: a chip each, always there", #f.chips == 9 and f.chips.fitsMe._shown and f.chips.fitsMe.on)
+f.chips.fitsMe:GetScript("OnClick")(f.chips.fitsMe)
+check("a filter from its chip", not MS:GetGroupFilter("fitsMe") and #f.shown == 5 and not f.chips.fitsMe.on, #f.shown)
+check("no filters: no Clear", not f.clear._shown)
+f.chips.noDupes:GetScript("OnClick")(f.chips.noDupes); f.chips.hideSolo:GetScript("OnClick")(f.chips.hideSolo)
+check("chips lit", f.chips.noDupes.on and f.chips.hideSolo.on and f.clear._shown)
+f.clear:GetScript("OnClick")(f.clear)
+check("Clear: all off", not MS:GetGroupFilter("noDupes") and not MS:GetGroupFilter("hideSolo") and not f.clear._shown)
+f.chips.fitsMe:GetScript("OnClick")(f.chips.fitsMe)
 -- Many listings: a page at a time, and the window raised over the scoreboard.
 for i = 100, 189 do
     RES[i] = { info = { activityIDs = { 1 }, leaderName = "P" .. i, numMembers = 1, age = i },
@@ -283,9 +285,9 @@ UI.CloseStats()
 -- How many the filters hide, on the filters line.
 f.listings = nil; UI.RefreshGroupFinder()
 local _, _, hid = MS:GroupFinderList(nil, "")
-check("filters: how many they hide", hid == 2 and f.filtersLine._text:find("2 hidden"), f.filtersLine._text)
+check("filters: how many they hide", hid == 2 and f.hiddenText._text:find("2 hidden"), f.hiddenText._text)
 MS:SetGroupFilter("fitsMe", false); UI.RefreshGroupFinder()
-check("no filters: nothing hidden said", not f.filtersLine._text:find("hidden"), f.filtersLine._text)
+check("no filters: nothing hidden said", f.hiddenText._text == "", f.hiddenText._text)
 MS:SetGroupFilter("fitsMe", true); UI.RefreshGroupFinder()
 -- A member's name arriving after the rest: filled in as soon as it's there.
 RES[19] = { info = { activityIDs = { 1 }, leaderName = "Lead", numMembers = 2, age = 1 },

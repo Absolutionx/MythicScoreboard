@@ -332,57 +332,116 @@ local function Paint(c, g, open)
     return -y
 end
 
--- ── Filters ────────────────────────────────────────────────────────────────
+-- ── Filters: a row of chips under the search ─────────────────────────────
+-- Each a click to turn on or off (lit when on), in three groups: what to
+-- show, what a group has, and what to hide. A tooltip says each in full.
 local FILTER_LABELS = {
     fitsMe = LK("Right for my level"), needsMe = LK("Needs a role I can play"),
     hasTank = LK("Has a tank"), hasHealer = LK("Has a healer"), hideFull = LK("Hide full groups"),
     hideLimit = LK("Hide dungeons I'm at my limit for"), hideSolo = LK("Hide players on their own"),
     noMyClass = LK("Hide groups with my class"), noDupes = LK("Hide groups with a class twice"),
 }
+local CHIP_ROWS = {
+    { { label = LK("Show") }, { key = "fitsMe", chip = LK("My level") }, { key = "needsMe", chip = LK("Needs my role") },
+      { label = LK("Has") }, { key = "hasTank", chip = LK("Tank") }, { key = "hasHealer", chip = LK("Healer") } },
+    { { label = LK("Hide") }, { key = "hideFull", chip = LK("Full") }, { key = "hideLimit", chip = LK("At my limit") },
+      { key = "hideSolo", chip = LK("On their own") }, { key = "noMyClass", chip = LK("My class") },
+      { key = "noDupes", chip = LK("Class twice") } },
+}
+local CHIP_H = 22
 
-local function BuildFilters(f, anchor)
-    local d = CreateFrame("Frame", nil, f)
-    d:SetFrameStrata("FULLSCREEN_DIALOG")
-    d:SetSize(280, 12 + #MS.GROUP_FILTERS * 26)
-    d:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
-    UI.BuildChrome(d, 20)
-    d:EnableMouse(true)
-    d.rows = {}
-    for i, key in ipairs(MS.GROUP_FILTERS) do
-        local row = CheckRow(d, 268)
-        row:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 26)
-        row.label:SetText(L[FILTER_LABELS[key]])
-        function row.Paint() row.Set(MS:GetGroupFilter(key)) end
-        row:SetScript("OnClick", function()
-            MS:SetGroupFilter(key, not MS:GetGroupFilter(key))
-            -- (Fits my level also decides which dungeons are searched.)
-            if key == "fitsMe" and f.searchedAt then f.status = L["Refresh to search with this"] end
-            row.Paint(); UI.RefreshGroupFinder()
-        end)
-        row.key = key
-        d.rows[i] = row
+local function Chip(parent, key, label)
+    local c = Btn(parent)
+    c:SetHeight(CHIP_H)
+    c.bg = Solid(c, "BACKGROUND", 0, 0.114, 0.098, 0.082, 1); c.bg:SetAllPoints()
+    c.line = Outline(c, { 0.29, 0.235, 0.17 }, 1)
+    c.mark = Art(c, "Check", "OVERLAY"); c.mark:SetSize(11, 11); c.mark:SetPoint("LEFT", 9, 0)
+    c.t = Text(c, "medium", 12, P.ash); c.t:SetText(label)
+    c.key = key
+    function c.Paint()
+        local on = MS:GetGroupFilter(key)
+        c.on = on
+        c.mark:SetShown(on)
+        c.t:ClearAllPoints(); c.t:SetPoint("LEFT", on and 24 or 11, 0)
+        c:SetWidth(_ceil((c.t:GetStringWidth() or 40) + (on and 35 or 22)))
+        c.bg:SetColorTexture(on and 0.17 or 0.114, on and 0.137 or 0.098, on and 0.106 or 0.082, 1)
+        c.line:SetColor(on and P.bronze or { 0.29, 0.235, 0.17 }, 1)
+        local col = (on or c.over) and P.ivory or P.ash
+        c.t:SetTextColor(col[1], col[2], col[3])
     end
-    d:SetScript("OnShow", function() for _, r in ipairs(d.rows) do r.Paint() end end)
-    -- A click anywhere else closes it.
-    d:SetScript("OnEvent", function(self)
-        if not self:IsMouseOver() and not anchor:IsMouseOver() then self:Hide() end
+    c:SetScript("OnClick", function()
+        MS:SetGroupFilter(key, not MS:GetGroupFilter(key))
+        local f = frame
+        -- (My level also decides which dungeons are searched.)
+        if key == "fitsMe" and f and f.searchedAt then f.status = L["Refresh to search with this"] end
+        UI.RefreshGroupFinder()
     end)
-    d:HookScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
-    d:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
-    d:Hide()
-    return d
+    c:SetScript("OnEnter", function(self)
+        self.over = true; self.Paint()
+        if not self.on then self.line:SetColor(P.bronze, 0.6) end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L[FILTER_LABELS[key]], 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function(self) self.over = false; self.Paint(); GameTooltip:Hide() end)
+    return c
 end
 
--- The filters on, and how many groups they hide (in the warmer colour).
-local function FiltersLine(hidden)
-    local on = {}
-    for _, key in ipairs(MS.GROUP_FILTERS) do
-        if MS:GetGroupFilter(key) then on[#on + 1] = L[FILTER_LABELS[key]] end
+local function BuildChips(f, pg, top)
+    f.chips = {}
+    f.chipRows = {}
+    for r, row in ipairs(CHIP_ROWS) do
+        local items = {}
+        for _, e in ipairs(row) do
+            local it
+            if e.label then
+                it = Text(pg, "medium", 11, P.ash2 or P.ash); it:SetText(L[e.label]); it.isLabel = true
+            else
+                it = Chip(pg, e.key, L[e.chip]); f.chips[e.key] = it; f.chips[#f.chips + 1] = it
+            end
+            items[#items + 1] = it
+        end
+        f.chipRows[r] = { items = items, y = top - (r - 1) * (CHIP_H + 6) }
     end
-    if #on == 0 then return L["No filters"] end
-    local line = table.concat(on, "  ·  ")
-    if (hidden or 0) > 0 then line = Coloured(_fmt(L["%d hidden"], hidden), P.bronzeHi) .. "  ·  " .. line end
-    return line
+    -- How many they hide, and Clear (turns them all off).
+    f.hiddenText = Text(pg, "medium", 12, P.bronzeHi)
+    f.clear = Btn(pg)
+    f.clear:SetHeight(CHIP_H)
+    f.clear.t = Text(f.clear, "medium", 12, P.ash); f.clear.t:SetPoint("LEFT", 0, 0); f.clear.t:SetText(L["Clear"])
+    f.clear:SetWidth(_ceil((f.clear.t:GetStringWidth() or 30) + 4))
+    f.clear:SetScript("OnEnter", function(self) self.t:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end)
+    f.clear:SetScript("OnLeave", function(self) self.t:SetTextColor(P.ash[1], P.ash[2], P.ash[3]) end)
+    f.clear:SetScript("OnClick", function()
+        for _, key in ipairs(MS.GROUP_FILTERS) do MS:SetGroupFilter(key, false) end
+        UI.RefreshGroupFinder()
+    end)
+end
+
+-- The chips as they stand, laid out in their rows; then how many are hidden.
+local function PaintChips(f, hidden)
+    for _, row in ipairs(f.chipRows) do
+        local x = PAD
+        for i, it in ipairs(row.items) do
+            if it.isLabel then
+                if i > 1 then x = x + 10 end
+                it:ClearAllPoints(); it:SetPoint("LEFT", it:GetParent(), "TOPLEFT", x, row.y - CHIP_H / 2)
+                x = x + _ceil(it:GetStringWidth() or 30) + 8
+            else
+                it.Paint()
+                it:ClearAllPoints(); it:SetPoint("TOPLEFT", x, row.y)
+                x = x + it:GetWidth() + 6
+            end
+        end
+        row.right = x
+    end
+    local any = false
+    for _, key in ipairs(MS.GROUP_FILTERS) do if MS:GetGroupFilter(key) then any = true end end
+    local last = f.chipRows[#f.chipRows]
+    f.hiddenText:ClearAllPoints(); f.hiddenText:SetPoint("LEFT", f.hiddenText:GetParent(), "TOPLEFT", last.right + 8, last.y - CHIP_H / 2)
+    f.hiddenText:SetText((hidden or 0) > 0 and _fmt(L["%d hidden"], hidden) or "")
+    f.clear:ClearAllPoints()
+    f.clear:SetPoint("LEFT", f.hiddenText, "RIGHT", (hidden or 0) > 0 and 10 or 0, 0)
+    f.clear:SetShown(any)
 end
 
 -- ── Who wants in (a row) ───────────────────────────────────────────────────
@@ -487,21 +546,17 @@ local function BuildFind(f)
             end
         end)
     end)
-    f.filtersButton = Button(pg, L["Filters"])
-    f.filtersButton:SetPoint("RIGHT", f.refresh, "LEFT", -6, 0)
-    f.filtersButton:SetScript("OnClick", function(self)
-        f.filters = f.filters or BuildFilters(f, self)
-        f.filters:SetShown(not f.filters:IsShown())
-    end)
-    sbx:SetPoint("RIGHT", f.filtersButton, "LEFT", -8, 0)
-    -- What's shown: how many the filters hide, the filters, the search.
-    f.filtersLine = Text(pg, "medium", 12, P.ash); f.filtersLine:SetPoint("TOPLEFT", PAD, -50)
-    f.filtersLine:SetWidth(LIST_W); f.filtersLine:SetWordWrap(false)
+    sbx:SetPoint("RIGHT", f.refresh, "LEFT", -8, 0)
+    -- The filters, as chips; how many groups and when searched, on the right.
+    BuildChips(f, pg, -52)
+    f.filtersLine = Text(pg, "medium", 12, P.ash, "RIGHT"); f.filtersLine:SetPoint("TOPRIGHT", -PAD, -56)
+    f.filtersLine:SetWidth(300); f.filtersLine:SetWordWrap(false)
 
+    local LIST_TOP = -52 - 2 * (CHIP_H + 6) - 4
     local rule = Solid(pg, "BORDER", 0, P.line[1], P.line[2], P.line[3], 1)
-    rule:SetPoint("TOPLEFT", PAD, -70); rule:SetPoint("TOPRIGHT", -PAD, -70); rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", PAD, LIST_TOP); rule:SetPoint("TOPRIGHT", -PAD, LIST_TOP); rule:SetHeight(1)
     f.scroll = UI.MakeScrollFrame(pg)
-    f.scroll:SetPoint("TOPLEFT", PAD - 4, -71); f.scroll:SetPoint("BOTTOMRIGHT", -PAD + 12, 10)
+    f.scroll:SetPoint("TOPLEFT", PAD - 4, LIST_TOP - 1); f.scroll:SetPoint("BOTTOMRIGHT", -PAD + 12, 10)
     f.content = f.scroll.scrollContent
     f.content:SetWidth(LIST_W)
     f.rows = {}
@@ -922,7 +977,6 @@ function UI.ShowGroupPage(key)
     f.page = key
     for k, pg in pairs(f.pages) do pg:SetShown(k == key) end
     for _, e in ipairs(NAV) do f.nav[e.key].Set(e.key == key) end
-    if f.filters then f.filters:Hide() end
     if key == "find" then UI.RefreshGroupFinder()
     elseif key == "listing" then f.listPage.Refresh()
     elseif key == "requests" then f.pages.requests.Fill() end
@@ -1072,7 +1126,8 @@ function UI.RefreshGroupFinder()
     local found = f.searchedAt and _fmt(L["%d dungeon groups, searched at %s"], total, MS.ClockTime(f.searchedAt))
         or _fmt(L["%d dungeon groups"], total)
     f.foundLine = found
-    f.filtersLine:SetText(FiltersLine(hidden) .. "   ·   " .. (f.status or found))
+    PaintChips(f, hidden)
+    f.filtersLine:SetText(f.status or found)
     local y = 0
     local n = _min(#list, f.limit or PAGE)
     for i = 1, n do
