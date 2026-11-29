@@ -114,6 +114,7 @@ check("opened: members", sfk.opened and sfk.members[3].name._text == "Sefira", s
 check("opened: the comment", sfk.comment._shown and sfk.comment._text == "chill run")
 check("opened: taller", sfk:GetHeight() > 52)
 -- Who for a member: where they are, and how far from the dungeon.
+-- (the game turning one down as too soon: undone, and the wait it says)
 local FLm = rawget(_G, "C_FriendList")
 local sentWho, results = nil, {}
 rawset(_G, "C_FriendList", { SendWho = function(q) sentWho = q end, SetWhoToUi = function() end,
@@ -122,6 +123,13 @@ local tz0 = MS.TravelFromZone
 MS.TravelFromZone = function(_, zone, dungeon) return zone == "Silverpine Forest" and dungeon == "Shadowfang Keep" and 300 or nil end
 sfk.members[3].who:GetScript("OnClick")(sfk.members[3].who)
 check("member Who: asks the game", sentWho == 'n-"Sefira"', sentWho)
+M.Fire("CHAT_MSG_SYSTEM", "You must wait 1 seconds before using /who again.")
+check("too soon: said, not 'not found', and Who waits", MS:WhoFor("Sefira") == nil and MS:WhoReadyIn() == 1
+    and M.printed[#M.printed]:find("try Who again"), M.printed[#M.printed])
+M.now = M.now + 2
+sentWho = nil
+sfk.members[3].who:GetScript("OnClick")(sfk.members[3].who)
+check("member Who: asks again", sentWho == 'n-"Sefira"', sentWho)
 results = { { fullName = "Sefira", level = 23, area = "Silverpine Forest", filename = "ROGUE" } }
 M.Fire("WHO_LIST_UPDATE"); M.RunTimers(1)
 sfk = rowOf(11)
@@ -561,7 +569,7 @@ gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
 whoSent = nil
 row.who:GetScript("OnClick")(row.who)
 check("Who: too soon after the last, held and said", whoSent == nil and M.printed[#M.printed]:find("ready again"), M.printed[#M.printed])
-M.now = M.now + 4
+M.now = M.now + 5
 row.who:GetScript("OnClick")(row.who)
 check("Who: asks the game", whoSent == 'n-"Ally"' and row.about._text:find("/who"), whoSent)
 whoResults = { { fullName = "Ally-Realm", fullGuildName = "Night Watch", level = 58, area = "Orgrimmar", filename = "ROGUE" } }

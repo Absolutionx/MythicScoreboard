@@ -1095,10 +1095,23 @@ function MS:WhoFor(name)
 end
 -- (the game answers a /who only every few seconds: one sooner comes back
 -- empty, so the buttons wait it out, and say how long)
-local WHO_GAP, lastWho = 3, -100
+local WHO_GAP, lastWho = 4, -100
 function MS:WhoReadyIn()
     local left = WHO_GAP - (GetTime() - lastWho)
     return left > 0 and math.ceil(left) or 0
+end
+-- The game turned a /who down as too soon ("You must wait N seconds..."):
+-- the lookup undone (not "not found"), and the buttons wait that long.
+function MS._GroupWhoTooSoon(secs)
+    local job = whoFor
+    if not job then return end
+    whoFor = nil
+    lastWho = GetTime() - WHO_GAP + (secs or 1)
+    MS.whoCache[Short(job.name)] = nil
+    if job.r then job.r.who = nil end
+    MS.Say(_fmt(L["The game wants a moment between lookups: try Who again in %d s."], secs or 1))
+    Changed()
+    if MS.OnWhoResult then MS.OnWhoResult(job.name) end
 end
 function MS:WhoLookup(name, r)
     local FL = G("C_FriendList")
@@ -1348,7 +1361,7 @@ end
 local watch = CreateFrame("Frame")
 watchFrame = watch
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
-                      "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE" }) do
+                      "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
 watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
@@ -1361,6 +1374,12 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
         MS:AddGroupRequest("invited", a1, nil, select(5, ...))
     elseif event == "WHO_LIST_UPDATE" then
         WhoArrived()
+    elseif event == "CHAT_MSG_SYSTEM" then
+        -- (only while a lookup's out: the game's "wait N seconds" for /who)
+        if whoFor and type(a1) == "string" and a1:find("/who", 1, true) then
+            local secs = tonumber(a1:match("(%d+)"))
+            if secs then MS._GroupWhoTooSoon(secs) end
+        end
     elseif event == "GROUP_INVITE_CONFIRMATION" then
         local nextOne, info = G("GetNextPendingInviteConfirmation"), G("GetInviteConfirmationInfo")
         local guid = nextOne and select(2, pcall(nextOne))
