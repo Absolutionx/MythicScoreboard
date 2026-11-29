@@ -20,9 +20,10 @@ local ShortName = MS.ShortName
 -- Whose pet is whose: pet GUID -> owner's name, and pet name -> owner's
 -- name (when a pet's GUID can't be read). Kept across a /reload (Persist.lua).
 local _petGUIDToOwner, _petNameToOwner = {}, {}
+local _petMissed, PET_RETRY = {}, 15      -- (when an owner was last looked for and not found)
 function MS:NotePetOwner(guid, ownerName) _petGUIDToOwner[guid] = ownerName end
 function MS:PetOwners() return _petGUIDToOwner end
-function MS:ForgetPets() wipe(_petGUIDToOwner); wipe(_petNameToOwner) end
+function MS:ForgetPets() wipe(_petGUIDToOwner); wipe(_petNameToOwner); wipe(_petMissed) end
 
 local TYPE = {   -- Enum.DamageMeterType
     damage = 0, healing = 2, interrupts = 5, dispels = 6,
@@ -154,6 +155,10 @@ function MS:PetOwnerForSource(src, run)
             if p then _petGUIDToOwner[guid] = p.name; return p end
         end
     end
+    -- (one with no owner found lately: not looked for again for a while.
+    -- The slow ways below, the tooltip especially, would run every poll.)
+    local missed = _petMissed[guid]
+    if missed and GetTime() - missed < PET_RETRY then return nil end
     -- 2. A pet seen earlier (it may have died or been dismissed).
     if not _petGUIDToOwner[guid] then self:RebuildPetGUIDCache() end
     local owner = _petGUIDToOwner[guid] and self:PlayerByName(_petGUIDToOwner[guid], run)
@@ -164,7 +169,7 @@ function MS:PetOwnerForSource(src, run)
     -- 4. A pet name seen on a group member's pet.
     local byName = Readable(src.name) and _petNameToOwner[src.name]
     owner = byName and self:PlayerByName(byName, run)
-    if owner then _petGUIDToOwner[guid] = owner.name end
+    if owner then _petGUIDToOwner[guid] = owner.name else _petMissed[guid] = GetTime() end
     return owner
 end
 

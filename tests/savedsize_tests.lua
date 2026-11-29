@@ -76,6 +76,10 @@ check("fresh dump kept to be sent in", acc2.travelDump ~= nil)
 acc2.travelDump.at = clock - 2 * 86400
 M.Fire("PLAYER_LOGOUT")
 check("day-old dump cleared", acc2.travelDump == nil)
+-- The raid and group finder dumps too.
+acc2.raidDump, acc2.groupDump = { at = clock - 3600 }, { at = clock - 2 * 86400 }
+M.Fire("PLAYER_LOGOUT")
+check("raid and group finder dumps: kept a day, then cleared", acc2.raidDump ~= nil and acc2.groupDump == nil)
 local function errorsPrinted()
     for _, p in ipairs(M.printed) do if p:find("rror") then return p end end
 end

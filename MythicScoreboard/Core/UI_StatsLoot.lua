@@ -50,13 +50,21 @@ local function QualityColor(q)
     return { UI.QualityColor(q) }
 end
 
--- Item names can arrive a moment after they're asked for.
+-- Item names can arrive a moment after they're asked for: listened for
+-- only while some are on their way (the game sends this a lot, at the
+-- auction house or as bags load).
 local waitingForItems = false
-MS:On("GET_ITEM_INFO_RECEIVED", function()
+local function ItemsArrived()
     if not waitingForItems then return end
     waitingForItems = false
+    MS:Off("GET_ITEM_INFO_RECEIVED", ItemsArrived)
     C_Timer.After(0.3, function() if UI.statsOpen and S.tab == "loot" then UI.RefreshStats(true) end end)
-end)
+end
+local function WaitForItems()
+    if waitingForItems then return end
+    waitingForItems = true
+    MS:On("GET_ITEM_INFO_RECEIVED", ItemsArrived)
+end
 
 -- One row of the list: icon, name, dungeon, boss, date, character, and the x.
 local function MakeLootRow(parent)
@@ -248,7 +256,7 @@ DrawLootRows = function(lv)
         row.del:SetShown(MS:IsOwnRun(e))       -- other characters' loot is changed on them
         row.icon:SetTexture(ItemIcon(l) or 134400)            -- question mark until known
         local name = ItemName(l)
-        if not name then waitingForItems = true end
+        if not name then WaitForItems() end
         local qc = QualityColor(l.q)
         row.cells.item:SetText(name or L["Loading..."])
         row.cells.item:SetTextColor(qc[1], qc[2], qc[3])

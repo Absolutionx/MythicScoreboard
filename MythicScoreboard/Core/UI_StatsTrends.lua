@@ -604,6 +604,19 @@ local function FillActivity(t, a)
         .. CT(P.ash, "  " .. _fmt(L["(best %s)"], MS.Plural(a.bestStreak, "%d day", "%d days", a.bestStreak))))
 end
 
+-- The chart's series, kept while nothing it's drawn from changes (the
+-- runs, which character, the dungeon, range and number): working it out
+-- goes through every run.
+local seriesKey, seriesKept
+local function Series(m)
+    local key = table.concat({ tostring(S.trendDungeon), tostring(S.trendRange), m.key, MS:StatsRevision(),
+                               tostring(MS:GetStatsChar()), #MS:StatsRuns(), math.floor(time() / 3600) }, "|")
+    if key ~= seriesKey then
+        seriesKey, seriesKept = key, MS.TrendSeries(MS:TrendRuns(S.trendDungeon, S.trendRange), m.value, m.lower)
+    end
+    return seriesKept
+end
+
 local function FillPerf(t, ts)
     if S.trendMetric and not METRIC[S.trendMetric] then S.trendMetric = nil end
     local m = METRIC[S.trendMetric or (ts.perf.heals and "hps" or "dps")]
@@ -611,7 +624,7 @@ local function FillPerf(t, ts)
     for _, b in ipairs(t.rangeBtns) do b.SetOn(b.days == S.trendRange) end
     t.dd.text:SetText(S.trendDungeon or L["All dungeons"])
     t.menu:Hide()
-    local series = MS.TrendSeries(MS:TrendRuns(S.trendDungeon, S.trendRange), m.value, m.lower)
+    local series = Series(m)
     local c = t.chart
     -- Down to the bottom of the page, leaving room for the dates under it.
     local th = t:GetHeight() or 0

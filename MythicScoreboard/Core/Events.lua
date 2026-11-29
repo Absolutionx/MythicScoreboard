@@ -149,6 +149,14 @@ end
 
 function H.PLAYER_DEAD() if MS.inDungeon then MS.PollDeaths() end end
 
+-- (a burst of roster changes: one look two seconds on, not one for each)
+local rosterLater = false
+local function RosterSettled()
+    rosterLater = false
+    MS:RebuildPetGUIDCache()
+    MS:Changed("run")
+end
+
 function H.GROUP_ROSTER_UPDATE()
     MS:InvalidateGroupUnits()
     local run = MS.currentRun
@@ -160,12 +168,14 @@ function H.GROUP_ROSTER_UPDATE()
     SyncRoster(); MS:PopulateAll()
     MS:PopulateRolesAndScores()
     MS:RebuildPetGUIDCache()
-    C_Timer.After(2.0, function() MS:RebuildPetGUIDCache() end)
     if IsKey(MS.currentRun) and not MS.currentRun.completed and GetNumGroupMembers() == 0 then
         EndUnfinishedKey()
         return
     end
-    C_Timer.After(2.0, function() MS:Changed("run") end)
+    if not rosterLater then
+        rosterLater = true
+        C_Timer.After(2.0, RosterSettled)
+    end
 end
 
 function H.UNIT_PET(ownerUnit)

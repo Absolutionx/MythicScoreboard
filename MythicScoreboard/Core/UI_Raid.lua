@@ -1521,6 +1521,7 @@ function MS:RaidDump()
     local out = { build = Pack(G("GetBuildInfo") and G("GetBuildInfo")()), achievements = {}, journal = {},
         maps = {}, instances = {} }
     MythicScoreboardAccountDB = MythicScoreboardAccountDB or {}
+    out.at = time()                          -- (cleared a day later: Persist.lua)
     MythicScoreboardAccountDB.raidDump = out
     MS.Say("Raid dump: reading the game's data...")
 

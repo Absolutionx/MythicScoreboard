@@ -276,13 +276,15 @@ local function UnitKey(unit)
     local guid = MS.Readable(raw)
     if guid then
         if not (guid:find("^Creature") or guid:find("^Vehicle")) then   -- players, pets
-            Debug("kind" .. (guid:match("^%a+") or "?"), "%s: not a creature (%s)", unit, guid:match("^%a+") or "?")
+            if debugKills then         -- (the message built only when it's wanted: this is often)
+                Debug("kind" .. (guid:match("^%a+") or "?"), "%s: not a creature (%s)", unit, guid:match("^%a+") or "?")
+            end
             return nil
         end
         return guid
     end
     if unit:find("^nameplate") then return "plate:" .. unit end
-    Debug("noguid" .. unit, "%s: no readable GUID (%s)", unit, MS.IsSecret(raw) and "hidden" or type(raw))
+    if debugKills then Debug("noguid" .. unit, "%s: no readable GUID (%s)", unit, MS.IsSecret(raw) and "hidden" or type(raw)) end
 end
 
 -- A unit the game shows: a hostile mob is remembered alive, and counted
@@ -291,6 +293,9 @@ end
 local function CheckUnit(unit)
     local run = MS.currentRun
     if not (run and MS.inDungeon) or type(unit) ~= "string" then return end
+    -- (your group and its pets: never mobs, and their health changes most)
+    if unit == "player" or unit == "pet" or unit:find("^party%d+$") or unit:find("^raid%d+$")
+        or unit:find("^partypet%d+$") or unit:find("^raidpet%d+$") then return end
     if not (UnitExists and Yes(UnitExists(unit))) then return end
     local key = UnitKey(unit)
     if not key or counted[key] then return end

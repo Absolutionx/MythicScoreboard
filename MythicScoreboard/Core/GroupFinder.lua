@@ -892,6 +892,7 @@ function MS:GroupFinderDump()
         local okF, frames = pcall(box.GetFrames, box)
         if okF and type(frames) == "table" and frames[1] then dump.layout.entry = Layout(frames[1]) end
     end
+    dump.at = time()                         -- (cleared a day later: Persist.lua)
     MS.AccountDB(true).groupDump = dump
     MS.Say(_fmt("Group finder: %d functions, %d results noted. /reload to save them.", #dump.funcs, dump.results or 0))
     return dump
