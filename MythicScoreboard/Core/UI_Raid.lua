@@ -1460,6 +1460,7 @@ if openStats then
     UI.OpenStats = function(...)
         local r = openStats(...)
         if UI.frame and UI.frame.raidButton then UI.frame.raidButton:Hide() end
+        if UI.frame and UI.frame.groupsButton then UI.frame.groupsButton:Hide() end
         return r
     end
 end
@@ -1467,6 +1468,7 @@ if closeStats then
     UI.CloseStats = function(...)
         local r = closeStats(...)
         if UI.frame and UI.frame.raidButton then UI.frame.raidButton:Show() end
+        if UI.frame and UI.frame.groupsButton then UI.frame.groupsButton:Show() end
         return r
     end
 end

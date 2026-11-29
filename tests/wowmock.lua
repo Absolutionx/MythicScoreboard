@@ -17,8 +17,8 @@ local function noop() end
 local NOOP_METHODS = {
     AddDoubleLine=1, AddLine=1, AddMaskTexture=1, EnableMouse=1, EnableMouseWheel=1, Play=1,
     SetAutoFocus=1, SetMaxLetters=1, SetCursorPosition=1, SetHighlightColor=1, SetTextInsets=1, HighlightText=1, ClearFocus=1, SetFocus=1, HasFocus=1,
-    Raise=1, RegisterForClicks=1, RegisterForDrag=1, SetAllPoints=1, SetAlpha=1, SetBackdrop=1,
-    SetBlendMode=1, SetClampedToScreen=1, SetColorTexture=1, SetDesaturated=1, SetDuration=1,
+    Raise=1, RegisterForClicks=1, RegisterForDrag=1, SetAllPoints=1, SetBackdrop=1,
+    SetBlendMode=1, SetClampedToScreen=1, SetDesaturated=1, SetDuration=1,
     SetFormattedText=1, SetFrameLevel=1, SetFromAlpha=1, SetGradient=1,
     SetHighlightTexture=1, SetHyperlink=1, SetJustifyH=1, SetJustifyV=1, SetLooping=1, SetMaxLines=1,
     SetMovable=1, SetObeyStepOnDrag=1, SetOrientation=1, SetRotation=1, SetScrollChild=1,
@@ -118,8 +118,25 @@ function Widget:GetVerticalScroll() return 0 end
 function Widget:GetDisplayInfo() return 1234 end
 function Widget:IsMouseOver() return self._mouse == true end
 function Widget:GetChildren() return table.unpack(self._children) end
-function Widget:GetRegions() return end
-function Widget:GetAlpha() return 1 end
+-- Textures and font strings made on this frame.
+function Widget:GetRegions()
+    local out = {}
+    for _, w in ipairs(M.allFrames) do
+        if w._parent == self and (w._kind == "Texture" or w._kind == "FontString") then out[#out + 1] = w end
+    end
+    return table.unpack(out)
+end
+function Widget:SetAlpha(a) self._alpha = a end
+function Widget:GetAlpha() return self._alpha or 1 end
+function Widget:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } end
+-- A button's state textures.
+for _, st in ipairs({ "Normal", "Pushed", "Disabled" }) do
+    Widget["Set" .. st .. "Texture"] = function(self, t)
+        local tex = New("Texture", self); tex._tex = t; self["_" .. st] = tex
+    end
+    Widget["Get" .. st .. "Texture"] = function(self) return self["_" .. st] end
+end
+function Widget:GetHighlightTexture() return self._Highlight end
 function Widget:GetTexture() return self._tex end
 function Widget:SetTexture(t) self._tex = t end
 function Widget:GetVertexColor() return 1, 1, 1, 1 end

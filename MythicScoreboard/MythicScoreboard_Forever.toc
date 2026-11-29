@@ -74,6 +74,8 @@ Core\UI_CompactDemo.lua
 Core\UI_RaidDemo.lua
 Core\UI_Raid.lua
 Core\UI_RaidFrame.lua
+Core\GroupFinder.lua
+Core\UI_GroupFinder.lua
 Core\UI_Minimap.lua
 Core\UI_InstanceLimit.lua
 Core\MapPins.lua

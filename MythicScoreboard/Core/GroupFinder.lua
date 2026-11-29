@@ -1,0 +1,839 @@
+-- WoW Forever: the groups in the game's Looking For Group list, read for the
+-- addon's own group finder (UI_GroupFinder.lua). Each listing: its dungeon
+-- (with the level range from Data/ForeverDungeons.lua), who's in it (class,
+-- level, role), the open slots, the comment and how long ago it was listed;
+-- and what the addon knows that the game doesn't show: whether it fits your
+-- level, your instance limit there, people you've played with, your record
+-- there, how far away it is and anyone from your blacklist.
+--
+-- The game decides what an addon may do with the list: reading it is open;
+-- searching needs a click (so MS:GroupFinderSearch is only called from the
+-- Refresh button); signing up asks the leader for an invite; listing a
+-- group is left to the game's own window. MS:GroupFinderDump() records
+-- what this client offers.
+
+local MS = _G["MythicScoreboard"]
+local L = MS.L
+local _fmt, _ins, _sort, _max, _min = string.format, table.insert, table.sort, math.max, math.min
+local R, RN = MS.Readable, MS.ReadableNumber
+local function G(name) return rawget(_G, name) end
+local function LFG() return G("C_LFGList") end
+
+local GROUP_SIZE = 5
+-- The usual five: a tank, a healer and three damage.
+local SLOTS = { "TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER" }
+-- Which roles each class can play (the "needs a role I can play" filter).
+local CAN = {
+    WARRIOR = { TANK = true, DAMAGER = true },
+    PALADIN = { TANK = true, HEALER = true, DAMAGER = true },
+    DRUID   = { TANK = true, HEALER = true, DAMAGER = true },
+    PRIEST  = { HEALER = true, DAMAGER = true },
+    SHAMAN  = { HEALER = true, DAMAGER = true },
+}
+function MS:RolesICanPlay()
+    local _, class = UnitClass("player")
+    return CAN[class or ""] or { DAMAGER = true }
+end
+
+-- ── Which dungeon ──────────────────────────────────────────────────────────
+local function Flat(s) return (tostring(s or "")):lower():gsub("\226\128\153", "'"):gsub("[^%w]", "") end
+local byFlat
+local function Entrance(name)
+    if not byFlat then
+        byFlat = {}
+        for _, e in ipairs(MS.ForeverData and MS.ForeverData.ENTRANCES or {}) do byFlat[Flat(e[1])] = e end
+    end
+    local f = Flat(name)
+    if byFlat[f] then return byFlat[f] end
+    -- An instance with wings ("Dire Maul"): its first wing's door.
+    for _, e in ipairs(MS.ForeverData and MS.ForeverData.ENTRANCES or {}) do
+        if f ~= "" and Flat(e[1]):sub(1, #f) == f then return e end
+    end
+end
+
+-- An activity's name and dungeon: by its instance (any language), or by its
+-- name (the longest dungeon name it holds: "Scarlet Monastery: Library").
+local actCache = {}
+local function Activity(id)
+    if not id then return nil end
+    if actCache[id] then return actCache[id] end
+    local C = LFG()
+    local info
+    if C and C.GetActivityInfoTable then
+        local ok, t = pcall(C.GetActivityInfoTable, id)
+        if ok and type(t) == "table" then info = t end
+    end
+    local full = info and (R(info.fullName) or R(info.shortName)) or nil
+    local dungeon
+    local ids = MS.ForeverData and MS.ForeverData.INSTANCE_IDS or {}
+    local map = info and RN(info.mapID)
+    if map and ids[map] then dungeon = ids[map] end
+    if full then
+        local f, best = Flat(full), nil
+        for _, e in ipairs(MS.ForeverData and MS.ForeverData.ENTRANCES or {}) do
+            local n = Flat(e[1])
+            if n ~= "" and f:find(n, 1, true) and (not best or #n > #Flat(best)) then best = e[1] end
+        end
+        dungeon = best or dungeon
+    end
+    local a = { id = id, name = dungeon or full or "?", dungeon = dungeon, info = info }
+    if dungeon then
+        local e = Entrance(dungeon)
+        a.lo, a.hi = MS.DungeonLevels(dungeon, e and e.levels)
+    end
+    if not a.lo and info then a.lo, a.hi = RN(info.minLevel), RN(info.maxLevel or info.maxLevelSuggestion) end
+    actCache[id] = a
+    return a
+end
+MS._GroupActivity = Activity           -- for tests
+
+-- ── Fit, limit, history, distance ──────────────────────────────────────────
+-- "fits", "stretch" (a few levels under), "high" or "low" (you're above it).
+function MS.LevelFit(lo, hi, level)
+    level = level or UnitLevel("player") or 0
+    if not (lo and hi) then return "fits" end
+    if level >= lo and level <= hi then return "fits" end
+    if level < lo then return level >= lo - 3 and "stretch" or "high" end
+    return "low"
+end
+
+local function AtLimit(dungeon)
+    if not (dungeon and MS.InstanceLimit) then return false end
+    local info = MS:InstanceLimit(dungeon)
+    if info.locked or (info.used or 0) >= (info.limit or 99) then return true, info.nextFree end
+    return false
+end
+
+-- Runs with each player, from your own history: { [name] = { runs, cleared } }.
+local matesFrom, matesMap
+local function Mates()
+    local ok, s = pcall(MS.StatsOverview, MS)
+    s = ok and s or nil
+    if s and s == matesFrom then return matesMap end
+    local out = {}
+    for _, m in ipairs(s and s.mates or {}) do out[m.name] = m end
+    matesFrom, matesMap = s, out
+    return out
+end
+
+-- Your record in a dungeon: clears and best clear time.
+local function Records()
+    local ok, s = pcall(MS.StatsOverview, MS)
+    local out = {}
+    for _, d in ipairs(ok and s and s.dungeons or {}) do out[d.name] = d end
+    return out
+end
+
+-- Roughly how long to get to a dungeon's entrance, in seconds (the
+-- directions' own estimate): worked out once a minute per dungeon (it's a
+-- route search), or when you've moved on a good way.
+local travelCache = {}
+local function TravelSecs(dungeon, here)
+    local key = dungeon and here and _fmt("%s:%s:%.2f:%.2f", dungeon, tostring(here.c), here.x, here.y)
+    local hit = dungeon and travelCache[dungeon]
+    if hit and hit.key == key and GetTime() - hit.at < 60 then return hit.secs or nil end
+    local secs = MS._GroupTravelNow(dungeon, here)
+    if dungeon then travelCache[dungeon] = { key = key, at = GetTime(), secs = secs or false } end
+    return secs
+end
+function MS._GroupTravelNow(dungeon, here)
+    local e = dungeon and Entrance(dungeon)
+    if not (e and here and MS.OnContinent and MS.PlanRoute) then return nil end
+    local c, x, y = MS:OnContinent(e.map, e.x, e.y)
+    if not c then return nil end
+    local ok, legs, secs = pcall(MS.PlanRoute, MS, here, { c = c, x = x, y = y, name = e[1] })
+    return ok and legs and secs or nil
+end
+
+-- ── The listings ───────────────────────────────────────────────────────────
+local ROLE_OF = { TANK = "TANK", HEALER = "HEALER", DAMAGER = "DAMAGER", DPS = "DAMAGER", DAMAGE = "DAMAGER" }
+local function MemberRole(m)
+    local r = R(m.assignedRole) or R(m.role)
+    if r and ROLE_OF[r:upper()] then return ROLE_OF[r:upper()] end
+    if m.isTank then return "TANK" end
+    if m.isHealer then return "HEALER" end
+    if m.isDamage or m.isDPS then return "DAMAGER" end
+    return nil
+end
+
+local function Members(C, id, info)
+    local out = {}
+    local n = RN(info.numMembers) or 1
+    local get = C.GetSearchResultPlayerInfo or C.GetSearchResultMemberInfo
+    if get then
+        for i = 1, _min(n, 40) do
+            local ok, a, b = pcall(get, id, i)
+            if ok and type(a) == "table" then
+                _ins(out, { name = R(a.name), class = R(a.classFilename) or R(a.class), level = RN(a.level),
+                            role = MemberRole(a), leader = a.isLeader and true or nil,
+                            zone = R(a.areaName), spec = R(a.specName), leaver = a.isLeaver == true or nil })
+            elseif ok and a ~= nil then
+                -- (older shape: role, class, classLocalized, ...)
+                _ins(out, { role = ROLE_OF[tostring(a):upper()], class = R(b) })
+            end
+        end
+    end
+    if #out == 0 then
+        local leader = R(info.leaderName)
+        _ins(out, { name = leader, leader = true })
+    end
+    -- The leader first.
+    local leader = R(info.leaderName)
+    for i, m in ipairs(out) do
+        if (m.leader or (leader and m.name == leader)) and i > 1 then
+            table.remove(out, i); _ins(out, 1, m); break
+        end
+    end
+    if leader and out[1] and not out[1].name then out[1].name = leader end
+    return out
+end
+
+-- The open slots: the usual five less those filled (by role where known).
+local function Open(members, size)
+    size = size or GROUP_SIZE
+    local need, left = {}, {}
+    for i, r in ipairs(SLOTS) do left[i] = r end
+    local unknown = 0
+    for _, m in ipairs(members) do
+        local found = false
+        if m.role then
+            for i, r in ipairs(left) do if r == m.role then table.remove(left, i); found = true; break end end
+        end
+        if not found then unknown = unknown + 1 end
+    end
+    -- Members of unknown role (or a second tank) fill damage slots first.
+    for _ = 1, unknown do
+        local idx
+        for i = #left, 1, -1 do if left[i] == "DAMAGER" then idx = i; break end end
+        idx = idx or #left
+        if idx and idx > 0 then table.remove(left, idx) end
+    end
+    for i = 1, _max(0, size - #members) do need[i] = left[i] or "DAMAGER" end
+    return need
+end
+MS._GroupOpenSlots = Open              -- for tests
+
+-- The roles in a listing, from the game's own counts (cheap: no member
+-- records): { TANK, HEALER, DAMAGER, NOROLE }.
+local function Counts(C, id)
+    if not C.GetSearchResultMemberCounts then return nil end
+    local ok, t = pcall(C.GetSearchResultMemberCounts, id)
+    if not (ok and type(t) == "table") then return nil end
+    return { TANK = RN(t.TANK) or 0, HEALER = RN(t.HEALER) or 0, DAMAGER = RN(t.DAMAGER) or 0, NOROLE = RN(t.NOROLE) or 0 }
+end
+
+-- The open slots from the counts: a tank, a healer, three damage.
+local function OpenFromCounts(n, size)
+    local need = {}
+    if n.TANK < 1 then need[#need + 1] = "TANK" end
+    if n.HEALER < 1 then need[#need + 1] = "HEALER" end
+    local filled = n.TANK + n.HEALER + n.DAMAGER + n.NOROLE
+    local dmg = _max(0, (size or GROUP_SIZE) - filled - #need)
+    for _ = 1, dmg do need[#need + 1] = "DAMAGER" end
+    -- (never more open slots than places left)
+    while #need > _max(0, (size or GROUP_SIZE) - filled) do table.remove(need) end
+    return need
+end
+MS._GroupOpenFromCounts = OpenFromCounts   -- for tests
+
+-- One listing, read cheaply (no member records: MS:GroupDetails reads those
+-- for what's on screen). Only dungeons the addon knows, unless anyActivity.
+local function ReadListing(C, id, ctx, anyActivity)
+    local okI, info = pcall(C.GetSearchResultInfo, id)
+    if not (okI and type(info) == "table") or info.isDelisted then return nil end
+    local acts = {}
+    for _, aid in ipairs(type(info.activityIDs) == "table" and info.activityIDs or { info.activityID }) do
+        local act = Activity(RN(aid))
+        if act then _ins(acts, act) end
+    end
+    local act
+    for _, one in ipairs(acts) do if one.dungeon then act = one; break end end
+    if not act then
+        if not anyActivity then return nil end
+        act = acts[1] or { name = R(info.name) or "?" }
+    end
+    local n = RN(info.numMembers) or 1
+    local g = {
+        id = id, activity = act, activities = acts, dungeon = act.dungeon, name = act.name,
+        lo = act.lo, hi = act.hi, comment = info.comment, age = RN(info.age), leader = R(info.leaderName),
+        numMembers = n, solo = n == 1, seenAt = GetTime(),
+        mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
+    }
+    -- How the group plays ("Relaxed"...), as the game words it.
+    local style = RN(info.generalPlaystyle) or RN(info.playstyle)
+    if style and style > 0 and C.GetPlaystyleString then
+        local okS, text = pcall(C.GetPlaystyleString, style, act.info)
+        g.playstyle = okS and R(text) or nil
+    end
+    g.counts = Counts(C, id)
+    if g.counts then g.open = OpenFromCounts(g.counts) else MS:GroupDetails(g) end
+    g.full = #g.open == 0
+    g.fit = MS.LevelFit(g.lo, g.hi, ctx.level)
+    g.atLimit, g.nextFree = AtLimit(g.dungeon)
+    g.travel = TravelSecs(g.dungeon, ctx.here)
+    local rec = g.dungeon and ctx.records[g.dungeon]
+    g.record = rec and { clears = rec.cleared or 0, best = rec.best, runs = rec.runs or 0 } or { clears = 0, runs = 0 }
+    g.needsMe = false
+    for _, r in ipairs(g.open) do if ctx.can[r] then g.needsMe = true end end
+    local k = g.counts
+    g.hasTank = k and k.TANK > 0 or nil
+    g.hasHealer = k and k.HEALER > 0 or nil
+    return g
+end
+
+local function Context()
+    local c, x, y
+    if MS.PlayerSpot then c, x, y = MS:PlayerSpot() end
+    return { level = UnitLevel("player") or 0, records = Records(), here = x and { c = c, x = x, y = y },
+             can = MS:RolesICanPlay() }
+end
+
+-- Every dungeon listing the game's last search found.
+function MS:GroupListings()
+    local C = LFG()
+    local out = {}
+    if not (C and C.GetSearchResults and C.GetSearchResultInfo) then return out end
+    local ok, a, b = pcall(C.GetSearchResults)
+    local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
+    local ctx = Context()
+    for _, id in ipairs(ids) do
+        local g = ReadListing(C, id, ctx)
+        if g then _ins(out, g) end
+    end
+    return out
+end
+
+-- One listing (any activity), with its members: for the details panel.
+function MS:GroupListing(id)
+    local C = LFG()
+    if not (id and C and C.GetSearchResultInfo) then return nil end
+    local g = ReadListing(C, id, Context(), true)
+    return g and MS:GroupDetails(g) or nil
+end
+
+-- Who's in a listing (for a card on screen): members, open slots, people
+-- you've played with, anyone from your blacklist. Read once per listing.
+-- (A member's name can come from the server a moment after the rest: a
+-- listing still missing one is "partial", and read again until it's whole.)
+function MS:GroupDetails(g)
+    if g.members and not g.partial then return g end
+    local C = LFG()
+    local okI, info = pcall(C.GetSearchResultInfo, g.id)
+    g.members = Members(C, g.id, okI and type(info) == "table" and info or { numMembers = g.numMembers, leaderName = g.leader })
+    g.partial = nil
+    for _, m in ipairs(g.members) do if not m.name then g.partial = true end end
+    if not g.counts then
+        g.open = Open(g.members)
+        local t, h = false, false
+        for _, m in ipairs(g.members) do
+            if m.role == "TANK" then t = true elseif m.role == "HEALER" then h = true end
+        end
+        g.hasTank, g.hasHealer = t, h
+    end
+    local mates = Mates()
+    g.played, g.blacklisted = {}, {}
+    for _, m in ipairs(g.members) do
+        if m.level then
+            g.minLevel = math.min(g.minLevel or m.level, m.level)
+            g.maxLevel = math.max(g.maxLevel or m.level, m.level)
+        end
+        if m.name then
+            local short = m.name:match("^([^%-]+)") or m.name
+            local mate = mates[m.name] or mates[short]
+            if mate then _ins(g.played, { name = m.name, runs = mate.runs, cleared = mate.cleared }) end
+            if MS.BlacklistEntry and MS:BlacklistEntry(m.name) then _ins(g.blacklisted, m.name) end
+        end
+    end
+    return g
+end
+
+-- ── Filters and order ──────────────────────────────────────────────────────
+MS.GROUP_FILTERS = { "fitsMe", "needsMe", "hasTank", "hasHealer", "hideFull", "hideLimit", "hideSolo" }
+local FILTER_DEFAULTS = { fitsMe = true, needsMe = false, hasTank = false, hasHealer = false,
+                          hideFull = false, hideLimit = false, hideSolo = false }
+function MS:GetGroupFilter(key)
+    local t = self:GetSetting("groupFilters")
+    local v
+    if type(t) == "table" then v = t[key] end
+    if v == nil then return FILTER_DEFAULTS[key] end
+    return v
+end
+function MS:SetGroupFilter(key, on)
+    local t = self:GetSetting("groupFilters")
+    t = type(t) == "table" and t or {}
+    t[key] = on and true or false
+    self:SetSetting("groupFilters", t)
+end
+
+local FIT_RANK = { fits = 0, stretch = 1, high = 2, low = 3 }
+-- The listings to show, best first: right for your level, needing a role
+-- you can play, close by, newest; those you can't join this hour last.
+-- Whether a listing fits what's typed in the search box: its dungeons, or
+-- the leader's name (any part, any case, punctuation ignored).
+function MS.GroupMatches(g, query)
+    local q = Flat(query)
+    if q == "" then return true end
+    for _, a in ipairs(g.activities or {}) do
+        if Flat(a.name):find(q, 1, true) then return true end
+    end
+    if Flat(g.name):find(q, 1, true) then return true end
+    if g.leader and Flat(g.leader):find(q, 1, true) then return true end
+    return false
+end
+
+-- Returns the list, and how many listings there were before filtering.
+-- (all: the listings already read, to filter again without asking the game;
+-- query: what's typed in the search box.)
+-- Returns the list, how many listings there are, and how many of those
+-- (dungeons matching the search box) the filters hide.
+function MS:GroupFinderList(all, query)
+    local list, hidden = {}, 0
+    all = all or self:GroupListings()
+    for _, g in ipairs(all) do
+        local keep = true
+        if self:GetGroupFilter("fitsMe") and (g.fit == "high" or g.fit == "low") then keep = false end
+        if self:GetGroupFilter("needsMe") and not g.needsMe and not g.solo then keep = false end
+        if self:GetGroupFilter("hideFull") and g.full then keep = false end
+        if self:GetGroupFilter("hideLimit") and g.atLimit then keep = false end
+        if self:GetGroupFilter("hideSolo") and g.solo then keep = false end
+        -- (a player on their own has no tank or healer: those filters are for groups)
+        if self:GetGroupFilter("hasTank") and not g.hasTank then keep = false end
+        if self:GetGroupFilter("hasHealer") and not g.hasHealer then keep = false end
+        if g.dungeon and MS.GroupMatches(g, query) then
+            if keep then _ins(list, g) else hidden = hidden + 1 end
+        end
+    end
+    _sort(list, function(a, b)
+        if (a.atLimit and 1 or 0) ~= (b.atLimit and 1 or 0) then return not a.atLimit end
+        if (a.full and 1 or 0) ~= (b.full and 1 or 0) then return not a.full end
+        local fa, fb = FIT_RANK[a.fit] or 4, FIT_RANK[b.fit] or 4
+        if fa ~= fb then return fa < fb end
+        if a.needsMe ~= b.needsMe then return a.needsMe end
+        local ta, tb = a.travel or 1e9, b.travel or 1e9
+        if ta ~= tb then return ta < tb end
+        return (a.age or 0) < (b.age or 0)
+    end)
+    return list, #all, hidden
+end
+
+-- ── What needs a click ─────────────────────────────────────────────────────
+-- The game's Looking For Group window, loaded if it isn't yet.
+local function Browse()
+    local f = G("LFGBrowseFrame")
+    if f then return f end
+    local A = G("C_AddOns")
+    local load = (A and A.LoadAddOn) or G("LoadAddOn")
+    if load then pcall(load, "Blizzard_GroupFinder_VanillaStyle") end
+    return G("LFGBrowseFrame")
+end
+
+-- Opens the game's window (on its group listing tab, if asked).
+function MS:OpenGameGroupFinder(listing)
+    Browse()
+    local parent = G("LFGParentFrame")
+    if not parent then return false end
+    if not parent:IsShown() then
+        local show = G("ShowUIPanel")
+        if not (show and pcall(show, parent)) then parent:Show() end
+    end
+    if listing then
+        local tab = G("LFGParentFrameTab1")
+        if tab and tab.Click then pcall(tab.Click, tab) end
+    end
+    return true
+end
+
+-- A cheap mark of the game's current results (how many, the first and
+-- last): it changes when a search comes back, whoever searched.
+function MS:GroupResultsMark()
+    local C = LFG()
+    if not (C and C.GetSearchResults) then return "" end
+    local ok, a, b = pcall(C.GetSearchResults)
+    local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
+    return _fmt("%d:%s:%s", #ids, tostring(ids[1]), tostring(ids[#ids]))
+end
+
+-- The game's dungeon category (the one holding the most dungeons the addon
+-- knows) and all its activities, as the game's own window searches them.
+-- Worked out once.
+local dungeonSearch
+local function DungeonSearch()
+    if dungeonSearch ~= nil then return dungeonSearch or nil end
+    dungeonSearch = false
+    local C = LFG()
+    if not (C and C.GetAvailableCategories and C.GetAvailableActivities) then return nil end
+    local okC, cats = pcall(C.GetAvailableCategories)
+    local bestKnown = 0
+    for _, cat in ipairs(okC and type(cats) == "table" and cats or {}) do
+        local okA, acts = pcall(C.GetAvailableActivities, cat)
+        local ids, known = {}, 0
+        for _, id in ipairs(okA and type(acts) == "table" and acts or {}) do
+            ids[#ids + 1] = id
+            local a = Activity(id)
+            if a and a.dungeon then known = known + 1 end
+        end
+        if known > bestKnown then bestKnown, dungeonSearch = known, { category = cat, ids = ids } end
+    end
+    return dungeonSearch or nil
+end
+MS._GroupDungeonSearch = DungeonSearch      -- for tests
+function MS._GroupResetSearch() dungeonSearch = nil end
+
+-- Which dungeons to ask for: all of them, or with "Fits my level" on, only
+-- those in reach (the game sends at most a couple of hundred groups a
+-- search, so asking for fewer leaves room for the ones that matter).
+function MS:GroupSearchIDs()
+    local ds = DungeonSearch()
+    if not ds then return nil end
+    if not self:GetGroupFilter("fitsMe") then return ds.category, ds.ids end
+    local level, ids = UnitLevel("player") or 0, {}
+    for _, id in ipairs(ds.ids) do
+        local a = Activity(id)
+        local fit = a and MS.LevelFit(a.lo, a.hi, level)
+        if not (a and a.dungeon) or fit == "fits" or fit == "stretch" then ids[#ids + 1] = id end
+    end
+    return ds.category, (#ids > 0 and ids or ds.ids)
+end
+
+-- Searches (from the Refresh button only: the game wants a click). Asked
+-- the way the game's own window asks: category, no filters, no language
+-- choice, not cross-faction, then the activities. If the game won't take
+-- that, its own window's Refresh (whatever's picked there). Returns how.
+function MS:GroupFinderSearch()
+    local C = LFG()
+    local cat, ids = self:GroupSearchIDs()
+    if cat and C and C.Search and pcall(C.Search, cat, 0, 0, nil, false, nil, ids) then return "direct" end
+    local b = Browse()
+    local btn = b and b.RefreshButton
+    if btn and btn.Click and pcall(btn.Click, btn) then return "game" end
+    return false
+end
+
+-- ── Your own listing ───────────────────────────────────────────────────────
+-- Listed the way the game's List Self button lists: the dungeons, the play
+-- style (1 Learning, 2 Relaxed, 3 Competitive, 4 Carry Offered), new
+-- players welcome or not, no voice chat; and the comment. Roles are the
+-- game's own (the ones ticked in its window, shared with the dungeon finder).
+MS.GROUP_PLAYSTYLES = { MS.LK("Learning"), MS.LK("Relaxed"), MS.LK("Competitive"), MS.LK("Carry Offered") }
+
+-- The dungeons that can be listed, as the game's own listing window has
+-- them: every activity in its dungeon category, with the game's name
+-- ("Stratholme (Main Gate)") and suggested levels, in the game's order.
+-- { id, name, lo, hi, fit }.
+function MS:ListableDungeons()
+    local ds = DungeonSearch()
+    local out = {}
+    if not ds then return out end
+    local level = UnitLevel("player") or 0
+    for i, id in ipairs(ds.ids) do
+        local a = Activity(id)
+        local info = a and a.info or {}
+        local lo = RN(info.minLevelSuggestion) or 0
+        local hi = RN(info.maxLevelSuggestion) or 0
+        if lo <= 0 or hi <= 0 then lo, hi = a and a.lo, a and a.hi end
+        if lo and lo <= 0 then lo = nil end
+        out[#out + 1] = { id = id, name = R(info.fullName) or R(info.shortName) or (a and a.name) or tostring(id),
+                          lo = lo, hi = hi, fit = MS.LevelFit(lo, hi, level),
+                          order = RN(info.orderIndex) or 0, at = i }
+    end
+    _sort(out, function(x, y)
+        if (x.hi or 0) ~= (y.hi or 0) then return (x.hi or 0) > (y.hi or 0) end
+        if (x.lo or 0) ~= (y.lo or 0) then return (x.lo or 0) > (y.lo or 0) end
+        if x.order ~= y.order then return x.order < y.order end
+        return x.at < y.at
+    end)
+    return out
+end
+
+-- Your listing as the game has it, or nil.
+function MS:MyListing()
+    local C = LFG()
+    if not (C and C.HasActiveEntryInfo and C.GetActiveEntryInfo) then return nil end
+    local okH, has = pcall(C.HasActiveEntryInfo)
+    if not (okH and has) then return nil end
+    local ok, e = pcall(C.GetActiveEntryInfo)
+    if not (ok and type(e) == "table") then return nil end
+    local ids = {}
+    for _, id in ipairs(type(e.activityIDs) == "table" and e.activityIDs or { e.activityID }) do ids[#ids + 1] = RN(id) end
+    return { ids = ids, playstyle = RN(e.generalPlaystyle) or 0, comment = R(e.comment) or "",
+             newFriendly = e.newPlayerFriendly == true, duration = RN(e.duration) }
+end
+
+-- Your roles, as the game keeps them: { TANK, HEALER, DAMAGER }.
+function MS:MyRoles()
+    local get = G("GetLFGRoles")
+    local out = { TANK = false, HEALER = false, DAMAGER = false }
+    if get then
+        local ok, _, t, h, d = pcall(get)
+        if ok then out.TANK, out.HEALER, out.DAMAGER = t == true, h == true, d == true end
+    end
+    return out
+end
+function MS:SetMyRole(role, on)
+    local get, set = G("GetLFGRoles"), G("SetLFGRoles")
+    if not (get and set) then return false end
+    local ok, lead, t, h, d = pcall(get)
+    if not ok then return false end
+    if role == "TANK" then t = on elseif role == "HEALER" then h = on else d = on end
+    return (pcall(set, lead and true or false, t and true or false, h and true or false, d and true or false))
+end
+
+-- What you listed last time (to start from next time).
+function MS:LastListing()
+    local t = self:GetSetting("groupListing")
+    return type(t) == "table" and t or { ids = {}, playstyle = 2, comment = "", newFriendly = false }
+end
+
+-- The comment box in the game's own listing window, and the frame round
+-- it. The game takes a listing's comment from what was typed there (not
+-- from what's sent with it, nor text an addon puts in the box), so the
+-- addon's listing page borrows that box for you to type in.
+function MS:GameCommentBox()
+    Browse()
+    local f = G("LFGListingFrame")
+    local holder = f and f.ActivityView and f.ActivityView.Comment
+    local box = holder and holder.EditBox
+    if not (box and box.GetText and holder.SetParent) then return nil end
+    return holder, box
+end
+
+-- Lists you (from a button: the game wants a click). t: { ids, playstyle,
+-- comment, newFriendly } (the comment is sent too, though the game takes
+-- the one typed in its own box). Already listed: changed in place, as the game's
+-- own window changes it. Returns whether the game took it, and "listed"
+-- or "updated".
+function MS:PostListing(t)
+    local C = LFG()
+    if not (C and C.CreateListing) or #(t.ids or {}) == 0 then return false end
+    local comment = t.comment or ""
+    local data = { activityIDs = t.ids, generalPlaystyle = t.playstyle or 2,
+                   newPlayerFriendly = t.newFriendly and true or false, voiceMode = 0, comment = comment }
+    self:SetSetting("groupListing", { ids = t.ids, playstyle = data.generalPlaystyle, comment = comment,
+                                      newFriendly = data.newPlayerFriendly })
+    if self:MyListing() and C.UpdateListing then
+        return (pcall(C.UpdateListing, data)), "updated"
+    end
+    return (pcall(C.CreateListing, data)), "listed"
+end
+
+function MS:RemoveMyListing()
+    local C = LFG()
+    return C and C.RemoveListing and (pcall(C.RemoveListing)) or false
+end
+
+-- Signs up for a group: asks its leader for an invite, as the game's own
+-- "Group Invite" button does (a player on their own: invites them).
+local function Party(name) local P = G("C_PartyInfo"); return (P and P[name]) or G(name) end
+function MS:GroupFinderSignUp(leader, solo)
+    if not leader then return false end
+    local fn = Party(solo and "InviteUnit" or "RequestInviteFromUnit")
+    if fn and pcall(fn, leader) then
+        MS.Say(_fmt(solo and L["Invited %s."] or L["Asked %s for an invite."], leader))
+        return true
+    end
+    MS:OpenGameGroupFinder()
+    MS.Say(L["Sign up in the game's Looking For Group window for now."])
+    return false
+end
+
+-- A whisper to the leader, in the chat box.
+function MS:GroupFinderMessage(leader)
+    if not leader then return false end
+    local CU = G("ChatFrameUtil")
+    local tell = (CU and CU.SendTell) or G("ChatFrame_SendTell")
+    return tell ~= nil and (pcall(tell, leader))
+end
+
+-- Directions to a listing's dungeon.
+function MS:GroupFinderDirections(dungeon)
+    local e = dungeon and Entrance(dungeon)
+    if not (e and MS.NavigateTo) then
+        MS.Say(_fmt(L["No directions to %s yet."], tostring(dungeon)))
+        return false
+    end
+    MS:NavigateTo({ name = e[1], map = e.map, x = e.x, y = e.y })
+    MS.Say(_fmt(L["Directions to %s."], e[1]))
+    return true
+end
+
+-- ── /sb groups dump ────────────────────────────────────────────────────────
+-- What this client's Looking For Group offers: its functions and frames,
+-- and the shape (keys and types, not the values) of a listing and a member,
+-- saved for the next /reload (MythicScoreboardAccountDB.groupDump).
+local function Shape(t)
+    local out = {}
+    if type(t) ~= "table" then return type(t) end
+    for k, v in pairs(t) do out[tostring(k)] = type(v) end
+    return out
+end
+function MS:GroupFinderDump()
+    local dump = { at = time(), funcs = {}, globals = {}, frames = {} }
+    local C = LFG()
+    for k, v in pairs(C or {}) do if type(v) == "function" then _ins(dump.funcs, k) end end
+    _sort(dump.funcs)
+    for _, n in ipairs({ "LFGBrowseFrame", "LFGListingFrame", "LFGParentFrame", "PVEFrame", "LFGListApplicationDialog",
+                         "LFGListApplicationDialog_Show", "ToggleLFGParentFrame", "PVEFrame_ToggleFrame",
+                         "LFGBrowse_DoSearch", "LFGBrowseFrame_UpdateResults", "LFGBrowseSearchEntry_Update" }) do
+        dump.globals[n] = type(G(n))
+    end
+    local b = Browse()
+    if type(b) == "table" then
+        for k, v in pairs(b) do
+            if type(v) == "table" and v.GetObjectType then dump.frames[tostring(k)] = v:GetObjectType() end
+        end
+    end
+    if C and C.GetSearchResults then
+        local ok, a, bb = pcall(C.GetSearchResults)
+        local ids = ok and (type(a) == "table" and a or type(bb) == "table" and bb) or {}
+        dump.results = #ids
+        local id = ids[1]
+        if id then
+            local okI, info = pcall(C.GetSearchResultInfo, id)
+            dump.info = okI and Shape(info) or "error"
+            if okI and type(info) == "table" then
+                local aid = type(info.activityIDs) == "table" and info.activityIDs[1] or info.activityID
+                if aid and C.GetActivityInfoTable then
+                    local okA, act = pcall(C.GetActivityInfoTable, aid)
+                    dump.activity = okA and Shape(act) or "error"
+                    dump.activityName = okA and type(act) == "table" and R(act.fullName) or nil
+                end
+            end
+            local get = C.GetSearchResultPlayerInfo or C.GetSearchResultMemberInfo
+            if get then
+                local okP, p = pcall(get, id, 1)
+                dump.member = okP and Shape(p) or "error"
+            end
+            if C.GetSearchResultLeaderInfo then
+                local okL, li = pcall(C.GetSearchResultLeaderInfo, id)
+                dump.leaderInfo = okL and Shape(li) or "error"
+            end
+        end
+    end
+    -- The window's layout (to dress it): each piece's kind, size and place,
+    -- and one listing row's pieces. No text, so no names.
+    local function Layout(f)
+        if type(f) ~= "table" or not f.GetObjectType then return nil end
+        local out = { type = f:GetObjectType(), w = f.GetWidth and _fmt("%.0f", f:GetWidth() or 0),
+                      h = f.GetHeight and _fmt("%.0f", f:GetHeight() or 0), keys = {} }
+        if f.GetPoint then
+            local okP, pt, rel, rp, x, y = pcall(f.GetPoint, f, 1)
+            if okP and pt then
+                out.point = _fmt("%s %s %s %.0f %.0f", pt, rel and rel.GetName and (rel:GetName() or "?") or "-", rp or "", x or 0, y or 0)
+            end
+        end
+        for k, v in pairs(f) do
+            if type(k) == "string" and type(v) == "table" and v.GetObjectType then
+                local okT, t = pcall(v.GetObjectType, v)
+                if okT then
+                    local w = v.GetWidth and _fmt("%.0f", v:GetWidth() or 0) or "?"
+                    local h = v.GetHeight and _fmt("%.0f", v:GetHeight() or 0) or "?"
+                    local shown = v.IsShown and (v:IsShown() and "shown" or "hidden") or ""
+                    out.keys[k] = _fmt("%s %sx%s %s", t, w, h, shown)
+                end
+            end
+        end
+        return out
+    end
+    dump.layout = { parent = Layout(G("LFGParentFrame")), browse = Layout(b), listing = Layout(G("LFGListingFrame")) }
+    local box = type(b) == "table" and b.ScrollBox
+    if box and box.GetFrames then
+        local okF, frames = pcall(box.GetFrames, box)
+        if okF and type(frames) == "table" and frames[1] then dump.layout.entry = Layout(frames[1]) end
+    end
+    MS.AccountDB(true).groupDump = dump
+    MS.Say(_fmt("Group finder: %d functions, %d results noted. /reload to save them.", #dump.funcs, dump.results or 0))
+    return dump
+end
+
+-- ── Who wants in ───────────────────────────────────────────────────────────
+-- While you're listed: whispers (people asking for an invite), people asking
+-- to join through the group finder, and invites to you; newest first, for
+-- the listing page. { kind = "whisper" | "asks" | "invited", name, text,
+-- guid, at }. Kept for half an hour, twenty at most.
+MS.groupRequests = {}
+local KEEP = 1800
+local function Short(name) return name and (name:match("^([^%-]+)") or name) or nil end
+local function Changed() if MS.OnGroupRequests then MS.OnGroupRequests() end end
+
+function MS:GroupRequests()
+    local now, out = time(), {}
+    for _, r in ipairs(self.groupRequests) do
+        if now - (r.at or 0) < KEEP then out[#out + 1] = r end
+    end
+    self.groupRequests = out
+    return out
+end
+
+function MS:AddGroupRequest(kind, name, text, guid)
+    name = R(name)
+    if not name or name == "" then return end
+    local list = self.groupRequests
+    for i = #list, 1, -1 do
+        if Short(list[i].name) == Short(name) and list[i].kind == kind then table.remove(list, i) end
+    end
+    _ins(list, 1, { kind = kind, name = name, text = text and R(text) or nil, guid = guid, at = time() })
+    while #list > 20 do table.remove(list) end
+    Changed()
+end
+
+function MS:DropGroupRequest(r)
+    for i, x in ipairs(self.groupRequests) do
+        if x == r then table.remove(self.groupRequests, i); break end
+    end
+    Changed()
+end
+
+-- Answers (from buttons). Inviting someone; taking up or turning down an
+-- invite to you; letting in, or not, someone asking to join.
+function MS:GroupRequestInvite(r)
+    local fn = Party("InviteUnit")
+    local ok = fn and pcall(fn, r.name)
+    if ok then MS.Say(_fmt(L["Invited %s."], r.name)); self:DropGroupRequest(r) end
+    return ok
+end
+function MS:GroupRequestAnswer(r, yes)
+    local ok
+    if r.kind == "invited" then
+        local fn = G(yes and "AcceptGroup" or "DeclineGroup")
+        ok = fn and pcall(fn)
+        local hide = G("StaticPopup_Hide")
+        if ok and hide then pcall(hide, "PARTY_INVITE") end
+    elseif r.kind == "asks" then
+        local respond = G("RespondToInviteConfirmation")
+        if r.guid and respond then ok = pcall(respond, r.guid, yes and true or false) end
+        if not ok and yes then return self:GroupRequestInvite(r) end
+        local hide = G("StaticPopup_Hide")
+        if ok and hide then pcall(hide, "GROUP_INVITE_CONFIRMATION") end
+    end
+    if ok or not yes then self:DropGroupRequest(r) end
+    return ok
+end
+
+local watch = CreateFrame("Frame")
+for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE" }) do
+    pcall(watch.RegisterEvent, watch, ev)
+end
+watch:SetScript("OnEvent", function(_, event, a1, a2)
+    if event == "CHAT_MSG_WHISPER" then
+        if MS:MyListing() then MS:AddGroupRequest("whisper", a2, a1) end
+    elseif event == "PARTY_INVITE_REQUEST" then
+        MS:AddGroupRequest("invited", a1)
+    elseif event == "GROUP_INVITE_CONFIRMATION" then
+        local nextOne, info = G("GetNextPendingInviteConfirmation"), G("GetInviteConfirmationInfo")
+        local guid = nextOne and select(2, pcall(nextOne))
+        if guid and info then
+            local ok, _, name = pcall(info, guid)
+            if ok and name then MS:AddGroupRequest("asks", name, nil, guid) end
+        end
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        -- Someone who's joined is no longer waiting.
+        local changed = false
+        for i = #MS.groupRequests, 1, -1 do
+            local r = MS.groupRequests[i]
+            local inParty = G("UnitInParty")
+            local inGroup = inParty and (inParty(Short(r.name)) or inParty(r.name))
+            if inGroup then table.remove(MS.groupRequests, i); changed = true end
+        end
+        if changed then Changed() end
+    end
+end)

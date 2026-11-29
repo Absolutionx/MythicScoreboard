@@ -421,10 +421,11 @@ local function HeaderAffixes(run, isMPlus)
     UI.frame.LayoutAffixIcons(count)
 end
 
--- Abandon / Start new run / Whole run, on the right (left of the Raids
--- button, where there is one). Returns the boss in focus.
+-- Abandon / Start new run / Whole run, on the right (left of the Raids and
+-- Groups buttons, where there are). Returns the boss in focus.
 local function HeaderButtons(run)
-    local rightX = UI.frame.raidButton and -(16 + UI.frame.raidButton:GetWidth() + 12) or -14
+    local rb, gb = UI.frame.raidButton, UI.frame.groupsButton
+    local rightX = rb and -(16 + rb:GetWidth() + (gb and gb:GetWidth() + 6 or 0) + 12) or -14
     -- The run in progress can be abandoned by hand.
     local ab = AbandonButton()
     ab:ClearAllPoints(); ab:SetPoint("TOPRIGHT", UI.frame, "TOPRIGHT", rightX, -54)

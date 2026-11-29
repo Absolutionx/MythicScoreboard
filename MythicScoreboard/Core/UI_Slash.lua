@@ -69,6 +69,7 @@ SlashCmdList["MYTHICSCOREBOARD"] = function(msg)
     local demoArg = _smatch(cmd, "^demo%s*(.*)$")
     local compactArg = _smatch(cmd, "^compact%s*(.*)$")
     local raidArg = _smatch(cmd, "^raid%s*(.*)$")
+    local groupsArg = _smatch(cmd, "^groups%s*(.*)$")
     if langArg then
         LangCommand(langArg)
     elseif demoArg then
@@ -77,6 +78,8 @@ SlashCmdList["MYTHICSCOREBOARD"] = function(msg)
         MS:CompactCommand(compactArg)
     elseif raidArg and MS.RaidCommand then
         MS:RaidCommand(raidArg)
+    elseif groupsArg and MS.GroupsCommand then
+        MS:GroupsCommand(groupsArg)
     elseif _smatch(cmd, "^removeloot") then
         -- /sb removeloot [item]: Shift-click the item into the line.
         local link = _smatch(msg or "", "|H(item:[%-%d:]+)") or _smatch(msg or "", "(item:%d+)")
@@ -104,6 +107,7 @@ SlashCmdList["MYTHICSCOREBOARD"] = function(msg)
             .. " /sb demo, /sb compact, /sb removeloot, "
             .. (MS.SayInstanceLimit and "/sb limit, " or "")
             .. (MS.RaidCommand and "/sb raid, " or "")
+            .. (MS.GroupsCommand and "/sb groups, " or "")
             .. (MS.ShowBlacklist and "/sb blacklist, " or "") .. "/sb help")
     elseif cmd == "autoreset" then
         local newVal = not MS:GetAutoResetMeter()
