@@ -596,6 +596,15 @@ local function BuildFind(f)
     f.limit = PAGE
     f.more = Button(f.content, L["Show more"])
     f.more:SetScript("OnClick", function() f.limit = f.limit + PAGE; UI.RefreshGroupFinder() end)
+    -- A dungeon typed that the last search wasn't for: a band at the top of
+    -- the list saying so, with the search for it a click away.
+    local band = Panel(f.content)
+    band:SetSize(LIST_W, 40); band:SetPoint("TOPLEFT", 4, -4)
+    band.t = Text(band, "medium", 13, P.ivory); band.t:SetPoint("LEFT", 14, 0)
+    band.go = Button(band, L["Search for it"], true); band.go:SetPoint("RIGHT", -8, 0)
+    band.go:SetScript("OnClick", function() f.refresh:GetScript("OnClick")(f.refresh) end)
+    band:Hide()
+    f.band = band
     return pg
 end
 
@@ -1153,17 +1162,22 @@ function UI.RefreshGroupFinder()
     f.listings = f.listings or MS:GroupListings()
     local text = f.searchBox:GetText()
     local list, total, hidden = MS:GroupFinderList(f.listings, text)
-    -- A dungeon typed other than the one last searched for alone: what's
-    -- loaded is another dungeon's, so nothing's shown but how to search it.
+    -- A dungeon typed that the last search wasn't for alone: what's loaded
+    -- holds only some of its groups (or none), so the band says so first.
     local _, ids, names = MS:GroupSearchIDs(text)
-    local other = names and f.narrowedIDs and table.concat(ids, ",") ~= f.narrowedIDs
-    if other then list, hidden = {}, 0 end
+    local other = names and table.concat(ids, ",") ~= f.narrowedIDs
     local found = f.searchedAt and _fmt(L["%d dungeon groups, searched at %s"], total, MS.ClockTime(f.searchedAt))
         or _fmt(L["%d dungeon groups"], total)
     f.foundLine = found
     PaintChips(f, hidden)
     f.filtersLine:SetText(f.status or found)
     local y = 0
+    f.band:SetShown(other and f.page == "find" and true or false)
+    if other then
+        f.band.t:SetText(#list > 0 and _fmt(L["Only %d from the last search. Press Enter for all of them."], #list)
+            or L["None in the last search. Press Enter to search for this dungeon."])
+        y = 52
+    end
     local n = _min(#list, f.limit or PAGE)
     for i = 1, n do
         local g = list[i]
@@ -1182,9 +1196,8 @@ function UI.RefreshGroupFinder()
     if #list > n then y = y + 24 + 16 end
     f.content:SetHeight(_max(1, y))
     f.scroll.UpdateRange()
-    f.empty:SetShown(#list == 0 and f.page == "find")
-    f.empty:SetText(other and L["Press Enter to search for this dungeon."]
-        or total == 0 and L["No groups yet. Click Refresh to search."]
+    f.empty:SetShown(#list == 0 and f.page == "find" and not other)
+    f.empty:SetText(total == 0 and L["No groups yet. Click Refresh to search."]
         or L["No groups match your filters."])
     f.shown = { unpack(list, 1, n) }                          -- (for tests)
 end

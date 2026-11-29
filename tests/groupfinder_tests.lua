@@ -496,8 +496,13 @@ f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
 check("Enter: the game asked for that dungeon alone", sent and #sent[7] == 1 and sent[7][1] == 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 f.searchBox:SetText("scholo"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
-check("another dungeon typed: the last one's groups not filtered, how to search it instead",
-    #f.shown == 0 and f.empty._shown and f.empty._text:find("Enter"), f.empty._text)
+check("another dungeon typed: none in the last search, the band to search it",
+    #f.shown == 0 and f.band._shown and f.band.t._text:find("None") and not f.empty._shown, f.band.t._text)
+sent = nil
+f.band.go:GetScript("OnClick")(f.band.go)
+check("the band's button: searches that dungeon", sent and #sent[7] == 1 and sent[7][1] == 4, sent and sent[7] and sent[7][1])
+f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); UI.RefreshGroupFinder()
+check("searched for it: no band", not f.band._shown)
 f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
 check("cleared: Refresh for every dungeon", f.filtersLine._text:find("every dungeon"), f.filtersLine._text)
 f.searchBox:SetText("Corvan"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
