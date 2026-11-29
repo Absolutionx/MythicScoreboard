@@ -251,7 +251,8 @@ local function Tip(self)
     GameTooltip:Show()
 end
 
-local MEMBERS = 5
+local MEMBERS = 5          -- role slots on a group's line (a five-player group)
+local MEMBER_LINES = 10    -- members listed when opened (up to a ten-player group)
 local function MakeRow(parent)
     local c = Btn(parent)
     c:SetWidth(LIST_W)
@@ -270,6 +271,12 @@ local function MakeRow(parent)
         t:SetPoint("TOPLEFT", LIST_W - 214 + (i - 1) * 21, -17)
         c.slots[i] = t
     end
+    -- (a bigger group: a count beside each role, and how full it is)
+    c.counts = {}
+    for i = 1, 3 do
+        c.counts[i] = Text(c, "medium", 11, P.ivory); c.counts[i]:SetPoint("LEFT", c.slots[i], "RIGHT", 2, 0)
+    end
+    c.of = Text(c, "medium", 11, P.ash); c.of:SetPoint("LEFT", c.counts[3], "RIGHT", 8, 0)
     c.alone = Text(c, "medium", 11, P.ash); c.alone:SetPoint("LEFT", c.slots[1], "RIGHT", 4, 0)
     c.alone:SetText(L["on their own"])
     c.signUp = Button(c, L["Sign up"], true)
@@ -278,7 +285,7 @@ local function MakeRow(parent)
     c.fullText:SetText(L["Full"])
     -- Opened: the members, the comment, and Message and Directions.
     c.members = {}
-    for i = 1, MEMBERS do
+    for i = 1, MEMBER_LINES do
         local m = {}
         m.role = RoleIcon(c, 14)
         m.icon = c:CreateTexture(nil, "ARTWORK"); m.icon:SetTexture(CLASS_TEX); m.icon:SetSize(14, 14)
@@ -321,16 +328,40 @@ local function Paint(c, g, open)
     if #(g.activities or {}) > 1 then title = title .. "  " .. Coloured(_fmt(L["+%d more"], #g.activities - 1), P.ash) end
     c.title:SetText(title)
     c.sub:SetText(Sub(g))
-    -- The slots: members' roles, then the open ones (dim).
+    -- The slots: members' roles, then the open ones (dim). A group of more
+    -- than five: each role with how many have it, and how full it is.
+    local big = (g.size or 5) > MEMBERS and not g.solo
+    for i = 1, MEMBERS do
+        c.slots[i]:ClearAllPoints()
+        c.slots[i]:SetPoint("TOPLEFT", LIST_W - 214 + (i - 1) * (big and 30 or 21), -17)
+    end
+    for i = 1, 3 do c.counts[i]:SetShown(big) end
+    c.of:SetShown(big)
     local n = 0
-    for _, m in ipairs(g.members) do
+    if big then
+        local have = { TANK = 0, HEALER = 0, DAMAGER = 0 }
+        local k = g.counts
+        if k then
+            have.TANK, have.HEALER, have.DAMAGER = k.TANK, k.HEALER, k.DAMAGER + (k.NOROLE or 0)
+        else
+            for _, m in ipairs(g.members) do local r = m.role or "DAMAGER"; have[r] = (have[r] or 0) + 1 end
+        end
+        for i, role in ipairs({ "TANK", "HEALER", "DAMAGER" }) do
+            local t = c.slots[i]
+            SetRole(t, role); t:SetAlpha(have[role] > 0 and 1 or 0.3); t:Show()
+            c.counts[i]:SetText(tostring(have[role]))
+        end
+        c.of:SetText(_fmt("%d/%d", g.numMembers or #g.members, g.size))
+        n = 3
+    end
+    for _, m in ipairs(big and {} or g.members) do
         if n < MEMBERS then
             n = n + 1
             local t = c.slots[n]
             SetRole(t, m.role); t:SetAlpha(m.role and 1 or 0.5); t:Show()
         end
     end
-    if not g.solo then
+    if not g.solo and not big then
         for _, role in ipairs(g.open or {}) do
             if n < MEMBERS then
                 n = n + 1
@@ -382,7 +413,7 @@ local function Paint(c, g, open)
         end
     end
     if open then
-        y = y - 4 - #g.members * MEMBER_H - 6
+        y = y - 4 - _min(#g.members, MEMBER_LINES) * MEMBER_H - 6
         -- The comment (the game may keep its text to itself: then just shown).
         local has = not rawequal(g.comment, nil)
             and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))

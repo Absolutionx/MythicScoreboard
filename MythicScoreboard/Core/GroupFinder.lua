@@ -76,7 +76,10 @@ local function Activity(id)
         end
         dungeon = best or dungeon
     end
-    local a = { id = id, name = dungeon or full or "?", dungeon = dungeon, info = info }
+    -- (how many it's for, as the game says: five, or ten for a ten-player one)
+    local size = info and RN(info.maxNumPlayers)
+    local a = { id = id, name = dungeon or full or "?", dungeon = dungeon, info = info,
+                size = (size and size > 0) and size or GROUP_SIZE }
     if dungeon then
         local e = Entrance(dungeon)
         a.lo, a.hi = MS.DungeonLevels(dungeon, e and e.levels)
@@ -295,8 +298,11 @@ local function ReadListing(C, id, ctx, anyActivity)
         act = acts[1] or { name = R(info.name) or "?" }
     end
     local n = RN(info.numMembers) or 1
+    -- (the group's size: the largest of what it's listed for)
+    local size = GROUP_SIZE
+    for _, one in ipairs(acts) do if (one.size or 0) > size then size = one.size end end
     local g = {
-        id = id, activity = act, activities = acts, dungeon = act.dungeon, name = act.name,
+        id = id, activity = act, activities = acts, dungeon = act.dungeon, name = act.name, size = size,
         lo = act.lo, hi = act.hi, comment = info.comment, age = RN(info.age), leader = R(info.leaderName),
         numMembers = n, solo = n == 1, seenAt = GetTime(),
         mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
@@ -308,7 +314,7 @@ local function ReadListing(C, id, ctx, anyActivity)
         g.playstyle = okS and R(text) or nil
     end
     g.counts = Counts(C, id)
-    if g.counts then g.open = OpenFromCounts(g.counts) else MS:GroupDetails(g) end
+    if g.counts then g.open = OpenFromCounts(g.counts, size) else MS:GroupDetails(g) end
     g.full = #g.open == 0
     g.fit = MS.LevelFit(g.lo, g.hi, ctx.level)
     g.atLimit, g.nextFree = AtLimit(g.dungeon)
@@ -367,7 +373,7 @@ function MS:GroupDetails(g)
     g.partial = nil
     for _, m in ipairs(g.members) do if not m.name then g.partial = true end end
     if not g.counts then
-        g.open = Open(g.members)
+        g.open = Open(g.members, g.size)
         local t, h = false, false
         for _, m in ipairs(g.members) do
             if m.role == "TANK" then t = true elseif m.role == "HEALER" then h = true end

@@ -60,6 +60,19 @@ check("open slots by role", table.concat(by[11].open, ",") == "HEALER,DAMAGER", 
 check("full group", by[12].full and #by[12].open == 0)
 check("a player on their own", by[15].solo and not by[11].solo)
 check("leader first", by[11].members[1].name == "Corvan")
+-- A ten-player dungeon (the game says so): five isn't full.
+do
+    ACT[5] = { fullName = "Upper Blackrock Spire", maxNumPlayers = 10 }
+    local mem = {}
+    for i = 1, 5 do mem[i] = { name = "U" .. i, classFilename = "MAGE", level = 60, assignedRole = i == 1 and "TANK" or i == 2 and "HEALER" or "DAMAGER" } end
+    RES[17] = { info = { activityIDs = { 5 }, leaderName = "U1", numMembers = 5, age = 30 }, members = mem }
+    local ten
+    for _, g in ipairs(MS:GroupListings()) do if g.id == 17 then ten = g end end
+    check("ten-player: size from the game", ten and ten.size == 10, ten and ten.size)
+    check("ten-player: five isn't full", ten and not ten.full and #ten.open == 5, ten and #ten.open)
+    check("five-player: still five", by[12].size == 5 and by[12].full)
+    RES[17] = nil
+end
 MS:AddToBlacklist("Grimy", nil, "ninja", "ROGUE")
 all = MS:GroupListings(); for _, g in ipairs(all) do by[g.id] = g end
 check("blacklisted member", by[13].blacklisted[1] == "Grimy")
@@ -116,6 +129,27 @@ sfk = rowOf(11)
 check("opened: members", sfk.opened and sfk.members[3].name._text == "Sefira", sfk.members[3].name._text)
 check("opened: the comment", sfk.comment._shown and sfk.comment._text == "chill run")
 check("opened: taller", sfk:GetHeight() > 52)
+-- A ten-player group: each role's count and how full it is; all of it opened.
+do
+    local mem = {}
+    for i = 1, 7 do mem[i] = { name = "T" .. i, classFilename = "MAGE", level = 25, assignedRole = i == 1 and "TANK" or i <= 3 and "HEALER" or "DAMAGER" } end
+    ACT[6] = { fullName = "Shadowfang Keep", mapID = 33, maxNumPlayers = 10 }
+    RES[18] = { info = { activityIDs = { 6 }, leaderName = "T1", numMembers = 7, age = 20 }, members = mem }
+    M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); UI.RefreshGroupFinder()
+    local big = rowOf(18)
+    check("ten-player row: counts and 7/10", big and big.of._shown and big.of._text == "7/10"
+        and big.counts[2]._text == "2" and big.counts[3]._text == "4", big and big.of._text)
+    check("ten-player row: Sign up, not Full", big and big.signUp._shown and not big.fullText._shown)
+    big:GetScript("OnClick")(big); big = rowOf(18)
+    check("ten-player opened: all seven", big.members[7].name._shown and big.members[7].name._text == "T7")
+    big:GetScript("OnClick")(big)
+    check("five-player row: no counts", not rowOf(11).of._shown)
+    RES[18] = nil; ACT[6] = nil
+    M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); UI.RefreshGroupFinder()
+    local again = rowOf(11)
+    if not again.opened then again:GetScript("OnClick")(again) end
+    sfk = rowOf(11)
+end
 -- Who for a member: where they are, and how far from the dungeon.
 -- (the game turning one down as too soon: undone, and the wait it says)
 local FLm = rawget(_G, "C_FriendList")
