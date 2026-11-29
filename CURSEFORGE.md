@@ -62,6 +62,7 @@ Every run is kept in a permanent archive, even after it drops out of history. Op
 - **Directions to any dungeon:** click its marker for an arrow above your character, step-by-step directions using the flight paths you know, boats and zeppelins between continents, and your hearthstone, Astral Recall or mage teleports when they save time, with the distance and the time left, plus the route drawn on the world map
 - **Take flights automatically** (optional): talking to the flight master goes straight to the flight on your route
 - **A blacklist with notes:** right-click a player (in your group, the Looking For Group window or the scoreboard) to add them. You're warned when one is in your group, and their listings get a red border in Looking For Group
+- **A group finder of its own:** search by dungeon or leader (or pick from a list), filter by level, role, tank or healer, class and more, see each member's level, where they are and how far from the dungeon, list your group, and see everyone who asks to join, invites or whispers you, with what's known about them and Invite, Accept, Message and Blacklist buttons. Blacklisted players' invites can be turned down for you
 
 ---
 
@@ -89,5 +90,6 @@ Every run is kept in a permanent archive, even after it drops out of history. Op
 | `/sb autoreset` | Reset the game's damage meter when you enter a dungeon |
 | `/sb clear` | Clear run history (your stats are kept) |
 | `/sb blacklist` | WoW Forever: your blacklist |
+| `/sb groups` | WoW Forever: the group finder |
 | `/sb routedebug` | WoW Forever: why the directions chose their route |
 | `/sb help` | All commands |

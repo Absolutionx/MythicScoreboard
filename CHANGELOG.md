@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.20.0
+
+### WoW Forever
+- **A group finder of its own.** A window for Looking For Group in the addon's look, with three tabs: Find a group, Your listing and Requests. Open it with the **Groups** button beside Raids under the scoreboard's close button, or `/sb groups`. In settings (Group finder page) you can also turn on a floating button, or have the game's Looking For Group key open it instead. Both are off until you turn them on.
+- **Find a group:**
+  - Search by dungeon or leader, or pick a dungeon from the **Dungeons** list beside the search. A dungeon on its own is searched for by itself, so you get all of its groups, not just the ones in a general search.
+  - One line per group: its dungeons, leader, play style, how long it's been up, about how far you'd travel, and its roles at a glance. Click a group to open it and see each member with their level, where they are (Who) and how far that is from the dungeon, the comment, and Directions and Message buttons.
+  - **Filters as chips:** show groups for your level or that need your role; groups that have a tank or a healer; hide full groups, groups at your instance limit, players on their own, your class, or a class twice. It says how many groups the filters hide, with Clear.
+  - Groups with someone from your blacklist are left out, or shown in red (your choice).
+  - Sign up asks the leader for an invite; Invite asks a player on their own.
+  - Searching too fast: the game quietly skips searches that come too close together, so after a few in a row Refresh counts down, then pulses green with **Search now**.
+- **Your listing:** pick dungeons (those for your level, or all), your role, play style, a comment and whether new players are welcome. List, or change a listing in place with **Save changes**. While you're listed, the window's header shows how long for, and the listing shows the time left.
+- **Requests:** everyone who asks to join, invites you or whispers you while you're listed, in one scrolling list. Each line shows what's known about them: class, race and level, their role and what they listed for, Friend and Guild tags, runs you've done together, your blacklist note, and where they are (Who) and how far that is from your dungeon.
+  - Invite, Accept or Decline, Message, and **Blacklist** (with a note, or Unblacklist to take them off).
+  - **Accept fills in the game's role popup** with your role.
+  - Requests clear once you're no longer listed.
+- **Your blacklist and requests:** invites and asks to join from players on your blacklist are turned down for you (a setting), with a line saying so and **Undo**. Their requests are shown with a red border, or left out (your choice, on the Blacklist settings page).
+- **Who without the game's window.** Who looks a player up with /who and shows the answer in the group finder, without the game's own window popping open. The game allows one every 5 seconds; the Who buttons count down.
+- **Distances to the dungeon** work out towns and areas, including WoW Forever's own zones (Mount Hyjal, Riverglades), and learn new places as you travel.
+- `/sb groups test` adds sample requests (a friend, a guildmate, someone from your runs, someone from your blacklist) to see how they look; their buttons only say what they'd do.
+
 ## 2.19.0
 
 ### Everyone
