@@ -507,7 +507,10 @@ local function MakeRequestRow(parent, w)
     r.what:SetWordWrap(false)
     r.about = Text(r, "medium", 11, P.ash); r.about:SetPoint("TOPLEFT", 12, -42)
     r.about:SetWordWrap(false)
-    r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("RIGHT", -8, 0)
+    -- (what they listed for, the full list: under the rest, as many lines as it takes)
+    r.listed = Text(r, "medium", 11, P.ash); r.listed:SetPoint("TOPLEFT", 12, -59)
+    r.listed:SetWidth(w - 24); r.listed:SetWordWrap(true)
+    r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("TOPRIGHT", -8, -18)
     r.b1:HookScript("OnEnter", function(self)
         if not self.tip then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tip, 1, 1, 1); GameTooltip:Show()
@@ -538,7 +541,6 @@ local function About(q)
     if class then who[#who + 1] = class end
     if #who > 0 then parts[#parts + 1] = table.concat(who, " ") end
     if i.role then parts[#parts + 1] = L[ROLE_LABELS[i.role]] end
-    if i.listedFor then parts[#parts + 1] = _fmt(L["Listed for %s"], i.listedFor) end
     if w and w.guild and w.guild ~= "" then parts[#parts + 1] = "<" .. w.guild .. ">" end
     if w and w.zone and w.zone ~= "" then
         parts[#parts + 1] = w.zone
@@ -597,6 +599,16 @@ local function FillRequestRow(row, q)
         row.b2:SetScript("OnClick", function() MS:GroupRequestAnswer(q, false) end)
     end
     row.about:SetText(About(q))
+    local lf = q.info and q.info.listedFor
+    row.listed:SetText(lf and _fmt(L["Listed for %s"], lf) or "")
+    row.listed:SetShown(lf and true or false)
+    local extra = 0
+    if lf then
+        local h = row.listed.GetStringHeight and row.listed:GetStringHeight() or 0
+        extra = _max(14, h or 0) + 6
+    end
+    row:SetHeight(REQ_H - 6 + extra)
+    row.h = REQ_H + extra
     row.who.Label(MS:WhoReadyIn() > 0 and _fmt(L["%d s"], MS:WhoReadyIn()) or L["Who"], 52)
     row.who:SetScript("OnClick", function() MS:GroupRequestWho(q) end)
     -- (on your blacklist already: the button takes them off it)
@@ -617,17 +629,19 @@ local function RequestList(parent)
     content:SetWidth(CW - 2 * PAD)
     sl.rows = {}
     function sl.Fill(list)
+        local y = 0
         for i, q in ipairs(list) do
             local row = sl.rows[i]
             if not row then
                 row = MakeRequestRow(content, CW - 2 * PAD)
-                row:SetPoint("TOPLEFT", 4, -(i - 1) * REQ_H)
                 sl.rows[i] = row
             end
             FillRequestRow(row, q)
+            row:ClearAllPoints(); row:SetPoint("TOPLEFT", 4, -y)
+            y = y + row.h
         end
         for i = #list + 1, #sl.rows do sl.rows[i].req = nil; sl.rows[i]:Hide() end
-        content:SetHeight(_max(1, #list * REQ_H))
+        content:SetHeight(_max(1, y))
         sl.UpdateRange()
         return #list
     end

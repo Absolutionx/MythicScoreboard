@@ -1459,11 +1459,21 @@ end
 local watch = CreateFrame("Frame")
 watchFrame = watch
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
-                      "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM" }) do
+                      "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM", "LFG_LIST_ACTIVE_ENTRY_UPDATE" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
+local wasListed
 watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
-    if event == "CHAT_MSG_WHISPER" then
+    if event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
+        -- No longer listed (taken down, run out, or the group filled): the
+        -- requests it brought in are done with.
+        local now = MS:MyListing() ~= nil
+        if wasListed and not now and #MS.groupRequests > 0 then
+            for i = #MS.groupRequests, 1, -1 do MS.groupRequests[i] = nil end
+            Changed()
+        end
+        wasListed = now
+    elseif event == "CHAT_MSG_WHISPER" then
         -- (the 12th of the whisper's details is the sender's player ID)
         local guid = select(10, ...)
         if MS:MyListing() then MS:AddGroupRequest("whisper", a2, a1, guid) end

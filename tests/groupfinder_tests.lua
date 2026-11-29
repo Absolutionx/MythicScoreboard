@@ -682,6 +682,11 @@ local sp = rawget(_G, "StaticPopup_Show"); rawset(_G, "StaticPopup_Show", nil)
 M.Fire("PARTY_INVITE_REQUEST", "Pesky Person")
 local br = f.pages.requests.rows[1]
 check("blacklist button: on a request row", br.black and br.black._shown and br.req.name == "Pesky Person")
+br.req.info.listedFor = "Upper Blackrock Spire, The Shaper's Terrace, Stratholme (Service Gate), Stratholme (Main Gate), Scholomance"
+MS.OnGroupRequests()
+local lr = f.pages.requests.rows[1]
+check("listed for: its own line, the full list", lr.listed._shown and lr.listed._text:find("Scholomance", 1, true)
+    and not lr.about._text:find("Listed for", 1, true) and lr.h > 66, lr.h)
 br.black:GetScript("OnClick")(br.black)
 local top = MS:GroupRequests()[1]
 check("blacklist button: on the list, invite turned down", MS:BlacklistEntry("Pesky Person") and declinedX
@@ -694,6 +699,20 @@ MS:DropGroupRequest(top)
 rawset(_G, "StaticPopup_Show", sp)
 MS.groupRequests = {}; entry = nil
 f.nav.find:GetScript("OnClick")(f.nav.find)
+-- Delisted: the requests cleared.
+do
+    local C = C_LFGList
+    local hasE, getE = C.HasActiveEntryInfo, C.GetActiveEntryInfo
+    C.HasActiveEntryInfo = function() return true end
+    C.GetActiveEntryInfo = function() return { activityIDs = { 3 }, generalPlaystyle = 2, comment = "" } end
+    M.Fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+    MS:AddGroupRequest("whisper", "Wanna Join", "inv")
+    check("listed: a whisper kept", #MS:GroupRequests() >= 1)
+    C.HasActiveEntryInfo = function() return false end
+    M.Fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+    check("delisted: requests cleared", #MS:GroupRequests() == 0)
+    C.HasActiveEntryInfo, C.GetActiveEntryInfo = hasE, getE
+end
 -- Ways in: the floating button, and the game's Looking For Group key.
 check("floating button: off by default", UI._GroupFloat() == nil and not MS:GetGroupButton())
 MS:SetGroupButton(true)
