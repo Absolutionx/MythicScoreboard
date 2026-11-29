@@ -583,6 +583,10 @@ check("row: friend tag and what's known", row.tags._text:find("Friend") and row.
 local gameLFG = CreateFrame("Frame", "SomePeopleTab", UIParent); gameLFG:Hide()
 gameLFG:RegisterEvent("WHO_LIST_UPDATE")
 gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
+-- (a frame of the game's that answers with a hidden value: left alone, no error)
+local hush = CreateFrame("Frame", "HiddenAnswerFrame", UIParent)
+hush.IsEventRegistered = function() return { __secret = true } end
+hush.UnregisterEvent = function(self) self.unreg = true end
 -- (one /who every few seconds: a second straight after is held, and said)
 whoSent = nil
 row.who:GetScript("OnClick")(row.who)
@@ -592,6 +596,7 @@ row.who:GetScript("OnClick")(row.who)
 check("Who: asks the game", whoSent == 'n-"Ally"' and row.about._text:find("/who"), whoSent)
 whoResults = { { fullName = "Ally-Realm", fullGuildName = "Night Watch", level = 58, area = "Orgrimmar", filename = "ROGUE" } }
 check("Who: the game's windows kept from hearing it", not gameLFG.heard)
+check("Who: a hidden answer left alone", not hush.unreg)
 M.Fire("WHO_LIST_UPDATE")
 M.Fire("WHO_LIST_UPDATE")                 -- (a late second answer: still kept from it)
 check("Who: a late answer doesn't open it either", not gameLFG.heard)

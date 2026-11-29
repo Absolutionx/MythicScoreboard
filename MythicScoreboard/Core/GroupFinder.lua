@@ -1066,8 +1066,9 @@ local function Muffle()
     while f and n < 20000 do
         n = n + 1
         if not own[f] and f.IsEventRegistered then
+            -- (some of the game's own frames answer with a hidden value: left alone)
             local okR, was = pcall(f.IsEventRegistered, f, "WHO_LIST_UPDATE")
-            if okR and was and pcall(f.UnregisterEvent, f, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = f end
+            if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(f.UnregisterEvent, f, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = f end
         end
         f = enum(f)
     end
@@ -1077,7 +1078,7 @@ local function Muffle()
             local w = G(name)
             if w and w.IsEventRegistered then
                 local okR, was = pcall(w.IsEventRegistered, w, "WHO_LIST_UPDATE")
-                if okR and was and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = w end
+                if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = w end
             end
         end
     end
