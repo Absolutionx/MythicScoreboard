@@ -102,11 +102,18 @@ local function CheckRow(parent, w)
     row.label:SetWordWrap(false)
     row.right = Text(row, "medium", 12, P.ash, "RIGHT"); row.right:SetPoint("RIGHT", -6, 0)
     row.label:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
+    -- Hovered: a lighter band, and the label lit.
+    row.hover = Solid(row, "BACKGROUND", 0, 1, 1, 1, 0.06); row.hover:SetAllPoints(); row.hover:Hide()
+    local function Paint()
+        local c = (row.on or row.over) and P.ivory or P.ash
+        row.label:SetTextColor(c[1], c[2], c[3])
+    end
+    row:HookScript("OnEnter", function() row.over = true; row.hover:Show(); Paint() end)
+    row:HookScript("OnLeave", function() row.over = false; row.hover:Hide(); Paint() end)
     function row.Set(on)
         row.on = on and true or false
         mark:SetShown(row.on)
-        local c = row.on and P.ivory or P.ash
-        row.label:SetTextColor(c[1], c[2], c[3])
+        Paint()
     end
     return row
 end
@@ -127,6 +134,8 @@ local function Segments(parent, labels, w, perRow)
         b.line = Outline(b, { 0.29, 0.235, 0.17 }, 1)
         b.t = Text(b, "medium", 12, P.ash, "CENTER"); b.t:SetPoint("CENTER", 0, 0); b.t:SetText(label)
         b:SetScript("OnClick", function() if s.OnPick then s.OnPick(i) end end)
+        b:HookScript("OnEnter", function() if s.value ~= i then b.line:SetColor(P.bronze, 0.6); b.t:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end end)
+        b:HookScript("OnLeave", function() s.Set(s.value) end)
         s.parts[i] = b
     end
     function s.Set(i)
@@ -576,6 +585,8 @@ local function BuildListing(f)
         t.label = Text(t, "medium", 12, P.ash, "CENTER"); t.label:SetPoint("BOTTOM", 0, 7)
         t.label:SetText(L[ROLE_LABELS[role]])
         t.role = role
+        t:HookScript("OnEnter", function(self) if self.enabled and not self.on then self.line:SetColor(P.bronze, 0.6) end end)
+        t:HookScript("OnLeave", function(self) self.Set(self.on, self.enabled) end)
         t:SetScript("OnClick", function(self)
             if not self.enabled then return end
             MS:SetMyRole(role, not self.on)
@@ -888,7 +899,7 @@ function UI.PaintHeaderLine()
     local n = #MS:GroupRequests()
     f.nav.requests.count:SetText(n > 0 and tostring(n) or "")
     local t = MS:ListedFor()
-    f.statusMain:SetText(t and Coloured("● " .. _fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi) or L["Not listed"])
+    f.statusMain:SetText(t and Coloured(_fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi) or L["Not listed"])
     f.nav.listing.t:SetText(MS:MyListing() and L["Your listing"] or L["List a group"])
     for _, e in ipairs(NAV) do f.nav[e.key].Fit() end
 end
