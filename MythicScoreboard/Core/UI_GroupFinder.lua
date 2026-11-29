@@ -747,6 +747,7 @@ local function BuildFind(f)
         f.status = L["Searching..."]
         UI.RefreshGroupFinder()
         local text = f.searchBox:GetText()
+        local before = MS:GroupResultsMark()
         local how, narrowed = MS:GroupFinderSearch(text)
         f.searchHow = how
         f.narrowedTo = narrowed and text or nil
@@ -754,14 +755,24 @@ local function BuildFind(f)
         f.narrowedIDs = narrowed and table.concat(ids, ",") or nil
         if not how then
             f.searching, f.status = false, L["No results yet"]
+            f.narrowedTo, f.narrowedIDs = nil, nil
             MS.Say(L["The search didn't go through. Try Refresh again."])
             UI.RefreshGroupFinder()
             return
         end
         -- No answer in a few seconds: say so (the next click tries again).
+        -- (a search that finds nothing may send no word at all: an empty
+        -- list, or a new one, after it means it did go through)
         C_Timer.After(5, function()
+            local now = MS:GroupResultsMark()
+            if f.searching and (now ~= before or now:match("^0:")) then
+                f.listings, f.searchedAt, f.searching, f.status, f.mark = nil, time(), false, nil, now
+                UI.RefreshGroupFinder()
+                return
+            end
             if f.searching then
                 f.searching, f.status = false, L["No results yet"]
+                f.narrowedTo, f.narrowedIDs = nil, nil
                 MS.Say(L["The search didn't go through. Try Refresh again."])
                 UI.RefreshGroupFinder()
             end
@@ -1286,7 +1297,13 @@ local function Build()
         self.searching = false
         if event == "LFG_LIST_SEARCH_FAILED" then
             self.status = L["No results yet"]
-            MS.Say(L["The search didn't go through. Try Refresh again."])
+            self.narrowedTo, self.narrowedIDs = nil, nil
+            -- (searching again too soon: the game turns it down for a moment)
+            if id == "throttled" then
+                MS.Say(L["The game wants a moment between searches. Try again in a few seconds."])
+            else
+                MS.Say(L["The search didn't go through. Try Refresh again."] .. (id and id ~= "" and (" (" .. tostring(id) .. ")") or ""))
+            end
         else
             -- (noted as seen, so the once-a-second check doesn't read it all again)
             self.listings, self.searchedAt, self.status, self.mark = nil, time(), nil, MS:GroupResultsMark()
@@ -1394,7 +1411,8 @@ function UI.RefreshGroupFinder()
     f.content:SetHeight(_max(1, y))
     f.scroll.UpdateRange()
     f.empty:SetShown(#list == 0 and f.page == "find" and not other)
-    f.empty:SetText(total == 0 and L["No groups yet. Click Refresh to search."]
+    f.empty:SetText((total == 0 and f.narrowedTo and f.searchedAt) and L["Nobody is listed for this right now."]
+        or total == 0 and L["No groups yet. Click Refresh to search."]
         or L["No groups match your filters."])
     f.shown = { unpack(list, 1, n) }                          -- (for tests)
 end
@@ -1409,6 +1427,8 @@ function MS:ToggleGroupFinder()
 end
 function MS:GroupsCommand(arg)
     if arg == "dump" then MS:GroupFinderDump() return end
+    local place = arg and arg:match("^where%s+(.+)$")
+    if place then MS:GroupWhereCheck(place) return end
     if arg == "test" then
         MS:GroupRequestTests()
         MS:ShowGroupFinder(); UI.ShowGroupPage("requests")

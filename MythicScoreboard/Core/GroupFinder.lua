@@ -1205,7 +1205,7 @@ local function ZoneMap(zone)
         zoneMaps = {}
         local M = G("C_Map")
         if M and M.GetMapInfo then
-            for id = 1, 2600 do
+            for id = 1, 3200 do
                 local ok, info = pcall(M.GetMapInfo, id)
                 if ok and type(info) == "table" and info.name and (info.mapType == 3 or info.mapType == 2) then
                     zoneMaps[Flat(info.name)] = zoneMaps[Flat(info.name)] or id
@@ -1271,6 +1271,35 @@ function MS:TravelFromZone(zone, dungeon)
     return secs
 end
 MS._GroupZoneMap = ZoneMap                 -- for tests
+
+-- /sb groups where <place>: how a place is worked out, step by step (for
+-- places that show no distance).
+function MS:GroupWhereCheck(place)
+    local out = {}
+    local function P(...) out[#out + 1] = _fmt(...) end
+    local map, px, py = ZoneMap(place)
+    P("%s: map %s%s", place, tostring(map), px and _fmt(" at %.2f, %.2f", px, py) or "")
+    local M = G("C_Map")
+    local info = map and M and M.GetMapInfo and M.GetMapInfo(map)
+    if info then P("  %s, type %s, parent %s", tostring(info.name), tostring(info.mapType), tostring(info.parentMapID)) end
+    if map and MS.OnContinent then
+        local c, x, y = MS:OnContinent(map, px or 0.5, py or 0.5)
+        P("  on continent: %s %s %s", tostring(c), tostring(x), tostring(y))
+    end
+    -- every map whose name holds the place (or its zone's) name
+    local more = MS.ForeverData and MS.ForeverData.PLACES_MORE
+    local e = more and more[place]
+    local want = Flat(e and e[1] or place)
+    if M and M.GetMapInfo then
+        for id = 1, 3200 do
+            local ok, i = pcall(M.GetMapInfo, id)
+            if ok and type(i) == "table" and i.name and Flat(i.name):find(want, 1, true) then
+                P("  map %d: %s, type %s, parent %s", id, i.name, tostring(i.mapType), tostring(i.parentMapID))
+            end
+        end
+    end
+    for _, line in ipairs(out) do print("|cffd4a85aMS|r " .. line) end
+end
 function MS._GroupZoneReset() zoneMaps, zoneTravel = nil, {} end
 
 -- ── Trying it out: /sb groups test ─────────────────────────────────────────
