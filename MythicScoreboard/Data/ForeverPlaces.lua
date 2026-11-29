@@ -1,6 +1,7 @@
 -- Where /who's place names are (WoW Forever): the zone (its map) for each
 -- town, camp and named area a /who can report, for a rough distance.
--- (A name that's in two zones keeps the first.)
+-- (A name that's in two zones keeps the first. Places you go yourself that
+-- aren't here are learned as you go: GroupFinder.lua.)
 local MS = _G["MythicScoreboard"]
 local D = MS.ForeverData or {}
 MS.ForeverData = D
@@ -168,7 +169,7 @@ D.PLACES = {
     ["Bitter Reaches"] = 1447, ["Jagged Reef"] = 1447, ["Bay of Storms"] = 1447, ["Haldarr Encampment"] = 1447,
     ["Lake Mennar"] = 1447, ["Southridge Beach"] = 1447, ["Temple of Arkkoran"] = 1447, ["Tower of Eldara"] = 1447,
     ["Ursolan"] = 1447, ["Forlorn Ridge"] = 1447, ["Legash Encampment"] = 1447, ["The Ruined Reaches"] = 1447,
-    ["Timbermaw Hold"] = 1447,
+    ["Timbermaw Hold"] = 1447, ["Bear's Head"] = 1447, ["Vanndir Encampment"] = 1447, ["Temple of Zin-Malor"] = 1447,
     ["Felwood"] = 1448, ["Bloodvenom Post"] = 1448, ["Talonbranch Glade"] = 1448, ["Emerald Sanctuary"] = 1448,
     ["Irontree Woods"] = 1448, ["Jadefire Glen"] = 1448, ["Jadefire Run"] = 1448, ["Shatter Scar Vale"] = 1448,
     ["Deadwood Village"] = 1448, ["Jaedenar"] = 1448, ["Ruins of Constellas"] = 1448, ["Morlos'Aran"] = 1448,

@@ -1220,8 +1220,27 @@ local function ZoneMap(zone)
         placesFlat = {}
         for name, map in pairs(places) do placesFlat[Flat(name)] = map end
     end
-    return (placesFlat and placesFlat[Flat(zone)]) or zoneMaps[Flat(zone)]
+    local learned = MS.AccountDB and MS.AccountDB(false)
+    learned = learned and learned.places
+    return (placesFlat and placesFlat[Flat(zone)]) or (learned and learned[Flat(zone)]) or zoneMaps[Flat(zone)]
 end
+
+-- Places learned as you go: the area you're in, and the zone it's in, kept
+-- (for the whole account) when the shipped list doesn't have it.
+local learner = CreateFrame("Frame")
+for _, ev in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do pcall(learner.RegisterEvent, learner, ev) end
+learner:SetScript("OnEvent", function()
+    local sub, M = G("GetSubZoneText"), G("C_Map")
+    local name = sub and sub()
+    if not (name and name ~= "" and M and M.GetBestMapForUnit and MS.AccountDB) then return end
+    local ok, map = pcall(M.GetBestMapForUnit, "player")
+    local okI, info = pcall(M.GetMapInfo, ok and map or 0)
+    if not (ok and map and okI and type(info) == "table" and info.mapType == 3) then return end
+    if ZoneMap(name) then return end
+    local acc = MS.AccountDB(true)
+    acc.places = acc.places or {}
+    acc.places[Flat(name)] = map
+end)
 function MS:TravelFromZone(zone, dungeon)
     if not (zone and dungeon) then return nil end
     if Flat(zone):find(Flat(dungeon), 1, true) or Flat(dungeon):find(Flat(zone), 1, true) then return 0 end

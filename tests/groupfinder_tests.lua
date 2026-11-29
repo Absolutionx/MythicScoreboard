@@ -133,6 +133,13 @@ check("member Who: asks again", sentWho == 'n-"Sefira"', sentWho)
 results = { { fullName = "Sefira", level = 23, area = "Silverpine Forest", filename = "ROGUE" } }
 M.Fire("WHO_LIST_UPDATE"); M.RunTimers(1)
 sfk = rowOf(11)
+rawset(_G, "GetSubZoneText", function() return "Somewhere New" end)
+local gb0, gi0 = C_Map.GetBestMapForUnit, C_Map.GetMapInfo
+C_Map.GetBestMapForUnit = function() return 1440 end
+C_Map.GetMapInfo = function(id) if id == 1440 then return { mapType = 3, name = "Ashenvale" } end return gi0 and gi0(id) end
+M.Fire("ZONE_CHANGED")
+check("a place you've been: learned in its zone", MS._GroupZoneMap("Somewhere New") == 1440)
+C_Map.GetBestMapForUnit, C_Map.GetMapInfo = gb0, gi0
 check("member Who: a subzone placed in its zone", MS._GroupZoneMap("Haldarr Encampment") == 1447 and MS._GroupZoneMap("Lost Rigger Cove") == 1446)
 check("member Who: where, and how far from the dungeon", sfk.members[3].where._text:find("Silverpine Forest")
     and sfk.members[3].where._text:find("5 min"), sfk.members[3].where._text)
