@@ -67,7 +67,12 @@ local function Check()
     if want then
         local here = (GetInstanceInfo()) .. ":" .. kind
         if mode == "auto" then
-            MS:StartCombatLog()
+            -- Once a place: if something else turns logging off again here
+            -- (a log site's own app, say), it's left off, not fought over.
+            if state.startedAt ~= here then
+                state.startedAt = here
+                MS:StartCombatLog()
+            end
         elseif mode == "remind" and not Logging() and state.prompted ~= here then
             state.prompted = here
             UI.ShowCombatLogReminder()
@@ -75,7 +80,7 @@ local function Check()
         return
     end
     -- Out again: logging the addon started stops.
-    state.prompted = nil
+    state.prompted, state.startedAt = nil, nil
     if UI.HideCombatLogReminder then UI.HideCombatLogReminder() end
     if state.started and Logging() then
         SetLogging(false)

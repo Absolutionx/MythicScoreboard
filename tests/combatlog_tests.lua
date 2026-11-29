@@ -70,6 +70,15 @@ M.logging = true
 zone({ "Onyxia's Lair", "raid", 9 }); zone({ "Dustwallow Marsh", "none", 0 })
 check("auto: your own logging left on", M.logging == true)
 M.logging = false
+-- Turned off again inside by something else (a log site's app): left off,
+-- not turned on again at the next zone change in the same place.
+zone({ "Onyxia's Lair", "raid", 9 })
+M.logging = false
+M.Fire("ZONE_CHANGED_NEW_AREA")
+check("auto: turned off by something else, left off", M.logging == false)
+zone({ "Dustwallow Marsh", "none", 0 }); zone({ "Onyxia's Lair", "raid", 9 })
+check("auto: next time in, on again", M.logging == true)
+zone({ "Dustwallow Marsh", "none", 0 })
 
 -- Off: nothing at all.
 MS:SetCombatLog("off")
