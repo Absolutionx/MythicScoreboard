@@ -559,6 +559,22 @@ function MS:MyListing()
              newFriendly = e.newPlayerFriendly == true, duration = RN(e.duration) }
 end
 
+-- How long you've been listed, in seconds (nil if you aren't). Counted
+-- from when the addon first saw the listing (changes don't restart it); a
+-- listing from before a /reload: from the game's time left (listings run
+-- 30 minutes).
+local listedAt
+function MS:ListedFor()
+    local mine = self:MyListing()
+    if not mine then listedAt = nil; return nil end
+    if not listedAt then
+        local left = mine.duration
+        listedAt = time() - ((left and left > 0 and left <= 1800) and (1800 - left) or 0)
+    end
+    return math.max(0, time() - listedAt)
+end
+function MS._GroupResetListedAt() listedAt = nil end
+
 -- Your roles, as the game keeps them: { TANK, HEALER, DAMAGER }.
 function MS:MyRoles()
     local get = G("GetLFGRoles")

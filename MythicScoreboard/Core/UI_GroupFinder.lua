@@ -520,10 +520,12 @@ local function BuildListPage(f)
     pg.newFriendly:SetScript("OnClick", function(self) pg.st.newFriendly = not self.on; pg.Fill() end)
 
     -- Where you stand, and the buttons.
-    pg.status = Text(pg, "medium", 12, P.ash); pg.status:SetPoint("TOPLEFT", RX, -174 - COMMENT_H - 50)
+    pg.listed = Text(pg, "semibold", 13, P.verdHi); pg.listed:SetPoint("TOPLEFT", RX, -174 - COMMENT_H - 44)
+    pg.listed:Hide()
+    pg.status = Text(pg, "medium", 12, P.ash); pg.status:SetPoint("TOPLEFT", pg.listed, "BOTTOMLEFT", 0, -4)
     pg.status:SetWidth(RW); pg.status:SetWordWrap(true)
     -- Who wants in: whispers, people asking to join, invites to you.
-    pg.reqHead = Heading(pg, L["Who wants in"]); pg.reqHead:SetPoint("TOPLEFT", RX, -174 - COMMENT_H - 96)
+    pg.reqHead = Heading(pg, L["Who wants in"]); pg.reqHead:SetPoint("TOPLEFT", RX, -174 - COMMENT_H - 112)
     pg.reqEmpty = Text(pg, "medium", 12, P.ash); pg.reqEmpty:SetPoint("TOPLEFT", pg.reqHead, "BOTTOMLEFT", 0, -8)
     pg.reqEmpty:SetWidth(RW); pg.reqEmpty:SetWordWrap(true)
     pg.reqEmpty:SetText(L["Whispers and requests to join show here while you're listed, and invites to you."])
@@ -657,17 +659,24 @@ local function BuildListPage(f)
         pg.post.label:SetText(mine and L["Update"] or L["List"])
         pg.post:SetWidth(_max(78, _ceil((pg.post.label:GetStringWidth() or 0) + 22)))
         pg.remove:SetShown(mine ~= nil)
-        if mine then
-            local names = {}
-            for _, id in ipairs(mine.ids) do
-                local a = MS._GroupActivity(id)
-                names[#names + 1] = a and a.name or tostring(id)
-            end
-            pg.status:SetText(_fmt(L["Listed for %s."], table.concat(names, ", "))
-                .. (mine.duration and mine.duration > 0 and ("  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""))
-        else
+        pg.FillStatus(mine)
+        if not mine then
             pg.status:SetText(L["Not listed. Others see your listing in their group finder and can ask you for an invite."])
         end
+    end
+
+    -- You're listed (and for how long, ticking), and for what.
+    function pg.FillStatus(mine)
+        mine = mine or MS:MyListing()
+        pg.listed:SetShown(mine ~= nil)
+        if not mine then return end
+        pg.listed:SetText(_fmt(L["You're listed  ·  %s"], Clock(MS:ListedFor() or 0)))
+        local byID = {}
+        for _, d in ipairs(pg.dungeons or MS:ListableDungeons()) do byID[d.id] = d.name end
+        local names = {}
+        for _, id in ipairs(mine.ids) do names[#names + 1] = byID[id] or tostring(id) end
+        pg.status:SetText(_fmt(L["Listed for %s."], table.concat(names, ", "))
+            .. (mine.duration and mine.duration > 0 and ("  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""))
     end
 
     -- Opening it: your listing as it stands, or what you listed last time.
@@ -735,7 +744,7 @@ local function Build()
     local title = Text(f, "title", 24, P.ivory); title:SetPoint("TOPLEFT", PAD, -16); title:SetText(L["Groups"])
     title:SetShadowOffset(0, -2); title:SetShadowColor(0, 0, 0, 1)
     f.you = Text(f, "medium", 13, P.ash); f.you:SetPoint("LEFT", title, "RIGHT", 14, -2)
-    f.you:SetWidth(320); f.you:SetWordWrap(false)
+    f.you:SetWidth(330); f.you:SetWordWrap(false)
     -- The search box: dungeons or a leader's name, as you type.
     local sbx = CreateFrame("EditBox", nil, f)
     sbx:SetSize(260, 22); sbx:SetPoint("TOPLEFT", PAD, -44)
@@ -861,6 +870,9 @@ local function Build()
         if fill >= 0.2 then fill = 0; UI.FillPartialCards() end
         if tick < 1 then return end
         tick = 0
+        -- (the time you've been listed, ticking)
+        UI.PaintHeaderLine()
+        if self.listPage and self.listPage:IsShown() then self.listPage.FillStatus() end
         local mark = MS:GroupResultsMark()
         if mark ~= self.mark then
             local first = self.mark == nil
@@ -905,17 +917,33 @@ function UI.FillPartialCards(id)
     if relayout then UI.RefreshGroupFinder() end
 end
 
+-- The line beside the title: your level, whether you're listed (and how
+-- long), and the search.
+function UI.PaintHeaderLine()
+    local f = frame
+    if not (f and f.you) then return end
+    local parts = { _fmt(L["Level %d"], UnitLevel("player") or 0) }
+    local t = MS:ListedFor()
+    if t then
+        local c = P.verdHi
+        parts[#parts + 1] = _fmt("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, _fmt(L["Listed %s"], Clock(t)))
+    end
+    -- (listed: the shorter search line, to fit)
+    parts[#parts + 1] = f.status or (t and f.foundShort or f.foundLine) or ""
+    f.you:SetText(table.concat(parts, "   ·   "))
+end
+
 function UI.RefreshGroupFinder()
     local f = frame
     if not (f and f:IsShown()) then return end
-    local level = UnitLevel("player") or 0
     -- Read from the game once per search; filters work on what was read.
     f.listings = f.listings or MS:GroupListings()
     local list, total, hidden = MS:GroupFinderList(f.listings, f.searchBox:GetText())
     f.filtersLine:SetText(FiltersLine(hidden))
     local found = f.searchedAt and _fmt(L["%d dungeon groups, searched at %s"], total, MS.ClockTime(f.searchedAt))
         or _fmt(L["%d dungeon groups"], total)
-    f.you:SetText(_fmt(L["Level %d"], level) .. "   ·   " .. (f.status or found))
+    f.foundLine, f.foundShort = found, _fmt(L["%d dungeon groups"], total)
+    UI.PaintHeaderLine()
     local y, col, rowH = 0, 0, 0
     local n = _min(#list, f.limit or PAGE)
     for i = 1, n do
