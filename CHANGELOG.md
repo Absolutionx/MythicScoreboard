@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.20.1
+
+### WoW Forever
+- **Ten-player groups in the group finder.** Upper Blackrock Spire is a ten-player dungeon, and its groups were shown as full at five. The group finder now takes each dungeon's size from the game: a ten-player group's line shows how many tanks, healers and damage it has and how full it is (7/10), and opening it lists everyone in it.
+- **`/sb demo 10`** shows a sample ten-player Upper Blackrock Spire run, to see how the scoreboard looks with ten (scroll the player list, or make the window taller from its corner).
+
+### Everyone
+- **Combat logging no longer fights a log site's own app.** With logging set to start automatically, the addon now turns it on once as you go in. If something else turns it off while you're there, it's left off instead of being turned on again at the next zone change.
+- **A note on the Combat logging settings page:** if you already log with a log site's own app or addon, leave this off.
+
 ## 2.20.0
 
 ### WoW Forever
