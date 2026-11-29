@@ -105,7 +105,7 @@ if pop then
     local names = {}
     for i, e in ipairs(pop.nav) do names[i] = e.label._text end
     local list = table.concat(names, ",")
-    local want = MS.FLAVOR == "forever" and "Window,In-run frame,Run history,Combat logging,Directions,Blacklist"
+    local want = MS.FLAVOR == "forever" and "Window,In-run frame,Run history,Combat logging,Group finder,Directions,Blacklist"
         or "Window,In-run frame,Run history,Combat logging"
     check("settings: its pages", list == want, list)
     check("settings: the first page shown", pop.pages[1]._shown and not pop.pages[2]._shown and pop.nav[1].on)

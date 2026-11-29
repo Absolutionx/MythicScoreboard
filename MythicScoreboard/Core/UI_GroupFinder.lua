@@ -1,4 +1,4 @@
--- WoW Forever: the addon's own group finder. A window with a sidebar:
+-- WoW Forever: the addon's own group finder. A window with three tabs:
 --   Find a group: the groups from the game's Looking For Group list
 --     (GroupFinder.lua), one line each, best fit first: the dungeon and how
 --     it fits your level, who listed it and how, who's in it and the open
@@ -10,7 +10,8 @@
 --     play style and the comment.
 --   Requests: whispers while you're listed, people asking to join, and
 --     invites to you.
--- /sb groups, or the Groups button beside Raids on the scoreboard.
+-- /sb groups, the Groups button beside Raids on the scoreboard, the floating
+-- button, or the game's Looking For Group key (each one a setting).
 
 local MS = _G["MythicScoreboard"]
 local L, UI, LK = MS.L, MS.UI, MS.LK
@@ -18,8 +19,8 @@ local P, Text, Solid, Outline, Box, Btn, Art = UI.P, UI.Text, UI.Solid, UI.Outli
 local _fmt, _floor, _max, _min, _ceil = string.format, math.floor, math.max, math.min, math.ceil
 local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 
-local W, H, NAV_W = 780, 600, 170
-local CW = W - NAV_W                       -- the page area
+local W, H, HDR = 900, 620, 60
+local CW = W                               -- the page area
 local PAD = 18
 local LIST_W = CW - 2 * PAD
 local ROW_H, PAGE = 52, 40
@@ -30,6 +31,7 @@ local ROLE_LABELS = { TANK = LK("Tank"), HEALER = LK("Healer"), DAMAGER = LK("Da
 local ROLES = { "TANK", "HEALER", "DAMAGER" }
 
 local frame
+local float, PaintFloat           -- (the floating button: further down)
 
 local function Clock(s)
     s = _floor((s or 0) + 0.5)
@@ -279,7 +281,7 @@ local function Paint(c, g, open)
         local who = open and g.members[i]
         if who then
             local col, row = (i - 1) % 2, _floor((i - 1) / 2)
-            local x, yy = 18 + col * 280, y - 2 - row * 20
+            local x, yy = 18 + col * 320, y - 2 - row * 20
             m.role:ClearAllPoints(); m.role:SetPoint("TOPLEFT", x, yy)
             SetRole(m.role, who.role); m.role:SetShown(who.role ~= nil)
             m.icon:ClearAllPoints(); m.icon:SetPoint("LEFT", m.role, "RIGHT", 4, 0)
@@ -417,7 +419,7 @@ end
 -- ── The pages ──────────────────────────────────────────────────────────────
 local function Page(f)
     local pg = CreateFrame("Frame", nil, f)
-    pg:SetPoint("TOPLEFT", NAV_W, 0); pg:SetPoint("BOTTOMRIGHT", 0, 0)
+    pg:SetPoint("TOPLEFT", 0, -HDR); pg:SetPoint("BOTTOMRIGHT", 0, 0)
     pg:EnableMouse(true)                     -- (no clicking through to the world)
     pg:Hide()
     return pg
@@ -448,7 +450,7 @@ local function BuildFind(f)
     f.searchBox = sbx
 
     f.refresh = Button(pg, L["Refresh"], true)
-    f.refresh:SetPoint("TOPRIGHT", -50, -16)
+    f.refresh:SetPoint("TOPRIGHT", -PAD, -16)
     f.refresh:SetScript("OnClick", function()
         if InCombatLockdown and InCombatLockdown() then
             MS.Say(L["Search after the fight."])
@@ -512,7 +514,7 @@ local function BuildListing(f)
     sum:SetAllPoints()
     pg.summary = sum
     local card = Panel(sum)
-    card:SetPoint("TOPLEFT", PAD, -16); card:SetPoint("TOPRIGHT", -PAD - 36, -16); card:SetHeight(120)
+    card:SetPoint("TOPLEFT", PAD, -16); card:SetPoint("TOPRIGHT", -PAD, -16); card:SetHeight(120)
     local stripe = Solid(card, "ARTWORK", 0, P.verdHi[1], P.verdHi[2], P.verdHi[3], 1)
     stripe:SetPoint("TOPLEFT", 0, 0); stripe:SetPoint("BOTTOMLEFT", 0, 0); stripe:SetWidth(3)
     pg.listed = Text(card, "semibold", 16, P.verdHi); pg.listed:SetPoint("TOPLEFT", 16, -14)
@@ -534,7 +536,7 @@ local function BuildListing(f)
     pg.wantEmpty:SetText(L["Whispers and requests to join show here while you're listed."])
     pg.want = {}
     for i = 1, 5 do
-        local r = MakeRequestRow(sum, CW - 2 * PAD - 36)
+        local r = MakeRequestRow(sum, CW - 2 * PAD)
         r:SetPoint("TOPLEFT", wh, "BOTTOMLEFT", 0, -10 - (i - 1) * REQ_H)
         pg.want[i] = r
     end
@@ -544,9 +546,9 @@ local function BuildListing(f)
     local ed = CreateFrame("Frame", nil, pg)
     ed:SetAllPoints()
     pg.editor = ed
-    local LEFT_W = 290
-    local RX = PAD + LEFT_W + 24
-    local RW = CW - RX - PAD - 30
+    local LEFT_W = 360
+    local RX = PAD + LEFT_W + 32
+    local RW = _min(420, CW - RX - PAD)
     local dh = Heading(ed, L["Dungeons"]); dh:SetPoint("TOPLEFT", PAD, -18)
     pg.count = Text(ed, "medium", 12, P.ash); pg.count:SetPoint("LEFT", dh, "RIGHT", 8, -1)
     pg.levels = Segments(ed, { L["Fits me"], L["All"] }, 120)
@@ -680,7 +682,7 @@ local function BuildListing(f)
     pg.newFriendly:SetScript("OnClick", function(self) pg.st.newFriendly = not self.on; self.Set(pg.st.newFriendly) end)
 
     pg.post = Button(ed, L["List"], true)
-    pg.post:SetPoint("BOTTOMRIGHT", -PAD - 30, 14)
+    pg.post:SetPoint("BOTTOMRIGHT", -PAD, 14)
     pg.cancel = Button(ed, L["Cancel"])
     pg.cancel:SetPoint("RIGHT", pg.post, "LEFT", -6, 0)
     pg.cancel:SetScript("OnClick", function() pg.ShowEdit(false) end)
@@ -808,15 +810,15 @@ local function BuildRequests(f)
     local pg = Page(f)
     local h = Heading(pg, L["Requests"]); h:SetPoint("TOPLEFT", PAD, -20)
     pg.note = Text(pg, "medium", 12, P.ash); pg.note:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -6)
-    pg.note:SetWidth(CW - 2 * PAD - 36); pg.note:SetWordWrap(true)
+    pg.note:SetWidth(CW - 2 * PAD); pg.note:SetWordWrap(true)
     pg.note:SetText(L["Whispers and requests to join show here while you're listed, and invites to you."])
     pg.rows = {}
-    for i = 1, 9 do
-        local r = MakeRequestRow(pg, CW - 2 * PAD - 36)
+    for i = 1, 8 do
+        local r = MakeRequestRow(pg, CW - 2 * PAD)
         r:SetPoint("TOPLEFT", PAD, -70 - (i - 1) * REQ_H)
         pg.rows[i] = r
     end
-    pg.more = Text(pg, "medium", 12, P.ash); pg.more:SetPoint("TOPLEFT", pg.rows[9], "BOTTOMLEFT", 0, -4)
+    pg.more = Text(pg, "medium", 12, P.ash); pg.more:SetPoint("TOPLEFT", pg.rows[8], "BOTTOMLEFT", 0, -4)
     function pg.Fill()
         local list = MS:GroupRequests()
         local shown = FillRequests(pg.rows, list)
@@ -825,53 +827,60 @@ local function BuildRequests(f)
     return pg
 end
 
--- ── The sidebar ────────────────────────────────────────────────────────────
+-- ── The header: the title, the tabs, whether you're listed ────────────────
 local NAV = { { key = "find", label = LK("Find a group") }, { key = "listing", label = LK("Your listing") },
               { key = "requests", label = LK("Requests") } }
 
-local function BuildNav(f)
-    local nav = CreateFrame("Frame", nil, f)
-    nav:SetPoint("TOPLEFT", 0, 0); nav:SetPoint("BOTTOMLEFT", 0, 0); nav:SetWidth(NAV_W)
-    Solid(nav, "BACKGROUND", 1, 0.075, 0.063, 0.051, 0.9):SetAllPoints()
-    local edge = Solid(nav, "BORDER", 0, P.line[1], P.line[2], P.line[3], 1)
-    edge:SetPoint("TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
-    local title = Text(nav, "title", 24, P.ivory); title:SetPoint("TOPLEFT", 16, -16); title:SetText(L["Groups"])
+local function BuildHeader(f)
+    local title = Text(f, "title", 24, P.ivory); title:SetPoint("TOPLEFT", PAD, -18); title:SetText(L["Groups"])
     title:SetShadowOffset(0, -2); title:SetShadowColor(0, 0, 0, 1)
-    f.you = Text(nav, "medium", 12, P.ash); f.you:SetPoint("TOPLEFT", 17, -46)
+    local rule = Solid(f, "BORDER", 0, P.line[1], P.line[2], P.line[3], 1)
+    rule:SetPoint("TOPLEFT", 2, -HDR); rule:SetPoint("TOPRIGHT", -2, -HDR); rule:SetHeight(1)
+    -- The tabs: a bronze line under the one open.
     f.nav = {}
+    local prev
     for i, e in ipairs(NAV) do
-        local b = Btn(nav)
-        b:SetSize(NAV_W - 20, 30); b:SetPoint("TOPLEFT", 10, -76 - (i - 1) * 34)
-        b.bg = Solid(b, "BACKGROUND", 0, 0.17, 0.137, 0.106, 1); b.bg:SetAllPoints()
+        local b = Btn(f)
+        b.t = Text(b, "medium", 14, P.ash); b.t:SetPoint("LEFT", 12, 0); b.t:SetText(L[e.label])
+        b.count = Text(b, "semibold", 12, P.bronzeHi); b.count:SetPoint("LEFT", b.t, "RIGHT", 6, 0)
         b.bar = Solid(b, "ARTWORK", 0, P.bronze[1], P.bronze[2], P.bronze[3], 1)
-        b.bar:SetPoint("TOPLEFT", 0, 0); b.bar:SetPoint("BOTTOMLEFT", 0, 0); b.bar:SetWidth(2)
-        b.t = Text(b, "medium", 13, P.ash); b.t:SetPoint("LEFT", 12, 0); b.t:SetText(L[e.label])
-        b.count = Text(b, "semibold", 12, P.bronzeHi, "RIGHT"); b.count:SetPoint("RIGHT", -10, 0)
+        b.bar:SetPoint("BOTTOMLEFT", 6, 0); b.bar:SetPoint("BOTTOMRIGHT", -6, 0); b.bar:SetHeight(2)
+        b:SetHeight(HDR - 14)
+        if prev then b:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 4, 0)
+        else b:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 170, -HDR) end
+        function b.Fit() b:SetWidth(_ceil((b.t:GetStringWidth() or 60) + (b.count:GetStringWidth() or 0) + 30)) end
+        b.Fit()
         b.key = e.key
         b:SetScript("OnClick", function() UI.ShowGroupPage(e.key) end)
         b:SetScript("OnEnter", function(self) if not self.on then self.t:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end end)
         b:SetScript("OnLeave", function(self) if not self.on then self.t:SetTextColor(P.ash[1], P.ash[2], P.ash[3]) end end)
         function b.Set(on)
             b.on = on
-            b.bg:SetShown(on); b.bar:SetShown(on)
+            b.bar:SetShown(on)
             local c = on and P.ivory or P.ash
             b.t:SetTextColor(c[1], c[2], c[3])
         end
         f.nav[e.key] = b
         f.nav[i] = b
+        prev = b
     end
-    -- Whether you're listed (and for how long), at the bottom.
-    local st = Panel(nav)
-    st:SetPoint("BOTTOMLEFT", 10, 12); st:SetSize(NAV_W - 20, 50)
-    f.statusMain = Text(st, "semibold", 13, P.ash); f.statusMain:SetPoint("TOPLEFT", 10, -9)
-    f.statusSub = Text(st, "medium", 11, P.ash); f.statusSub:SetPoint("TOPLEFT", 10, -28)
-    f.statusSub:SetWidth(NAV_W - 40); f.statusSub:SetWordWrap(false)
-    st:EnableMouse(true)
-    st:SetScript("OnMouseUp", function() UI.ShowGroupPage("listing") end)
-    return nav
+    -- Your level, and whether you're listed (and for how long): click for your listing.
+    local st = Btn(f)
+    st:SetHeight(24); st:SetPoint("TOPRIGHT", -50, -18)
+    f.statusMain = Text(st, "semibold", 13, P.ash, "RIGHT"); f.statusMain:SetPoint("RIGHT", 0, 0)
+    f.you = Text(st, "medium", 12, P.ash, "RIGHT"); f.you:SetPoint("RIGHT", f.statusMain, "LEFT", -10, 0)
+    st:SetWidth(200)
+    st:SetScript("OnClick", function() UI.ShowGroupPage("listing") end)
+    -- The game's own window, still a click away.
+    f.gameWindow = Button(f, L["Game's window"])
+    f.gameWindow:SetHeight(22); f.gameWindow:SetPoint("RIGHT", f.you, "LEFT", -14, 0)
+    f.gameWindow:SetScript("OnClick", function()
+        if InCombatLockdown and InCombatLockdown() then return end
+        f:Hide(); MS:OpenGameGroupFinder()
+    end)
 end
 
--- The sidebar's level, request count and listed line.
+-- The header's level, request count and listed line.
 function UI.PaintHeaderLine()
     local f = frame
     if not (f and f.you) then return end
@@ -879,18 +888,9 @@ function UI.PaintHeaderLine()
     local n = #MS:GroupRequests()
     f.nav.requests.count:SetText(n > 0 and tostring(n) or "")
     local t = MS:ListedFor()
-    if t then
-        local mine = MS:MyListing()
-        f.statusMain:SetText(Coloured(_fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi))
-        local have, roles = MS:MyRoles(), {}
-        for _, role in ipairs(ROLES) do if have[role] then roles[#roles + 1] = L[ROLE_LABELS[role]] end end
-        f.statusSub:SetText(_fmt(L["%d dungeons"], mine and #mine.ids or 0) .. (#roles > 0 and ("  ·  " .. table.concat(roles, ", ")) or ""))
-    else
-        f.statusMain:SetText(L["Not listed"])
-        f.statusSub:SetText(L["List a group to be found."])
-    end
-    -- (older names, for tests)
-    if f.listButton then f.listButton.label:SetText(MS:MyListing() and L["Your listing"] or L["List a group"]) end
+    f.statusMain:SetText(t and Coloured("● " .. _fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi) or L["Not listed"])
+    f.nav.listing.t:SetText(MS:MyListing() and L["Your listing"] or L["List a group"])
+    for _, e in ipairs(NAV) do f.nav[e.key].Fit() end
 end
 local PaintListButton = UI.PaintHeaderLine
 UI._PaintListButton = PaintListButton
@@ -913,6 +913,7 @@ function UI.ShowListPage(on) UI.ShowGroupPage(on and "listing" or "find") end
 
 -- New requests: the sidebar's count, and the pages showing them.
 MS.OnGroupRequests = function()
+    PaintFloat()
     local f = frame
     if not f then return end
     UI.PaintHeaderLine()
@@ -935,12 +936,12 @@ local function Build()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     UI.BuildChrome(f, 90)
 
-    BuildNav(f)
+    BuildHeader(f)
     f.pages = { find = BuildFind(f), listing = BuildListing(f), requests = BuildRequests(f) }
     f.listPage = f.pages.listing
 
     local close = Box(Btn(f), true)
-    close:SetSize(24, 24); close:SetPoint("TOPRIGHT", -12, -16)
+    close:SetSize(24, 24); close:SetPoint("TOPRIGHT", -14, -18)
     local x = Text(close, "semibold", 14, P.ash, "CENTER"); x:SetPoint("CENTER", 0, 1); x:SetText("x")
     close:SetScript("OnClick", function() f:Hide() end)
     close:SetFrameLevel(f:GetFrameLevel() + 10)
@@ -1105,3 +1106,114 @@ MS.BuildUI = function(...)
     end
     return r
 end
+
+-- ── The floating button ────────────────────────────────────────────────────
+-- A button on screen (a setting) that opens the group finder: green-edged
+-- while you're listed, with how many want in. Dragged to move (unless the
+-- window is locked); where it is is kept.
+PaintFloat = function()
+    if not float then return end
+    local n = #MS:GroupRequests()
+    float.count:SetText(n > 0 and tostring(n) or "")
+    float.edge:SetColor(MS:MyListing() and P.verdHi or P.bronze, 1)
+end
+local function BuildFloat()
+    local b = Box(Btn(UIParent), true)
+    b:SetSize(40, 40)
+    b:SetFrameStrata("MEDIUM")
+    b:SetClampedToScreen(true)
+    b:SetMovable(true); b:RegisterForDrag("LeftButton")
+    local pos = MS:GetSetting("groupButtonPos")
+    if type(pos) == "table" and pos[1] then b:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
+    else b:SetPoint("RIGHT", UIParent, "RIGHT", -240, 120) end
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetTexture("Interface\\Icons\\INV_Misc_GroupNeedMore")
+    b.icon:SetPoint("TOPLEFT", 4, -4); b.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.edge = Outline(b, P.bronze, 2, "OVERLAY", 2)
+    b.count = Text(b, "semibold", 13, P.bronzeHi, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -3, 3)
+    b.count:SetShadowOffset(1, -1); b.count:SetShadowColor(0, 0, 0, 1)
+    b:SetScript("OnClick", function() MS:ToggleGroupFinder() end)
+    b:SetScript("OnDragStart", function(self) if not MS:GetWindowLocked() then self:StartMoving() end end)
+    b:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local p1, _, p2, x, y = self:GetPoint(1)
+        MS:SetSetting("groupButtonPos", { p1, p2, x, y })
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText(L["Group finder"], 1, 1, 1)
+        local t = MS:ListedFor()
+        if t then GameTooltip:AddLine(_fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi[1], P.verdHi[2], P.verdHi[3]) end
+        local n = #MS:GroupRequests()
+        if n > 0 then GameTooltip:AddLine(_fmt(L["%d want in"], n), P.bronzeHi[1], P.bronzeHi[2], P.bronzeHi[3]) end
+        if not MS:GetWindowLocked() then GameTooltip:AddLine(L["Drag to move it."], P.ash[1], P.ash[2], P.ash[3]) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local tick = 0
+    b:SetScript("OnUpdate", function(_, e)
+        tick = tick + (e or 0)
+        if tick >= 1 then tick = 0; PaintFloat() end
+    end)
+    return b
+end
+function UI.UpdateGroupButton()
+    if MS:GetGroupButton() then
+        float = float or BuildFloat()
+        PaintFloat(); float:Show()
+    elseif float then
+        float:Hide()
+    end
+end
+UI._GroupFloat = function() return float end              -- (for tests)
+
+-- ── The Looking For Group key ──────────────────────────────────────────────
+-- With the setting on, the key bound to the game's Looking For Group window
+-- opens this one instead (an override binding: the player's own bindings
+-- are left as they are, and it goes when the setting is turned off). Not
+-- changeable in combat: then done as soon as it's over.
+local KEY_COMMANDS = { "TOGGLEGROUPFINDER", "TOGGLELFGPARENT", "TOGGLELFGBROWSE", "TOGGLELFG" }
+local keyOwner = CreateFrame("Frame")
+local keyButton = CreateFrame("Button", "MythicScoreboardGroupsKey", UIParent)
+keyButton:SetScript("OnClick", function() MS:ToggleGroupFinder() end)
+local function GameKeys()
+    local keys = {}
+    local get = rawget(_G, "GetBindingKey")
+    if not get then return keys end
+    for _, cmd in ipairs(KEY_COMMANDS) do
+        local ok, k1, k2 = pcall(get, cmd)
+        if ok then
+            if k1 then keys[#keys + 1] = k1 end
+            if k2 then keys[#keys + 1] = k2 end
+        end
+    end
+    return keys
+end
+function UI.UpdateGroupKey(announce)
+    local clear, set = rawget(_G, "ClearOverrideBindings"), rawget(_G, "SetOverrideBindingClick")
+    if not (clear and set) then return end
+    if InCombatLockdown and InCombatLockdown() then
+        pcall(keyOwner.RegisterEvent, keyOwner, "PLAYER_REGEN_ENABLED")
+        return
+    end
+    pcall(clear, keyOwner)
+    UI._groupKeys = {}
+    if not MS:GetGroupKey() then return end
+    local keys = GameKeys()
+    for _, key in ipairs(keys) do
+        if pcall(set, keyOwner, false, key, "MythicScoreboardGroupsKey") then UI._groupKeys[#UI._groupKeys + 1] = key end
+    end
+    if announce then
+        if #UI._groupKeys > 0 then MS.Say(_fmt(L["%s now opens the group finder."], table.concat(UI._groupKeys, ", ")))
+        else MS.Say(L["The Looking For Group window has no key bound: bind one in the game's Key Bindings first."]) end
+    end
+end
+keyOwner:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_REGEN_ENABLED" then pcall(self.UnregisterEvent, self, "PLAYER_REGEN_ENABLED") end
+    UI.UpdateGroupKey()
+    UI.UpdateGroupButton()
+end)
+for _, ev in ipairs({ "PLAYER_LOGIN", "UPDATE_BINDINGS" }) do pcall(keyOwner.RegisterEvent, keyOwner, ev) end
+MS:OnSettingChanged("groupKey", function() UI.UpdateGroupKey(true) end)
+MS:OnSettingChanged("groupButton", function() UI.UpdateGroupButton() end)

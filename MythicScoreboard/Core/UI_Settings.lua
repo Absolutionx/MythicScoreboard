@@ -138,6 +138,15 @@ local PAGES = {
         } },
     } },
     -- WoW Forever: the dungeon directions (UI_Navigate.lua) and the blacklist.
+    -- WoW Forever: ways into the addon's group finder (UI_GroupFinder.lua).
+    { title = LK("Group finder"), shown = MS.Flavor.name == "forever", groups = {
+        { title = LK("Group finder"), rows = {
+            T(LK("Floating button"), "GroupButton",
+              LK("A button on screen that opens the group finder, with how many want in. Drag it to move it.")),
+            T(LK("Open it with the Looking For Group key"), "GroupKey",
+              LK("The key that opens the game's Looking For Group window opens this one instead. The game's own is still a click away, from its button in the group finder.")),
+        } },
+    } },
     { title = LK("Directions"), shown = MS.Flavor.directions, groups = {
         { title = LK("Directions"), rows = {
             T(LK("Take flights automatically"), "AutoTakeFlights",
