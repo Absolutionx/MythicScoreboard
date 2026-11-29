@@ -672,6 +672,7 @@ T["The search didn't go through. Try Refresh again."] = "검색이 되지 않았
 T["The game wants a moment between searches. Try again in a few seconds."] = "검색 사이에 잠시 기다려야 합니다. 몇 초 후에 다시 시도하세요."
 T["Nobody is listed for this right now."] = "지금은 등록된 사람이 없습니다."
 T["Unblacklist"] = "차단 해제"
+T["Searching too fast: ready again in %d s"] = "검색이 너무 빠릅니다: %d초 후 다시 가능"
 T["%d dungeon groups, searched at %s"] = "던전 파티 %d개, %s에 검색"
 T["%d dungeon groups"] = "던전 파티 %d개"
 T["No results yet"] = "아직 결과 없음"

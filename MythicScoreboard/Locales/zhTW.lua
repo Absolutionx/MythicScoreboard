@@ -672,6 +672,7 @@ T["The search didn't go through. Try Refresh again."] = "搜尋沒有成功。�
 T["The game wants a moment between searches. Try again in a few seconds."] = "兩次搜尋之間需要稍等片刻。請幾秒後再試。"
 T["Nobody is listed for this right now."] = "目前沒有人登記這個。"
 T["Unblacklist"] = "移出黑名單"
+T["Searching too fast: ready again in %d s"] = "搜尋太快：%d 秒後可再次搜尋"
 T["%d dungeon groups, searched at %s"] = "%d個地城隊伍，搜尋於%s"
 T["%d dungeon groups"] = "%d個地城隊伍"
 T["No results yet"] = "暫無結果"

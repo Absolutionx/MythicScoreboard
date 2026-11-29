@@ -672,6 +672,7 @@ T["The search didn't go through. Try Refresh again."] = "La ricerca non è andat
 T["The game wants a moment between searches. Try again in a few seconds."] = "Il gioco ha bisogno di un attimo tra una ricerca e l'altra. Riprova tra qualche secondo."
 T["Nobody is listed for this right now."] = "Al momento nessuno è in lista per questo."
 T["Unblacklist"] = "Rimuovi"
+T["Searching too fast: ready again in %d s"] = "Ricerche troppo veloci: di nuovo pronto tra %d s"
 T["%d dungeon groups, searched at %s"] = "%d gruppi per spedizioni, cercati alle %s"
 T["%d dungeon groups"] = "%d gruppi per spedizioni"
 T["No results yet"] = "Ancora nessun risultato"

@@ -10,6 +10,9 @@ local function check(name, cond, detail)
 end
 if MS.FLAVOR ~= "forever" then io.stdout:write("retail: 0 passed, 0 failed (WoW Forever only)\n"); os.exit(0) end
 M.Fire("ADDON_LOADED", "MythicScoreboard"); M.RunTimers(4)
+-- (searches aren't held for going too fast here, but in their own test)
+local realReady = MS.GroupSearchReadyIn
+MS.GroupSearchReadyIn = function() return 0 end
 rawset(_G, "UnitLevel", function() return 24 end)
 
 -- The game's list, as C_LFGList gives it.
@@ -567,6 +570,27 @@ do
     local g = { activities = { { name = "Stratholme", info = { fullName = "Stratholme (Main Gate)" } } }, name = "Stratholme" }
     check("search: the game's full name matches", MS.GroupMatches(g, "Stratholme (Main Gate)")
         and MS.GroupMatchedActivity(g, "Stratholme (Main Gate)") and not MS.GroupMatches(g, "Stratholme (Service Gate)"))
+end
+-- Too fast: a few searches in a row, then held with a wait on Refresh.
+do
+    MS.GroupSearchReadyIn = realReady; MS._GroupSearchReset()
+    local sent = 0
+    C_LFGList.Search = function() sent = sent + 1 end
+    for _ = 1, 3 do
+        f.refresh:GetScript("OnClick")(f.refresh)
+        f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    end
+    f.refresh:GetScript("OnClick")(f.refresh)
+    check("too fast: three go, the fourth held", sent == 3 and f.status and f.status:find("too fast"), f.status)
+    UI.PaintWhoButtons()
+    check("too fast: Refresh counts down", f.refresh.label._text:find("s$"), f.refresh.label._text)
+    MS._GroupSearchReset()                   -- (as if the wait were over)
+    UI.PaintWhoButtons()
+    check("too fast: ready again after", f.refresh.label._text == "Refresh" and not f.status, f.status)
+    f.refresh:GetScript("OnClick")(f.refresh)
+    check("too fast: searches again", sent == 4)
+    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    MS.GroupSearchReadyIn = function() return 0 end
 end
 -- /sb groups trace: says each step in chat.
 C_LFGList.Search = function() end

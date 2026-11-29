@@ -163,6 +163,17 @@ function UI.PaintWhoButtons()
     for b in pairs(UI.whoButtons) do
         if b:IsVisible() and b.label:GetText() ~= label then b.Label(label, 52) end
     end
+    -- (and Refresh, while searches are held for going too fast)
+    local f = frame
+    if f and f.refresh then
+        local sw = MS:GroupSearchReadyIn()
+        local rl = sw > 0 and _fmt(L["%d s"], sw) or L["Refresh"]
+        if f.refresh.label:GetText() ~= rl then f.refresh.Label(rl, 78) end
+        if sw == 0 and f.status and f.status:find("%d") and f.heldNote then
+            f.status, f.heldNote = nil, nil
+            UI.RefreshGroupFinder()
+        end
+    end
 end
 
 -- What /who said about someone, and how far that is from a dungeon.
@@ -789,6 +800,15 @@ local function BuildFind(f)
     f.refresh:SetScript("OnClick", function()
         if InCombatLockdown and InCombatLockdown() then
             MS.Say(L["Search after the fight."])
+            return
+        end
+        -- (too fast: held, with how long to wait; the search box is kept)
+        local wait = MS:GroupSearchReadyIn()
+        if wait > 0 then
+            Trace("Held: too fast, %d s", wait)
+            f.status = _fmt(L["Searching too fast: ready again in %d s"], wait)
+            f.heldNote = true
+            UI.RefreshGroupFinder()
             return
         end
         f.searching = true

@@ -602,7 +602,23 @@ end
 -- the way the game's own window asks: category, no filters, no language
 -- choice, not cross-faction, then the activities. If the game won't take
 -- that, its own window's Refresh (whatever's picked there). Returns how.
+-- The game skips searches that come too fast (a few in a row go through,
+-- then it quietly stops answering for a while): a few at a time, then a
+-- wait, said on the Refresh button.
+local SEARCH_BURST, SEARCH_WINDOW = 3, 10
+local searchTimes = {}
+function MS:GroupSearchReadyIn()
+    local now = GetTime()
+    for i = #searchTimes, 1, -1 do
+        if now - searchTimes[i] >= SEARCH_WINDOW then table.remove(searchTimes, i) end
+    end
+    if #searchTimes < SEARCH_BURST then return 0 end
+    return math.ceil(SEARCH_WINDOW - (now - searchTimes[1]))
+end
+function MS._GroupSearchReset() searchTimes = {} end
 function MS:GroupFinderSearch(query)
+    if self:GroupSearchReadyIn() > 0 then return false, nil, "soon" end
+    searchTimes[#searchTimes + 1] = GetTime()
     local C = LFG()
     local cat, ids, narrowed = self:GroupSearchIDs(query)
     if cat and C and C.Search and pcall(C.Search, cat, 0, 0, nil, false, nil, ids) then return "direct", narrowed end

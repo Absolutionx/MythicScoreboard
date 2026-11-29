@@ -672,6 +672,7 @@ T["The search didn't go through. Try Refresh again."] = "La búsqueda no funcion
 T["The game wants a moment between searches. Try again in a few seconds."] = "El juego necesita un momento entre búsquedas. Vuelve a intentarlo en unos segundos."
 T["Nobody is listed for this right now."] = "Ahora mismo no hay nadie en lista para esto."
 T["Unblacklist"] = "Quitar de lista"
+T["Searching too fast: ready again in %d s"] = "Buscas demasiado rápido: listo de nuevo en %d s"
 T["%d dungeon groups, searched at %s"] = "%d grupos de mazmorra, buscados a las %s"
 T["%d dungeon groups"] = "%d grupos de mazmorra"
 T["No results yet"] = "Aún sin resultados"
