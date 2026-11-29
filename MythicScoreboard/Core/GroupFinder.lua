@@ -390,9 +390,28 @@ function MS:GroupDetails(g)
 end
 
 -- ── Filters and order ──────────────────────────────────────────────────────
-MS.GROUP_FILTERS = { "fitsMe", "needsMe", "hasTank", "hasHealer", "hideFull", "hideLimit", "hideSolo" }
+MS.GROUP_FILTERS = { "fitsMe", "needsMe", "hasTank", "hasHealer", "hideFull", "hideLimit", "hideSolo",
+                     "noMyClass", "noDupes" }
 local FILTER_DEFAULTS = { fitsMe = true, needsMe = false, hasTank = false, hasHealer = false,
-                          hideFull = false, hideLimit = false, hideSolo = false }
+                          hideFull = false, hideLimit = false, hideSolo = false, noMyClass = false, noDupes = false }
+
+-- The classes in a group: whether yours is among them, and whether any is
+-- there twice. (Needs its members: read only with one of these filters on,
+-- and only for groups the other filters keep. A member whose class the game
+-- hasn't said yet doesn't count.)
+local function ClassClash(g, mine, dupes)
+    MS:GroupDetails(g)
+    local seen = {}
+    for _, m in ipairs(g.members or {}) do
+        local c = m.class
+        if c then
+            if mine and c == mine then return true end
+            if dupes and seen[c] then return true end
+            seen[c] = true
+        end
+    end
+    return false
+end
 function MS:GetGroupFilter(key)
     local t = self:GetSetting("groupFilters")
     local v
@@ -431,6 +450,8 @@ end
 function MS:GroupFinderList(all, query)
     local list, hidden = {}, 0
     all = all or self:GroupListings()
+    local noMine, noDupes = self:GetGroupFilter("noMyClass"), self:GetGroupFilter("noDupes")
+    local myClass = noMine and select(2, UnitClass("player"))
     for _, g in ipairs(all) do
         local keep = true
         if self:GetGroupFilter("fitsMe") and (g.fit == "high" or g.fit == "low") then keep = false end
@@ -441,6 +462,7 @@ function MS:GroupFinderList(all, query)
         -- (a player on their own has no tank or healer: those filters are for groups)
         if self:GetGroupFilter("hasTank") and not g.hasTank then keep = false end
         if self:GetGroupFilter("hasHealer") and not g.hasHealer then keep = false end
+        if keep and g.dungeon and (noMine or noDupes) and ClassClash(g, noMine and myClass, noDupes) then keep = false end
         if g.dungeon and MS.GroupMatches(g, query) then
             if keep then _ins(list, g) else hidden = hidden + 1 end
         end

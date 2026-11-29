@@ -337,6 +337,7 @@ local FILTER_LABELS = {
     fitsMe = LK("Right for my level"), needsMe = LK("Needs a role I can play"),
     hasTank = LK("Has a tank"), hasHealer = LK("Has a healer"), hideFull = LK("Hide full groups"),
     hideLimit = LK("Hide dungeons I'm at my limit for"), hideSolo = LK("Hide players on their own"),
+    noMyClass = LK("Hide groups with my class"), noDupes = LK("Hide groups with a class twice"),
 }
 
 local function BuildFilters(f, anchor)

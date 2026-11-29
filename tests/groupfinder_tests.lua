@@ -72,7 +72,20 @@ check("filter off: all shown", #everyone == 5)
 check("full groups last", everyone[#everyone].full and everyone[1].fit == "fits")
 MS:SetGroupFilter("hideSolo", true)
 check("hide players on their own", #MS:GroupFinderList() == 4)
-MS:SetGroupFilter("hideSolo", false); MS:SetGroupFilter("fitsMe", true)
+MS:SetGroupFilter("hideSolo", false)
+-- Classes: none of yours, none twice.
+local unitClass0 = UnitClass
+UnitClass = function(u) if u == "player" then return "Warrior", "WARRIOR" end return unitClass0(u) end
+local function idsOfList() local o = {}; for _, g in ipairs(MS:GroupFinderList()) do o[#o + 1] = g.id end; table.sort(o); return table.concat(o, ",") end
+MS:SetGroupFilter("noMyClass", true)
+check("hide groups with my class (a warrior in 11 and 13)", idsOfList() == "12,14,15", idsOfList())
+MS:SetGroupFilter("noMyClass", false); MS:SetGroupFilter("noDupes", true)
+check("hide groups with a class twice (three mages in 12)", idsOfList() == "11,13,14,15", idsOfList())
+MS:SetGroupFilter("noMyClass", true)
+check("both", idsOfList() == "14,15", idsOfList())
+MS:SetGroupFilter("noMyClass", false); MS:SetGroupFilter("noDupes", false)
+UnitClass = unitClass0
+MS:SetGroupFilter("fitsMe", true)
 
 -- ── The window ─────────────────────────────────────────────────────────────
 SlashCmdList.MYTHICSCOREBOARD("groups"); M.RunTimers(1)
@@ -190,7 +203,7 @@ M.RunTimers(6)
 C_LFGList.Search = nil
 -- Filters dropdown.
 f.filtersButton:GetScript("OnClick")(f.filtersButton)
-check("filters open", f.filters and f.filters._shown and #f.filters.rows == 7)
+check("filters open", f.filters and f.filters._shown and #f.filters.rows == 9)
 f.filters.rows[1]:GetScript("OnClick")(f.filters.rows[1])
 check("a filter from the dropdown", not MS:GetGroupFilter("fitsMe") and #f.shown == 5, #f.shown)
 f.filters.rows[1]:GetScript("OnClick")(f.filters.rows[1])
