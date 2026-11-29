@@ -611,8 +611,9 @@ local function FillRequestRow(row, q)
     row.h = REQ_H + extra
     row.who.Label(MS:WhoReadyIn() > 0 and _fmt(L["%d s"], MS:WhoReadyIn()) or L["Who"], 52)
     row.who:SetScript("OnClick", function() MS:GroupRequestWho(q) end)
-    -- (on your blacklist already: the button takes them off it)
+    -- (on your blacklist already: the button takes them off it; the row edged in red)
     local black = q.info and q.info.black
+    row.line:SetColor((black or q.kind == "declined") and RED or P.line, 1)
     row.black.Label(black and L["Unblacklist"] or L["Blacklist"], black and 92 or 76)
     row.black:SetScript("OnClick", function() MS:GroupRequestBlacklist(q) end)
     -- (x: an invite or ask to join turned down, as Decline; anything else just cleared)

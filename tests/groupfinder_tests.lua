@@ -692,6 +692,8 @@ local top = MS:GroupRequests()[1]
 check("blacklist button: on the list, invite turned down", MS:BlacklistEntry("Pesky Person") and declinedX
     and top.kind == "declined" and top.name == "Pesky Person")
 local br2 = f.pages.requests.rows[1]
+check("blacklisted: the row edged in red", f.pages.requests.rows[1].line[1]._color and f.pages.requests.rows[1].line[1]._color[1] > 0.7,
+    f.pages.requests.rows[1].line[1]._color and f.pages.requests.rows[1].line[1]._color[1])
 check("blacklist button: takes them off again", br2.req == top and br2.black.Label and true)
 br2.black:GetScript("OnClick")(br2.black)
 check("blacklist button: off the list", not MS:BlacklistEntry("Pesky Person"))
