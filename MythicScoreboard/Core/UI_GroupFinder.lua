@@ -881,11 +881,17 @@ local function BuildHeader(f)
     st:SetHeight(24); st:SetPoint("TOPRIGHT", -50, -18)
     f.statusMain = Text(st, "semibold", 13, P.ash, "RIGHT"); f.statusMain:SetPoint("RIGHT", 0, 0)
     f.you = Text(st, "medium", 12, P.ash, "RIGHT"); f.you:SetPoint("RIGHT", f.statusMain, "LEFT", -10, 0)
-    st:SetWidth(200)
+    -- (sized to its text, so it never lies over the button beside it)
+    function st.Fit()
+        st:SetWidth(_ceil((f.statusMain:GetStringWidth() or 0) + (f.you:GetStringWidth() or 0) + 12))
+    end
+    st:SetWidth(120)
+    f.statusButton = st
     st:SetScript("OnClick", function() UI.ShowGroupPage("listing") end)
     -- The game's own window, still a click away.
     f.gameWindow = Button(f, L["Game's window"])
-    f.gameWindow:SetHeight(22); f.gameWindow:SetPoint("RIGHT", f.you, "LEFT", -14, 0)
+    f.gameWindow:SetHeight(22); f.gameWindow:SetPoint("RIGHT", st, "LEFT", -14, 0)
+    f.gameWindow:SetFrameLevel(st:GetFrameLevel() + 2)
     f.gameWindow:SetScript("OnClick", function()
         if InCombatLockdown and InCombatLockdown() then return end
         f:Hide(); MS:OpenGameGroupFinder()
@@ -902,6 +908,7 @@ function UI.PaintHeaderLine()
     local t = MS:ListedFor()
     f.statusMain:SetText(t and Coloured(_fmt(L["Listed  ·  %s"], Clock(t)), P.verdHi) or L["Not listed"])
     f.nav.listing.t:SetText(MS:MyListing() and L["Your listing"] or L["List a group"])
+    f.statusButton.Fit()
     for _, e in ipairs(NAV) do f.nav[e.key].Fit() end
 end
 local PaintListButton = UI.PaintHeaderLine
