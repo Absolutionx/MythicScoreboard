@@ -561,6 +561,14 @@ f.refresh:GetScript("OnClick")(f.refresh)
 check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+-- /sb groups trace: says each step in chat.
+C_LFGList.Search = function() end
+MS:GroupsCommand("trace")
+local np = #M.printed
+f.refresh:GetScript("OnClick")(f.refresh)
+f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+check("trace: the search and the answer said", #M.printed >= np + 3, #M.printed - np)
+MS:GroupsCommand("trace")
 C_LFGList.Search = nil; M.RunTimers(6)
 -- Who wants in: who they are (class, a friend, your guild, your runs, your blacklist), /who, and a test.
 MS.groupRequests = {}

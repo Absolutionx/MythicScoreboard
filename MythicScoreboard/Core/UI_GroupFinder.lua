@@ -720,6 +720,32 @@ local function Page(f)
     return pg
 end
 
+-- /sb groups trace: every search (the addon's or the game's) and what came
+-- back, said in chat, to see where one goes missing.
+local function Trace(...)
+    if MS._groupTrace then print("|cffd4a85aMS trace|r " .. _fmt(...)) end
+end
+local function ResultCount()
+    local C = rawget(_G, "C_LFGList")
+    local ok, a, b = pcall(C and C.GetSearchResults or error)
+    local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
+    return #ids
+end
+function MS:GroupTrace()
+    MS._groupTrace = not MS._groupTrace
+    MS.Say(MS._groupTrace and "Group finder trace on: /sb groups trace again to stop." or "Group finder trace off.")
+    local C = rawget(_G, "C_LFGList")
+    if MS._groupTrace and not MS._groupTraceHooked and C and C.Search and hooksecurefunc then
+        MS._groupTraceHooked = true
+        hooksecurefunc(C, "Search", function(cat, _, _, _, _, _, ids)
+            local list = {}
+            for i, id in ipairs(type(ids) == "table" and ids or {}) do if i <= 6 then list[#list + 1] = tostring(id) end end
+            Trace("Search sent: category %s, %d activities (%s%s)", tostring(cat),
+                type(ids) == "table" and #ids or 0, table.concat(list, ","), (type(ids) == "table" and #ids > 6) and ",..." or "")
+        end)
+    end
+end
+
 -- Find a group.
 local function BuildFind(f)
     local pg = Page(f)
@@ -767,8 +793,9 @@ local function BuildFind(f)
         f.status = L["Searching..."]
         UI.RefreshGroupFinder()
         local text = f.searchBox:GetText()
-        local before = MS:GroupResultsMark()
+        Trace("Refresh: \"%s\", %d results before", text, ResultCount())
         local how, narrowed = MS:GroupFinderSearch(text)
+        Trace("  asked: %s, narrowed %s", tostring(how), tostring(narrowed))
         f.searchHow = how
         f.narrowedTo = narrowed and text or nil
         local _, ids = MS:GroupSearchIDs(text)
@@ -785,7 +812,8 @@ local function BuildFind(f)
         -- list, or a new one, after it means it did go through)
         C_Timer.After(5, function()
             local now = MS:GroupResultsMark()
-            if f.searching and (now ~= before or now:match("^0:")) then
+            Trace("5 s on: still waiting %s, %d results", tostring(f.searching), ResultCount())
+            if f.searching and now:match("^0:") then
                 f.listings, f.searchedAt, f.searching, f.status, f.mark = nil, time(), false, nil, now
                 UI.RefreshGroupFinder()
                 return
@@ -1303,6 +1331,7 @@ local function Build()
     -- A new search's results: read once (the game's per-listing updates,
     -- which come all the time, aren't followed: Refresh for fresh ones).
     f:SetScript("OnEvent", function(self, event, id)
+        if event ~= "LFG_LIST_SEARCH_RESULT_UPDATED" then Trace("%s %s: %d results", event, tostring(id or ""), ResultCount()) end
         if event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
             UI.PaintHeaderLine()
             if self.page == "listing" then self.listPage.Refresh() end
@@ -1449,6 +1478,7 @@ function MS:GroupsCommand(arg)
     if arg == "dump" then MS:GroupFinderDump() return end
     local place = arg and arg:match("^where%s+(.+)$")
     if place then MS:GroupWhereCheck(place) return end
+    if arg == "trace" then MS:GroupTrace() return end
     if arg == "test" then
         MS:GroupRequestTests()
         MS:ShowGroupFinder(); UI.ShowGroupPage("requests")
