@@ -690,6 +690,7 @@ T["Nobody is listed for this right now."] = "Сейчас на это никто
 T["Unblacklist"] = "Убрать"
 T["Searching too fast: ready again in %d s"] = "Слишком частый поиск: снова можно через %d с"
 T["Search now"] = "Искать"
+T["Already using a log site's own app or addon to log? Leave this off: both turning logging on and off can get in each other's way."] = "Уже записываете логи приложением или аддоном сайта логов? Оставьте это выключенным: если оба включают и выключают запись, они мешают друг другу."
 T["Ready to search again."] = "Можно искать снова."
 T["%d dungeon groups, searched at %s"] = "%d групп в подземелья, поиск в %s"
 T["%d dungeon groups"] = "%d групп в подземелья"

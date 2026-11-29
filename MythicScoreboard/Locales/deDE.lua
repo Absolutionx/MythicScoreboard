@@ -674,6 +674,7 @@ T["Nobody is listed for this right now."] = "Gerade ist niemand dafür gelistet.
 T["Unblacklist"] = "Entsperren"
 T["Searching too fast: ready again in %d s"] = "Zu schnell gesucht: wieder bereit in %d s"
 T["Search now"] = "Jetzt suchen"
+T["Already using a log site's own app or addon to log? Leave this off: both turning logging on and off can get in each other's way."] = "Loggst du schon mit der App oder dem Addon einer Log-Seite? Dann lass das hier aus: Wenn beide das Logging ein- und ausschalten, kommen sie sich in die Quere."
 T["Ready to search again."] = "Bereit, wieder zu suchen."
 T["%d dungeon groups, searched at %s"] = "%d Dungeongruppen, gesucht um %s"
 T["%d dungeon groups"] = "%d Dungeongruppen"

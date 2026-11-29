@@ -18,6 +18,11 @@ local function page(title)
     for i, e in ipairs(pop.nav) do if e.label._text == title then pop.nav[i]:GetScript("OnClick")(pop.nav[i]); return pop.pages[i] end end
 end
 
+-- ── Combat logging: a word about log sites' own apps ──────────────────────
+local cl = page("Combat logging")
+check("combat logging page: the note about log sites' apps", cl and cl.notes and cl.notes[1]
+    and cl.notes[1]:find("Leave this off", 1, true), cl and cl.notes and cl.notes[1])
+
 -- ── In-run frame: style, size, lock ───────────────────────────────────────
 local ip = page("In-run frame")
 check("in-run page: its style choices", ip and ip.choices and #ip.choices == 3, ip and ip.choices and #ip.choices)

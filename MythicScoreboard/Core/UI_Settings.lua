@@ -126,7 +126,10 @@ local PAGES = {
             { "off",    LK("Off") },
             { "remind", LK("Remind me"),     LK("A reminder when you go in") },
             { "auto",   LK("Automatically"), LK("On when you go in, off when you leave") },
-        } } } },
+        } },
+        -- (a log site's own app may turn logging on and off as well)
+        { kind = "note", text = LK("Already using a log site's own app or addon to log? Leave this off: both turning logging on and off can get in each other's way.") },
+        } },
         { title = LK("Where to log"), rows = { { kind = "choice", get = "GetCombatLogWhere", set = "SetCombatLogWhere", options = {
             { "raids",    LK("Raids only") },
             { "dungeons", LK("Dungeons only") },
@@ -411,6 +414,14 @@ local function ChoiceRow(page, yOff, label, note, isOn, pick)
     return rowH, Refresh, row
 end
 
+-- A line of advice under a group's choices, wrapped.
+local function NoteRow(page, yOff, text)
+    local n = Text(page, "regular", 12, P.ash)
+    n:SetPoint("TOPLEFT", page, "TOPLEFT", (page.colX or 0) + 12, yOff - 4)
+    n:SetWidth(SETT_W - 24); n:SetWordWrap(true); n:SetText(text)
+    return math.max(SROW, (n:GetStringHeight() or 14) + 12)
+end
+
 -- Places a group's rows on a page, from yOff down; returns where it ended.
 local function PlaceRows(page, yOff, rows, refreshers)
     for _, r in ipairs(rows) do
@@ -453,6 +464,10 @@ local function PlaceRows(page, yOff, rows, refreshers)
                 _ins(refreshers, refresh)
                 yOff = yOff - rowH
             end
+        elseif r.kind == "note" then
+            page.notes = page.notes or {}
+            page.notes[#page.notes + 1] = L[r.text]                 -- (for tests)
+            yOff = yOff - NoteRow(page, yOff, L[r.text])
         elseif r.kind == "clear" then
             for _, rule in ipairs(MS.CLEAR_RULES) do
                 local rowH, refresh = ClearRuleRow(page, yOff, rule)

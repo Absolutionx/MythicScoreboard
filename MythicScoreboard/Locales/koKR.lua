@@ -674,6 +674,7 @@ T["Nobody is listed for this right now."] = "지금은 등록된 사람이 없�
 T["Unblacklist"] = "차단 해제"
 T["Searching too fast: ready again in %d s"] = "검색이 너무 빠릅니다: %d초 후 다시 가능"
 T["Search now"] = "지금 검색"
+T["Already using a log site's own app or addon to log? Leave this off: both turning logging on and off can get in each other's way."] = "이미 로그 사이트의 앱이나 애드온으로 기록 중이라면 이 설정은 꺼 두세요. 둘 다 기록을 켜고 끄면 서로 방해할 수 있습니다."
 T["Ready to search again."] = "다시 검색할 수 있습니다."
 T["%d dungeon groups, searched at %s"] = "던전 파티 %d개, %s에 검색"
 T["%d dungeon groups"] = "던전 파티 %d개"
