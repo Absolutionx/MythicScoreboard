@@ -807,13 +807,50 @@ function MS:GroupRequestInvite(r)
     if ok then MS.Say(_fmt(L["Invited %s."], r.name)); self:DropGroupRequest(r) end
     return ok
 end
+-- An invite to you comes with the game's role popup (LFGInvitePopup): your
+-- roles (as on the listing page) ticked in it, then its own Accept pressed,
+-- so it goes exactly as if you'd answered it there.
+local POPUP_ROLES = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
+local function AnswerRolePopup(yes)
+    local popup = G("LFGInvitePopup")
+    if not (popup and popup.IsShown and popup:IsShown()) then return nil end
+    if not yes then
+        local decline = G("LFGInvitePopupDeclineButton")
+        if decline and decline.Click and pcall(decline.Click, decline) then return true end
+        return nil
+    end
+    local want, any = MS:MyRoles(), false
+    for role, part in pairs(POPUP_ROLES) do
+        local b = G("LFGInvitePopupRoleButton" .. part)
+        local check = b and b.checkButton
+        if check and check.GetChecked and (not check.IsEnabled or check:IsEnabled()) then
+            if (check:GetChecked() and true or false) ~= want[role] then pcall(check.Click, check) end
+            if check:GetChecked() then any = true end
+        end
+    end
+    if not any then
+        MS.Say(L["Pick your role in the invite (or on your listing page) first."])
+        return false
+    end
+    local accept = G("LFGInvitePopupAcceptButton")
+    if accept and accept.Click and (not accept.IsEnabled or accept:IsEnabled()) and pcall(accept.Click, accept) then
+        return true
+    end
+    return nil
+end
+
 function MS:GroupRequestAnswer(r, yes)
     local ok
     if r.kind == "invited" then
-        local fn = G(yes and "AcceptGroup" or "DeclineGroup")
-        ok = fn and pcall(fn)
-        local hide = G("StaticPopup_Hide")
-        if ok and hide then pcall(hide, "PARTY_INVITE") end
+        ok = AnswerRolePopup(yes)
+        if ok == false then return false end
+        if ok == nil then
+            -- (no role popup: the plain invite)
+            local fn = G(yes and "AcceptGroup" or "DeclineGroup")
+            ok = fn and pcall(fn)
+            local hide = G("StaticPopup_Hide")
+            if ok and hide then pcall(hide, "PARTY_INVITE") end
+        end
     elseif r.kind == "asks" then
         local respond = G("RespondToInviteConfirmation")
         if r.guid and respond then ok = pcall(respond, r.guid, yes and true or false) end
@@ -826,7 +863,8 @@ function MS:GroupRequestAnswer(r, yes)
 end
 
 local watch = CreateFrame("Frame")
-for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE" }) do
+for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
+                      "PARTY_INVITE_CANCEL" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
 watch:SetScript("OnEvent", function(_, event, a1, a2)
@@ -841,6 +879,12 @@ watch:SetScript("OnEvent", function(_, event, a1, a2)
             local ok, _, name = pcall(info, guid)
             if ok and name then MS:AddGroupRequest("asks", name, nil, guid) end
         end
+    elseif event == "PARTY_INVITE_CANCEL" then
+        -- (the invite answered in the game's popup, or taken back)
+        for i = #MS.groupRequests, 1, -1 do
+            if MS.groupRequests[i].kind == "invited" then table.remove(MS.groupRequests, i) end
+        end
+        Changed()
     elseif event == "GROUP_ROSTER_UPDATE" then
         -- Someone who's joined is no longer waiting.
         local changed = false

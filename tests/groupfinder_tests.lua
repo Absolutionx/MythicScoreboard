@@ -387,6 +387,40 @@ rawset(_G, "AcceptGroup", function() accepted = true end)
 check("invited you: shown with Accept", pg.reqRows[1]._shown and pg.reqRows[1].b1.label._text == "Accept")
 pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
 check("accept the invite", accepted and #MS:GroupRequests() == 0)
+-- The group finder's invite (the game's role popup): your roles ticked in it, then its Accept.
+local popupAccepted, clicks = nil, {}
+local function RoleBtn(part)
+    local check = { on = false }
+    function check:GetChecked() return self.on end
+    function check:IsEnabled() return part ~= "Tank" end
+    function check:Click() self.on = not self.on; clicks[#clicks + 1] = part end
+    rawset(_G, "LFGInvitePopupRoleButton" .. part, { checkButton = check })
+    return check
+end
+local cT, cH, cD = RoleBtn("Tank"), RoleBtn("Healer"), RoleBtn("DPS")
+rawset(_G, "LFGInvitePopup", { IsShown = function() return true end })
+rawset(_G, "LFGInvitePopupAcceptButton", { IsEnabled = function() return cD.on or cH.on end,
+    Click = function() popupAccepted = { cH.on, cD.on } end })
+roles = { false, false, false, true }
+accepted = nil
+M.Fire("PARTY_INVITE_REQUEST", "Morgax-Realm")
+pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
+check("role popup: your role ticked, its Accept pressed", popupAccepted and popupAccepted[2] == true and popupAccepted[1] == false
+    and not accepted and #MS:GroupRequests() == 0)
+-- No role at all: asked to pick one, nothing accepted.
+roles = { false, false, false, false }; cD.on = false; popupAccepted = nil
+M.Fire("PARTY_INVITE_REQUEST", "Morgax-Realm")
+pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
+check("role popup, no role: not accepted, said so", popupAccepted == nil and M.printed[#M.printed]:find("role"), M.printed[#M.printed])
+-- Decline: the popup's own Decline.
+local popupDeclined
+rawset(_G, "LFGInvitePopupDeclineButton", { Click = function() popupDeclined = true end })
+pg.reqRows[1].b2:GetScript("OnClick")(pg.reqRows[1].b2)
+check("role popup: its Decline", popupDeclined and #MS:GroupRequests() == 0)
+-- Answered in the game's popup: gone from the list.
+M.Fire("PARTY_INVITE_REQUEST", "Other-Realm"); M.Fire("PARTY_INVITE_CANCEL")
+check("answered elsewhere: dropped", #MS:GroupRequests() == 0)
+rawset(_G, "LFGInvitePopup", nil); roles = { false, false, false, true }
 local answered
 rawset(_G, "GetNextPendingInviteConfirmation", function() return "guid-1" end)
 rawset(_G, "GetInviteConfirmationInfo", function() return 1, "Joiner-Realm", "guid-1" end)
