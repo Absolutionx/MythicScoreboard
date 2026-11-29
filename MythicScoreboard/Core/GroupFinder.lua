@@ -1042,10 +1042,23 @@ end
 local whoFor, watchFrame
 local WHO_WINDOWS = { "LFGParentFrame", "LFGBrowseFrame", "FriendsFrame", "WhoFrame" }
 -- Every frame of the game's listening for /who answers (found by looking
--- through them all: which ones do differs by client), kept from hearing
--- this one; heard again just after.
-local function Muffle(on)
-    if not on then return end
+-- through them all: which ones do differs by client) is kept from hearing
+-- them from a lookup until a while after the last one
+-- (a late or second answer would otherwise still open the game's window).
+local muffled, guardUntil = nil, 0
+local GUARD = 8
+local function Unmuffle()
+    if not muffled then return end
+    for _, w in ipairs(muffled) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end
+    muffled = nil
+end
+local function Muffle()
+    guardUntil = GetTime() + GUARD
+    if C_Timer then
+        C_Timer.After(GUARD + 0.1, function() if GetTime() >= guardUntil then Unmuffle() end end)
+    end
+    -- (looked through each time: anything that's started listening since is caught too)
+    muffled = muffled or {}
     local enum = G("EnumerateFrames")
     local own = { [watchFrame or false] = true }
     local f = enum and enum()
@@ -1054,7 +1067,7 @@ local function Muffle(on)
         n = n + 1
         if not own[f] and f.IsEventRegistered then
             local okR, was = pcall(f.IsEventRegistered, f, "WHO_LIST_UPDATE")
-            if okR and was and pcall(f.UnregisterEvent, f, "WHO_LIST_UPDATE") then whoFor.muffled[#whoFor.muffled + 1] = f end
+            if okR and was and pcall(f.UnregisterEvent, f, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = f end
         end
         f = enum(f)
     end
@@ -1064,15 +1077,13 @@ local function Muffle(on)
             local w = G(name)
             if w and w.IsEventRegistered then
                 local okR, was = pcall(w.IsEventRegistered, w, "WHO_LIST_UPDATE")
-                if okR and was and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then whoFor.muffled[#whoFor.muffled + 1] = w end
+                if okR and was and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = w end
             end
         end
     end
 end
-local function Unmuffle(job)
-    for _, w in ipairs(job and job.muffled or {}) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end
-    if job then job.muffled = {} end
-end
+MS._GroupWhoUnmuffle = Unmuffle                    -- for tests
+
 -- One /who at a time, for anyone (a request, or a member of a group): the
 -- answer kept by name (MS.whoCache) for ten minutes, and on the request if
 -- it was for one.
@@ -1084,7 +1095,7 @@ function MS:WhoFor(name)
 end
 -- (the game answers a /who only every few seconds: one sooner comes back
 -- empty, so the buttons wait it out, and say how long)
-local WHO_GAP, lastWho = 5, -100
+local WHO_GAP, lastWho = 3, -100
 function MS:WhoReadyIn()
     local left = WHO_GAP - (GetTime() - lastWho)
     return left > 0 and math.ceil(left) or 0
@@ -1104,14 +1115,14 @@ function MS:WhoLookup(name, r)
         local w = G(wn)
         if w and w.IsShown then shown[wn] = w:IsShown() end
     end
-    whoFor = { name = name, r = r, at = GetTime(), shown = shown, muffled = {} }
-    Muffle(true)
+    whoFor = { name = name, r = r, at = GetTime(), shown = shown }
+    Muffle()
     local pending = { pending = true, at = GetTime() }
     MS.whoCache[Short(name)] = pending
     if r then r.who = pending end
     local ok = pcall(FL.SendWho, _fmt('n-"%s"', Short(name)))
     if not ok then
-        Unmuffle(whoFor); whoFor = nil
+        whoFor = nil
         MS.whoCache[Short(name)] = nil
         if r then r.who = nil end
     end
@@ -1120,7 +1131,7 @@ function MS:WhoLookup(name, r)
     if job and C_Timer then
         C_Timer.After(5, function()
             if whoFor == job then
-                Unmuffle(job); whoFor = nil
+                whoFor = nil
                 local none = { offline = true, at = GetTime() }
                 MS.whoCache[Short(name)] = none
                 if r then r.who = none end
@@ -1139,8 +1150,6 @@ local function WhoArrived()
     local job = whoFor
     if not job then return end
     whoFor = nil
-    -- (heard again a moment later: not while this answer is still being handed round)
-    if C_Timer then C_Timer.After(0.1, function() Unmuffle(job) end) else Unmuffle(job) end
     local FL = G("C_FriendList")
     local found
     local okN, n = pcall(FL.GetNumWhoResults)

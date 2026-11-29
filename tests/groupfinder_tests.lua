@@ -561,13 +561,15 @@ gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
 whoSent = nil
 row.who:GetScript("OnClick")(row.who)
 check("Who: too soon after the last, held and said", whoSent == nil and M.printed[#M.printed]:find("ready again"), M.printed[#M.printed])
-M.now = M.now + 6
+M.now = M.now + 4
 row.who:GetScript("OnClick")(row.who)
 check("Who: asks the game", whoSent == 'n-"Ally"' and row.about._text:find("/who"), whoSent)
 whoResults = { { fullName = "Ally-Realm", fullGuildName = "Night Watch", level = 58, area = "Orgrimmar", filename = "ROGUE" } }
 check("Who: the game's windows kept from hearing it", not gameLFG.heard)
 M.Fire("WHO_LIST_UPDATE")
-M.RunTimers(1)
+M.Fire("WHO_LIST_UPDATE")                 -- (a late second answer: still kept from it)
+check("Who: a late answer doesn't open it either", not gameLFG.heard)
+M.now = M.now + 9; M.RunTimers(10)
 check("Who: the game's window didn't open, and hears /who again after", not gameLFG.heard and gameLFG:IsEventRegistered("WHO_LIST_UPDATE"))
 row = f.pages.requests.rows[1]
 check("Who: level, guild and zone", row.about._text:find("Level 58") and row.about._text:find("Night Watch") and row.about._text:find("Orgrimmar"), row.about._text)
