@@ -117,15 +117,7 @@ A raid scoreboard, ready for WoW Forever's raids. Until they open, it shows samp
 |---|---|
 | `/sb` | Open the scoreboard |
 | `/sb stats` | Open the Stats page |
-| `/sb compact` | The in-run frame: `demo`, `detailed`, `compact`, `minimal` or `off` |
-| `/sb demo` | A sample finished key (add 0 to 3 for its upgrade) |
-| `/sb abandon` | Abandon the current run |
-| `/sb removeloot` | Take a wrongly recorded item off your runs (Shift-click the item into the line) |
-| `/sb lang <code>` | Show the addon in another language (`/sb lang off` to switch back) |
-| `/sb autoreset` | Reset the game's damage meter when you enter a dungeon |
-| `/sb clear` | Clear run history (your stats are kept) |
-| `/sb blacklist` | WoW Forever: your blacklist |
 | `/sb groups` | WoW Forever: the group finder |
-| `/sb raid 10`, `20` or `40` | WoW Forever: the raid view (work in progress) |
-| `/sb routedebug` | WoW Forever: why the directions chose their route |
-| `/sb help` | All commands |
+| `/sb blacklist` | WoW Forever: your blacklist |
+| `/sb abandon` | Abandon the current run |
+| `/sb help` | Every command |
