@@ -569,7 +569,7 @@ gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
 whoSent = nil
 row.who:GetScript("OnClick")(row.who)
 check("Who: too soon after the last, held and said", whoSent == nil and M.printed[#M.printed]:find("ready again"), M.printed[#M.printed])
-M.now = M.now + 5
+M.now = M.now + 6
 row.who:GetScript("OnClick")(row.who)
 check("Who: asks the game", whoSent == 'n-"Ally"' and row.about._text:find("/who"), whoSent)
 whoResults = { { fullName = "Ally-Realm", fullGuildName = "Night Watch", level = 58, area = "Orgrimmar", filename = "ROGUE" } }

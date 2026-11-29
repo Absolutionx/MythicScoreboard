@@ -1095,7 +1095,7 @@ function MS:WhoFor(name)
 end
 -- (the game answers a /who only every few seconds: one sooner comes back
 -- empty, so the buttons wait it out, and say how long)
-local WHO_GAP, lastWho = 4, -100
+local WHO_GAP, lastWho = 5, -100
 function MS:WhoReadyIn()
     local left = WHO_GAP - (GetTime() - lastWho)
     return left > 0 and math.ceil(left) or 0
