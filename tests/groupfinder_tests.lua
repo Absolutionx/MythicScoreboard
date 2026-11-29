@@ -78,13 +78,21 @@ MS:SetGroupFilter("hideSolo", false); MS:SetGroupFilter("fitsMe", true)
 SlashCmdList.MYTHICSCOREBOARD("groups"); M.RunTimers(1)
 local f = rawget(_G, "MythicScoreboardGroups")
 check("/sb groups opens it", f and f._shown)
-check("cards for what's listed", f.shown and #f.shown == #MS:GroupFinderList())
+check("the find page first, its button lit", f.pages.find._shown and f.nav.find.on and not f.pages.listing._shown)
+check("rows for what's listed", f.shown and #f.shown == #MS:GroupFinderList())
 local card = f.cards[1]
-check("a card: its dungeon", card.title._text ~= nil and card.title._text ~= "", card.title._text)
-local sfk
-for _, c in ipairs(f.cards) do if c._shown and c.group and c.group.id == 11 then sfk = c end end
-check("Shadowfang Keep card: members and open slots", sfk and sfk.rows[3].name._text == "Sefira" and sfk.rows[4].name._text == "Open")
-check("Shadowfang Keep card: the comment", sfk.comment._shown and sfk.comment._text == "chill run")
+check("a row: its dungeon", card.title._text ~= nil and card.title._text ~= "", card.title._text)
+local function rowOf(id) for _, c in ipairs(f.cards) do if c._shown and c.group and c.group.id == id then return c end end end
+local sfk = rowOf(11)
+local slots = 0
+for _, t in ipairs(sfk.slots) do if t._shown then slots = slots + 1 end end
+check("Shadowfang Keep row: members' roles and open slots", slots == 5, slots)
+check("Shadowfang Keep row: closed, no members listed", not sfk.members[1].name._shown and not sfk.comment._shown)
+sfk:GetScript("OnClick")(sfk)
+sfk = rowOf(11)
+check("opened: members", sfk.opened and sfk.members[3].name._text == "Sefira", sfk.members[3].name._text)
+check("opened: the comment", sfk.comment._shown and sfk.comment._text == "chill run")
+check("opened: taller", sfk:GetHeight() > 52)
 sfk.signUp:GetScript("OnClick")(sfk.signUp)
 check("sign up: asks the leader for an invite", asked == "Corvan")
 sfk.message:GetScript("OnClick")(sfk.message)
@@ -101,7 +109,9 @@ solo.signUp:GetScript("OnClick")(solo.signUp)
 check("a player on their own: invited", invited == "Solo" and solo.signUp.label._text == "Invite")
 local bfd
 for _, c in ipairs(f.cards) do if c._shown and c.group and c.group.id == 13 then bfd = c end end
-check("blacklist: badge on the card", bfd and bfd.badges[1]._shown and bfd.badges[1].text._text:find("Grimy"))
+check("blacklist: on the row", bfd and bfd.sub._text:find("Grimy"), bfd and bfd.sub._text)
+sfk:GetScript("OnClick")(sfk)
+check("a click again: closed", not rowOf(11).opened)
 -- The search box: dungeons or a leader's name.
 local function typed(text)
     f.searchBox:SetText(text)
@@ -123,7 +133,7 @@ MS:SetGroupFilter("fitsMe", true)
 RES[17] = { info = { activityIDs = { 1 }, leaderName = "Newbie", numMembers = 1, age = 1 },
             members = { { name = "Newbie", classFilename = "MAGE", level = 24 } } }
 f:GetScript("OnUpdate")(f, 1.1)
-check("new results noticed", f.you._text:find("searched at"), f.you._text)
+check("new results noticed", f.filtersLine._text:find("searched at"), f.filtersLine._text)
 local seen17 = false
 for _, g in ipairs(f.shown) do if g.id == 17 then seen17 = true end end
 check("new results shown", seen17)
@@ -147,7 +157,7 @@ check("refresh: the dungeon category, asked the game's way", searched and search
 check("refresh: fits my level: dungeons in reach (and ones the addon doesn't know)", searched and idsOf(searched[7]) == "1,3,99",
     searched and idsOf(searched[7]))
 f:GetScript("OnUpdate")(f, 1.1)
-check("refresh: results come in", f.you._text:find("searched at"), f.you._text)
+check("refresh: results come in", f.filtersLine._text:find("searched at"), f.filtersLine._text)
 local seen18 = false
 for _, g in ipairs(f.shown) do if g.id == 18 then seen18 = true end end
 check("refresh: new groups shown", seen18)
@@ -160,7 +170,7 @@ RES[18] = nil; f:GetScript("OnUpdate")(f, 1.1)
 C_LFGList.Search = function(...) searched = { ... } end
 f.refresh:GetScript("OnClick")(f.refresh)
 M.RunTimers(6)
-check("no answer: said so", f.you._text:find("No results yet")
+check("no answer: said so", f.filtersLine._text:find("No results yet")
     and M.printed[#M.printed]:find("didn't go through"), M.printed[#M.printed])
 -- The game won't take it: its own window's Refresh instead.
 local clicked = 0
@@ -194,10 +204,10 @@ end
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 local shownCards = 0
 for _, c in ipairs(f.cards) do if c._shown then shownCards = shownCards + 1 end end
-check("a page of 30 cards", shownCards == 30 and #f.shown == 30, shownCards)
+check("a page of 40 rows", shownCards == 40 and #f.shown == 40, shownCards)
 check("show more: says how many are left", f.more._shown and f.more.label._text:find("%d+ left"))
 f.more:GetScript("OnClick")(f.more)
-check("show more: the next 30", #f.shown == 60)
+check("show more: the next 40", #f.shown == 80)
 for i = 100, 189 do RES[i] = nil end
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 -- Only a new search reads the list again: the game's per-listing updates don't.
@@ -208,7 +218,7 @@ M.Fire("LFG_LIST_SEARCH_RESULT_UPDATED", 11); M.RunTimers(3)
 check("a listing's update: no re-read", reads == 0, reads)
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 check("a new search: read again", reads > 0)
-check("a new search: when it was", f.you._text:find("searched at"), f.you._text)
+check("a new search: when it was", f.filtersLine._text:find("searched at"), f.filtersLine._text)
 C_LFGList.GetSearchResultInfo = info0
 -- The game's role counts, where it gives them: open slots and the tank and healer filters.
 C_LFGList.GetSearchResultMemberCounts = function(id)
@@ -271,16 +281,18 @@ RES[19] = { info = { activityIDs = { 1 }, leaderName = "Lead", numMembers = 2, a
 f:Show(); f.listings = nil; MS:SetGroupFilter("fitsMe", false); UI.RefreshGroupFinder()
 local late
 for _, c in ipairs(f.cards) do if c._shown and c.group and c.group.id == 19 then late = c end end
-check("name not here yet: a question mark", late and late.rows[2].name._text == "?", late and late.rows[2].name._text)
+late:GetScript("OnClick")(late); late = rowOf(19)
+check("name not here yet: a question mark", late and late.members[2].name._text == "?", late and late.members[2].name._text)
 RES[19].members[2].name = "Later"
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULT_UPDATED", 19)
-check("name arrives: shown at once", late.rows[2].name._text == "Later", late.rows[2].name._text)
+check("name arrives: shown at once", late.members[2].name._text == "Later", late.members[2].name._text)
 RES[19].members[2].name = nil
 f.listings = nil; UI.RefreshGroupFinder()
-for _, c in ipairs(f.cards) do if c._shown and c.group and c.group.id == 19 then late = c end end
+late = rowOf(19)
 RES[19].members[2].name = "Quiet"
 f:GetScript("OnUpdate")(f, 0.25)
-check("name arrives without a word from the game: shown within a moment", late.rows[2].name._text == "Quiet", late.rows[2].name._text)
+check("name arrives without a word from the game: shown within a moment", late.members[2].name._text == "Quiet", late.members[2].name._text)
+f.opened = nil
 RES[19] = nil; MS:SetGroupFilter("fitsMe", true); f.listings = nil; UI.RefreshGroupFinder()
 -- Your listing: a page in the window, listed the way the game's List Self does.
 local entry, created, removed = nil, nil, 0
@@ -309,29 +321,32 @@ C_LFGList.UpdateListing = function(data)
 end
 C_LFGList.RemoveListing = function() removed = removed + 1; entry = nil end
 f:Show(); UI.RefreshGroupFinder()
-check("header: List a group", f.listButton.label._text == "List a group")
-f.listButton:GetScript("OnClick")(f.listButton)
+check("sidebar: List a group, not listed", f.listButton.label._text == "List a group" and f.statusMain._text == "Not listed")
+f.nav.listing:GetScript("OnClick")(f.nav.listing)
 local pg = f.listPage
-check("listing page in place of the cards", pg and pg._shown and not f.scroll._shown and not f.refresh._shown)
+check("not listed: the listing page opens on the edit screen", pg._shown and pg.editor._shown and not pg.summary._shown
+    and not f.pages.find._shown and f.nav.listing.on)
 local function shownRows() local o = {}; for _, r in ipairs(pg.rows) do if r._shown then o[#o + 1] = r.label._text end end; return o end
 local all = shownRows()
 check("all levels by default: every dungeon, the game's names", #all == 5 and table.concat(all, ","):find("Questing: The Barrens"), table.concat(all, ","))
-pg.allLevels:GetScript("OnClick")(pg.allLevels)
+pg.levels.parts[1]:GetScript("OnClick")(pg.levels.parts[1])
 local names = shownRows()
-check("all levels off: dungeons in reach (not Scholomance)", #names < #all and not table.concat(names, ","):find("Scholomance"), table.concat(names, ","))
-check("all levels: remembered", MS:GetSetting("groupListAll") == false)
-pg.allLevels:GetScript("OnClick")(pg.allLevels)
+check("fits me: dungeons in reach (not Scholomance)", #names < #all and not table.concat(names, ","):find("Scholomance"), table.concat(names, ","))
+check("fits me / all: remembered", MS:GetSetting("groupListAll") == false and pg.levels.value == 1)
+pg.levels.parts[2]:GetScript("OnClick")(pg.levels.parts[2])
 check("roles: the game's (damage only)", pg.roles[3].on and not pg.roles[1].on and not pg.roles[2].on)
 pg.roles[1]:GetScript("OnClick")(pg.roles[1])
 check("roles: ticking one sets the game's", roles[2] == pg.roles[1].enabled and pg.roles[1].on == pg.roles[1].enabled)
+check("not listed: List, no Cancel", pg.post.label._text == "List" and not pg.cancel._shown)
 pg.post:GetScript("OnClick")(pg.post)
 check("nothing ticked: said so, not listed", created == nil and M.printed[#M.printed]:find("at least one dungeon"))
 local sfkRow
 for _, r in ipairs(pg.rows) do if r._shown and r.label._text == "Shadowfang Keep" then sfkRow = r end end
 sfkRow:GetScript("OnClick")(sfkRow)
 check("ticking a dungeon", sfkRow.on and pg.count._text:find("1"))
-pg.styles[3]:GetScript("OnClick")(pg.styles[3])
-check("the game's comment box, borrowed into the page", holder:GetParent() == pg and pg.comment._shown)
+pg.style.parts[3]:GetScript("OnClick")(pg.style.parts[3])
+check("play style picked", pg.style.value == 3)
+check("the game's comment box, borrowed into the page", holder:GetParent() == pg.editor and pg.comment._shown)
 typeComment("chill")
 pg.newFriendly:GetScript("OnClick")(pg.newFriendly)
 pg.post:GetScript("OnClick")(pg.post)
@@ -339,53 +354,61 @@ check("listed as the game lists", created and created.activityIDs[1] == 1 and #c
     and created.generalPlaystyle == 3 and created.newPlayerFriendly == true and created.voiceMode == 0)
 check("the comment: through the game's own box", entry.comment == "chill", entry.comment)
 f:GetScript("OnEvent")(f, "LFG_LIST_ACTIVE_ENTRY_UPDATE")
-check("header: Your listing", f.listButton.label._text == "Your listing")
-check("page: Update and Remove", pg.post.label._text == "Update" and pg.remove._shown)
-check("page: what you're listed for", pg.status._text:find("Shadowfang Keep"), pg.status._text)
-check("page: you're listed, and for how long", pg.listed._shown and pg.listed._text:find("listed") and pg.listed._text:find("0:00"), pg.listed._text)
+check("listed: the summary", pg.summary._shown and not pg.editor._shown)
+check("the comment box given back", holder:GetParent() == gameListing.ActivityView and holder:GetWidth() == 300)
+check("summary: what you're listed for", pg.tags._text:find("Shadowfang Keep"), pg.tags._text)
+check("summary: you're listed, and for how long", pg.listed._text:find("listed") and pg.listedTime._text:find("0:00"), pg.listedTime._text)
+check("summary: role, style, comment", pg.me._text:find("Damage") and pg.me._text:find("Competitive") and pg.me._text:find("chill"), pg.me._text)
 UI.PaintHeaderLine()
-check("header: listed and how long", f.you._text:find("Listed 0:00"), f.you._text)
+check("sidebar: listed and how long", f.statusMain._text:find("Listed") and f.statusMain._text:find("0:00") and f.listButton.label._text == "Your listing", f.statusMain._text)
+pg.edit:GetScript("OnClick")(pg.edit)
+check("edit: the edit screen, Save changes and Cancel", pg.editor._shown and pg.post.label._text == "Save changes" and pg.cancel._shown)
+check("edit: starts from your listing", pg.st.ids[1] and pg.st.playstyle == 3 and holder:GetParent() == pg.editor)
 created = nil
 typeComment("new words")
 pg.post:GetScript("OnClick")(pg.post)
 check("update: changed in place, still listed", removed == 0 and created == nil and updated and entry
     and entry.comment == "new words", entry and entry.comment)
+check("update: back to the summary", pg.summary._shown)
 -- The game drops the comment: said so.
 C_LFGList.UpdateListing = function(data) updated = data; entry.comment = "" end
+pg.edit:GetScript("OnClick")(pg.edit)
 pg.post:GetScript("OnClick")(pg.post)
 M.RunTimers(2)
 check("comment not taken: said so", M.printed[#M.printed]:find("comment"), M.printed[#M.printed])
+pg.edit:GetScript("OnClick")(pg.edit)
+pg.cancel:GetScript("OnClick")(pg.cancel)
+check("cancel: back to the summary, box given back", pg.summary._shown and holder:GetParent() == gameListing.ActivityView)
 pg.remove:GetScript("OnClick")(pg.remove)
 M.RunTimers(1)
-check("removed", entry == nil and not pg.remove._shown and pg.post.label._text == "List")
-pg.back:GetScript("OnClick")(pg.back)
-pg:GetScript("OnHide")(pg)
-check("back to the groups", not pg._shown and f.scroll._shown and f.refresh._shown)
-check("the comment box given back", holder:GetParent() == gameListing.ActivityView and holder:GetWidth() == 300)
+check("removed: the edit screen to list again", entry == nil and pg.editor._shown and pg.post.label._text == "List")
+f.nav.find:GetScript("OnClick")(f.nav.find)
+check("back to the groups", not pg._shown and f.pages.find._shown and holder:GetParent() == gameListing.ActivityView)
 -- Next time: starts from what you listed last.
-f.listButton:GetScript("OnClick")(f.listButton)
+f.nav.listing:GetScript("OnClick")(f.nav.listing)
 check("next time: last listing's dungeons and style", pg.st.ids[1] and pg.st.playstyle == 3)
-check("next time: the game's box borrowed again", holder:GetParent() == pg)
-pg.back:GetScript("OnClick")(pg.back); pg:GetScript("OnHide")(pg)
 -- Who wants in: whispers while listed, people asking to join, invites to you.
-f.listButton:GetScript("OnClick")(f.listButton)
 MS.groupRequests = {}
 M.Fire("CHAT_MSG_WHISPER", "inv pls", "Stranger-Realm")
 check("whisper while not listed: not kept", #MS:GroupRequests() == 0)
 entry = { activityIDs = { 1 }, comment = "", generalPlaystyle = 2 }
+f:GetScript("OnEvent")(f, "LFG_LIST_ACTIVE_ENTRY_UPDATE")
 M.Fire("CHAT_MSG_WHISPER", "inv pls", "Asker-Realm")
 local reqs = MS:GroupRequests()
 check("whisper while listed: kept", #reqs == 1 and reqs[1].kind == "whisper" and reqs[1].text == "inv pls")
-check("page: the whisper", pg.reqRows[1]._shown and pg.reqRows[1].name._text == "Asker" and pg.reqRows[1].what._text:find("inv pls"))
-check("header: how many", f.listButton.label._text:find("1"), f.listButton.label._text)
+check("summary: the whisper", pg.want[1]._shown and pg.want[1].name._text == "Asker" and pg.want[1].what._text:find("inv pls"))
+check("sidebar: how many", f.nav.requests.count._text == "1", f.nav.requests.count._text)
+f.nav.requests:GetScript("OnClick")(f.nav.requests)
+local rq = f.pages.requests
+check("requests page", rq._shown and rq.rows[1]._shown and rq.rows[1].name._text == "Asker")
 invited = nil
-pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
-check("invite from a whisper", invited == "Asker-Realm" and #MS:GroupRequests() == 0)
+rq.rows[1].b1:GetScript("OnClick")(rq.rows[1].b1)
+check("invite from a whisper", invited == "Asker-Realm" and #MS:GroupRequests() == 0 and not rq.rows[1]._shown)
 M.Fire("PARTY_INVITE_REQUEST", "Leader-Realm")
 local accepted
 rawset(_G, "AcceptGroup", function() accepted = true end)
-check("invited you: shown with Accept", pg.reqRows[1]._shown and pg.reqRows[1].b1.label._text == "Accept")
-pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
+check("invited you: shown with Accept", rq.rows[1]._shown and rq.rows[1].b1.label._text == "Accept")
+rq.rows[1].b1:GetScript("OnClick")(rq.rows[1].b1)
 check("accept the invite", accepted and #MS:GroupRequests() == 0)
 -- The group finder's invite (the game's role popup): your roles ticked in it, then its Accept.
 local popupAccepted, clicks = nil, {}
@@ -397,27 +420,24 @@ local function RoleBtn(part)
     rawset(_G, "LFGInvitePopupRoleButton" .. part, { checkButton = check })
     return check
 end
-local cT, cH, cD = RoleBtn("Tank"), RoleBtn("Healer"), RoleBtn("DPS")
+local _, cH, cD = RoleBtn("Tank"), RoleBtn("Healer"), RoleBtn("DPS")
 rawset(_G, "LFGInvitePopup", { IsShown = function() return true end })
 rawset(_G, "LFGInvitePopupAcceptButton", { IsEnabled = function() return cD.on or cH.on end,
     Click = function() popupAccepted = { cH.on, cD.on } end })
 roles = { false, false, false, true }
 accepted = nil
 M.Fire("PARTY_INVITE_REQUEST", "Morgax-Realm")
-pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
+rq.rows[1].b1:GetScript("OnClick")(rq.rows[1].b1)
 check("role popup: your role ticked, its Accept pressed", popupAccepted and popupAccepted[2] == true and popupAccepted[1] == false
     and not accepted and #MS:GroupRequests() == 0)
--- No role at all: asked to pick one, nothing accepted.
 roles = { false, false, false, false }; cD.on = false; popupAccepted = nil
 M.Fire("PARTY_INVITE_REQUEST", "Morgax-Realm")
-pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
+rq.rows[1].b1:GetScript("OnClick")(rq.rows[1].b1)
 check("role popup, no role: not accepted, said so", popupAccepted == nil and M.printed[#M.printed]:find("role"), M.printed[#M.printed])
--- Decline: the popup's own Decline.
 local popupDeclined
 rawset(_G, "LFGInvitePopupDeclineButton", { Click = function() popupDeclined = true end })
-pg.reqRows[1].b2:GetScript("OnClick")(pg.reqRows[1].b2)
+rq.rows[1].b2:GetScript("OnClick")(rq.rows[1].b2)
 check("role popup: its Decline", popupDeclined and #MS:GroupRequests() == 0)
--- Answered in the game's popup: gone from the list.
 M.Fire("PARTY_INVITE_REQUEST", "Other-Realm"); M.Fire("PARTY_INVITE_CANCEL")
 check("answered elsewhere: dropped", #MS:GroupRequests() == 0)
 rawset(_G, "LFGInvitePopup", nil); roles = { false, false, false, true }
@@ -426,14 +446,14 @@ rawset(_G, "GetNextPendingInviteConfirmation", function() return "guid-1" end)
 rawset(_G, "GetInviteConfirmationInfo", function() return 1, "Joiner-Realm", "guid-1" end)
 rawset(_G, "RespondToInviteConfirmation", function(g, yes) answered = { g, yes } end)
 M.Fire("GROUP_INVITE_CONFIRMATION")
-check("asks to join: shown", pg.reqRows[1]._shown and pg.reqRows[1].what._text:find("asks to join"))
-pg.reqRows[1].b1:GetScript("OnClick")(pg.reqRows[1].b1)
+check("asks to join: shown", rq.rows[1]._shown and rq.rows[1].what._text:find("asks to join"))
+rq.rows[1].b1:GetScript("OnClick")(rq.rows[1].b1)
 check("let them in", answered and answered[1] == "guid-1" and answered[2] == true)
 M.Fire("CHAT_MSG_WHISPER", "hi", "A"); M.Fire("CHAT_MSG_WHISPER", "hi", "B")
-pg.reqRows[1].x:GetScript("OnClick")(pg.reqRows[1].x)
+rq.rows[1].x:GetScript("OnClick")(rq.rows[1].x)
 check("dismiss one", #MS:GroupRequests() == 1 and MS:GroupRequests()[1].name == "A")
 entry = nil; MS.groupRequests = {}
-pg.back:GetScript("OnClick")(pg.back); pg:GetScript("OnHide")(pg)
+f.nav.find:GetScript("OnClick")(f.nav.find)
 -- The dump.
 local dump = MS:GroupFinderDump()
 check("dump: functions and a listing's shape", #dump.funcs >= 4 and dump.results == 5 and type(dump.info) == "table")
