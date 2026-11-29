@@ -63,7 +63,8 @@ local function Button(parent, label, primary)
     local t = Text(b, "medium", 12, primary and P.ivory or P.ash, "CENTER"); t:SetPoint("CENTER", 0, 0)
     t:SetText(label)
     b:SetSize(_max(78, _ceil((t:GetStringWidth() or 0) + 22)), 24)
-    if primary then b._outline = Outline(b, P.bronze, 1, "OVERLAY", 2) end
+    -- (its own bronze edge: Box's hover recolours Box's edge, not this one)
+    if primary then b._lit = Outline(b, P.bronze, 1, "OVERLAY", 2) end
     b:HookScript("OnEnter", function() t:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end)
     b:HookScript("OnLeave", function()
         local c = primary and P.ivory or P.ash
@@ -152,9 +153,18 @@ local function Segments(parent, labels, w, perRow)
 end
 
 -- ── Find a group: one line per group ───────────────────────────────────────
+-- Who leads it: the listing's leader, or (when the game hasn't said yet)
+-- the member marked as leader, or the first one.
+local function Leader(g)
+    if g.leader then return g.leader end
+    for _, m in ipairs(g.members or {}) do if m.leader and m.name then return m.name end end
+    return g.members and g.members[1] and g.members[1].name or nil
+end
+
 local function Sub(g)
     local parts = {}
-    if g.leader and not g.solo then parts[#parts + 1] = Short(g.leader) end
+    local leader = Leader(g)
+    if leader and not g.solo then parts[#parts + 1] = Short(leader) end
     if g.playstyle then parts[#parts + 1] = g.playstyle end
     parts[#parts + 1] = Ago((g.age or 0) + GetTime() - (g.seenAt or GetTime()))
     local travel = MS:GroupTravel(g)
@@ -235,10 +245,10 @@ local function MakeRow(parent)
     c.directions = Button(c, L["Directions"])
     c.signUp:SetScript("OnClick", function()
         local g = c.group
-        if g then MS:GroupFinderSignUp(g.leader, g.solo) end
+        if g then MS:GroupFinderSignUp(Leader(g), g.solo) end
     end)
     c.directions:SetScript("OnClick", function() if c.group then MS:GroupFinderDirections(c.group.dungeon) end end)
-    c.message:SetScript("OnClick", function() if c.group then MS:GroupFinderMessage(c.group.leader) end end)
+    c.message:SetScript("OnClick", function() if c.group then MS:GroupFinderMessage(Leader(c.group)) end end)
     c:SetScript("OnClick", function(self)
         local f = frame
         if not (f and self.group) then return end
@@ -322,7 +332,7 @@ local function Paint(c, g, open)
         c.message:ClearAllPoints()
         if g.dungeon then c.message:SetPoint("LEFT", c.directions, "RIGHT", 6, 0)
         else c.message:SetPoint("TOPLEFT", 18, y) end
-        c.message:SetShown(g.leader ~= nil)
+        c.message:SetShown(Leader(g) ~= nil)
         y = y - 24 - 12
     else
         c.comment:Hide(); c.directions:Hide(); c.message:Hide()

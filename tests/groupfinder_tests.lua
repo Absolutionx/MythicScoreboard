@@ -469,6 +469,23 @@ rq.rows[1].x:GetScript("OnClick")(rq.rows[1].x)
 check("dismiss one", #MS:GroupRequests() == 1 and MS:GroupRequests()[1].name == "A")
 entry = nil; MS.groupRequests = {}
 f.nav.find:GetScript("OnClick")(f.nav.find)
+-- No leader name from the game yet: the member marked leader stands in.
+RES[21] = { info = { activityIDs = { 1 }, numMembers = 2, age = 5 },
+            members = { { name = "Breaking", classFilename = "PALADIN", level = 24, assignedRole = "TANK", isLeader = true },
+                        { name = "Steve", classFilename = "ROGUE", level = 24, assignedRole = "DAMAGER" } } }
+MS:SetGroupFilter("fitsMe", false)
+f.nav.find:GetScript("OnClick")(f.nav.find); f.listings = nil; UI.RefreshGroupFinder()
+local nl = rowOf(21)
+nl:GetScript("OnClick")(nl); nl = rowOf(21)
+check("no leader name: the leader member's on the row and Message shows", nl.sub._text:find("Breaking") and nl.message._shown, nl.sub._text)
+asked = nil
+nl.signUp:GetScript("OnClick")(nl.signUp)
+check("no leader name: sign up asks the leader member", asked == "Breaking", asked)
+-- A primary button keeps its bronze edge after a hover.
+nl.signUp:GetScript("OnEnter")(nl.signUp); nl.signUp:GetScript("OnLeave")(nl.signUp)
+local e = nl.signUp._lit[1]
+check("hovered: the bronze edge kept", e._color and math.abs(e._color[1] - UI.P.bronze[1]) < 0.01, e._color and e._color[1])
+RES[21] = nil; f.opened = nil; MS:SetGroupFilter("fitsMe", true); f.listings = nil; UI.RefreshGroupFinder()
 -- Ways in: the floating button, and the game's Looking For Group key.
 check("floating button: off by default", UI._GroupFloat() == nil and not MS:GetGroupButton())
 MS:SetGroupButton(true)
