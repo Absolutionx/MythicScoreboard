@@ -152,12 +152,17 @@ travelWorker:SetScript("OnUpdate", function()
     if #travelQueue == 0 then return end
     local clock = G("debugprofilestop")
     local t0 = clock and clock()
+    local n = 0
     repeat
+        n = n + 1
         local job = table.remove(travelQueue, 1)
         travelQueued[job.dungeon] = nil
         local secs = MS._GroupTravelNow(job.dungeon, job.here)
         travelCache[job.dungeon] = { key = job.key, at = GetTime(), secs = secs or false }
     until #travelQueue == 0 or not t0 or clock() - t0 > 3
+    if MS._groupTrace and t0 then
+        print(_fmt("|cffd4a85aMS trace|r travel times: %d in %.1f ms, %d left", n, clock() - t0, #travelQueue))
+    end
     if #travelQueue == 0 and MS.OnGroupTravel then MS.OnGroupTravel() end
 end)
 -- A group's travel time (asked for when it's drawn).

@@ -1494,9 +1494,15 @@ function UI.RefreshGroupFinder()
     if not (f and f:IsShown()) then return end
     UI.PaintHeaderLine()
     -- Read from the game once per search; filters work on what was read.
+    -- (/sb groups trace: how long each part takes, in milliseconds)
+    local clock = MS._groupTrace and rawget(_G, "debugprofilestop")
+    local t0 = clock and clock()
+    local fresh = not f.listings
     f.listings = f.listings or MS:GroupListings()
+    local t1 = clock and clock()
     local text = f.searchBox:GetText()
     local list, total, hidden = MS:GroupFinderList(f.listings, text)
+    local t2 = clock and clock()
     -- A dungeon typed that the last search wasn't for alone: what's loaded
     -- holds only some of its groups (or none), so the band says so first.
     local _, ids, names = MS:GroupSearchIDs(text)
@@ -1524,6 +1530,10 @@ function UI.RefreshGroupFinder()
         c:Show()
     end
     for i = n + 1, #f.rows do f.rows[i]:Hide() end
+    if clock then
+        Trace("Redraw: %s%.1f ms reading %d listings, %.1f ms filtering, %.1f ms drawing %d rows",
+            fresh and "" or "(no re-read) ", t1 - t0, #f.listings, t2 - t1, clock() - t2, n)
+    end
     -- More than a page: a button for the next.
     f.more:ClearAllPoints(); f.more:SetPoint("TOP", f.content, "TOPLEFT", LIST_W / 2, -y - 8)
     f.more.Label(_fmt(L["Show more (%d left)"], #list - n), 140)
