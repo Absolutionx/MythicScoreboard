@@ -434,11 +434,18 @@ local FIT_RANK = { fits = 0, stretch = 1, high = 2, low = 3 }
 -- Whether a listing fits what's typed in the search box: its dungeons, or
 -- the leader's name (any part, any case, punctuation ignored).
 -- Which of a listing's dungeons the search names (to show that one first), or nil.
+-- (by the addon's name for it, "Stratholme", or the game's full one,
+-- "Stratholme (Main Gate)", as the Dungeons list puts in the search)
+local function ActivityMatches(a, q)
+    if Flat(a.name):find(q, 1, true) then return true end
+    local full = a.info and R(a.info.fullName)
+    return full and Flat(full):find(q, 1, true) and true or false
+end
 function MS.GroupMatchedActivity(g, query)
     local q = Flat(query)
     if q == "" then return nil end
     for _, a in ipairs(g.activities or {}) do
-        if Flat(a.name):find(q, 1, true) then return a end
+        if ActivityMatches(a, q) then return a end
     end
     return nil
 end
@@ -447,7 +454,7 @@ function MS.GroupMatches(g, query)
     local q = Flat(query)
     if q == "" then return true end
     for _, a in ipairs(g.activities or {}) do
-        if Flat(a.name):find(q, 1, true) then return true end
+        if ActivityMatches(a, q) then return true end
     end
     if Flat(g.name):find(q, 1, true) then return true end
     if g.leader and Flat(g.leader):find(q, 1, true) then return true end

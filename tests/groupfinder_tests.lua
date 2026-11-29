@@ -561,6 +561,13 @@ f.refresh:GetScript("OnClick")(f.refresh)
 check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+-- A dungeon the game names in full ("Stratholme (Main Gate)") while the
+-- addon calls it by the dungeon: still found by the full name.
+do
+    local g = { activities = { { name = "Stratholme", info = { fullName = "Stratholme (Main Gate)" } } }, name = "Stratholme" }
+    check("search: the game's full name matches", MS.GroupMatches(g, "Stratholme (Main Gate)")
+        and MS.GroupMatchedActivity(g, "Stratholme (Main Gate)") and not MS.GroupMatches(g, "Stratholme (Service Gate)"))
+end
 -- /sb groups trace: says each step in chat.
 C_LFGList.Search = function() end
 MS:GroupsCommand("trace")
