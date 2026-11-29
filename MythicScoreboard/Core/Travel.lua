@@ -169,6 +169,7 @@ function MS:LearnFlightMap()
         end
     end
     if #list > 0 then
+        MS._TravelChanged()
         Learned()[continent] = list
         -- Where they stand, for the account's other characters on this side
         -- (which ones each knows is still its own).
@@ -284,9 +285,9 @@ end
 
 -- The zone a spot on a continent's map is in (its map ID), or nil.
 local zones = {}
-function MS:ZoneAt(c, x, y)
-    local key = string.format("%d:%.3f:%.3f", c, x, y)
-    local z = zones[key]
+function MS:ZoneAt(c, x, y, once)
+    local key = not once and string.format("%d:%.3f:%.3f", c, x, y)
+    local z = key and zones[key]
     if z ~= nil then return z or nil end
     local C = MapAPI()
     local id
@@ -294,12 +295,14 @@ function MS:ZoneAt(c, x, y)
         local ok, info = pcall(C.GetMapInfoAtPosition, c, x, y)
         if ok and type(info) == "table" then id = MS.ReadableNumber(info.mapID) end
     end
-    zones[key] = id or false
+    if key then zones[key] = id or false end
     return id
 end
 
 local function Zone(place)
-    if place.zone == nil then place.zone = MS:ZoneAt(place.c, place.x, place.y) or false end
+    -- (where you stand: asked each time, not kept, or the list of spots
+    -- would grow with every step you take)
+    if place.zone == nil then place.zone = MS:ZoneAt(place.c, place.x, place.y, place.kind == "start") or false end
     return place.zone or nil
 end
 
@@ -464,43 +467,74 @@ function MS:Jumps()
 end
 
 -- ── The route ──────────────────────────────────────────────────────────────
+-- The places that don't move (docks, flight masters) are worked out once
+-- and kept: for your side, until you open a flight map (which may teach
+-- you one) or a minute has passed. Planning a route is often: every couple
+-- of seconds while the directions are up, and for each group's travel time.
+local fixed = { side = false, at = -1e9, docks = nil, flights = {} }
+local FIXED_KEEP = 60
+function MS._TravelChanged() fixed.at = -1e9 end          -- (and for tests)
+local function Fixed()
+    local side = MS:Side()
+    if fixed.side ~= side or GetTime() - fixed.at > FIXED_KEEP then
+        fixed.side, fixed.at, fixed.docks, fixed.flights = side, GetTime(), nil, {}
+    end
+    if not fixed.docks then
+        local docks = {}
+        for _, t in ipairs(MS.ForeverData.TRANSPORTS or {}) do
+            if not t.side or t.side == side then
+                local a, b = {}, {}
+                for i, end_ in ipairs({ t[1], t[2] }) do
+                    local c, x, y = MS:OnContinent(end_.map, end_.x, end_.y)
+                    if c then
+                        local dock = { kind = "dock", transport = t.kind, c = c, x = x, y = y, name = end_[1] }
+                        if i == 1 then a = dock else b = dock end
+                    end
+                end
+                if a.c and b.c then
+                    a.other = b
+                    if not t.oneway then b.other = a end
+                    _ins(docks, a); _ins(docks, b)
+                end
+            end
+        end
+        fixed.docks = docks
+    end
+    return fixed
+end
+local function FlightNodes(c)
+    local F = Fixed()
+    local list = F.flights[c]
+    if not list then
+        list = {}
+        for _, f in ipairs(MS:FlightMasters(c)) do
+            -- One you haven't learned yet: you can still fly from it (talking
+            -- to it learns it), just not to it.
+            _ins(list, { kind = "flight", c = c, x = f.x, y = f.y, name = f.name, known = f.known ~= false })
+        end
+        F.flights[c] = list
+    end
+    return list
+end
+
 -- Places to go through: you, the entrance, flight masters, docks, and where
 -- your hearthstone or a teleport puts you.
 local function Places(from, to, jumps)
-    local side = MS:Side()
     local P = {
         { kind = "start", c = from.c, x = from.x, y = from.y },
         { kind = "end",   c = to.c,   x = to.x,   y = to.y, name = to.name },
     }
     local continents = { [from.c] = true, [to.c] = true }
-    for _, t in ipairs(MS.ForeverData.TRANSPORTS or {}) do
-        if not t.side or t.side == side then
-            local a, b = {}, {}
-            for i, end_ in ipairs({ t[1], t[2] }) do
-                local c, x, y = MS:OnContinent(end_.map, end_.x, end_.y)
-                if c then
-                    local dock = { kind = "dock", transport = t.kind, c = c, x = x, y = y, name = end_[1] }
-                    if i == 1 then a = dock else b = dock end
-                    continents[c] = true
-                end
-            end
-            if a.c and b.c then
-                a.other = b
-                if not t.oneway then b.other = a end
-                _ins(P, a); _ins(P, b)
-            end
-        end
+    for _, d in ipairs(Fixed().docks) do
+        _ins(P, d)
+        continents[d.c] = true
     end
     for _, j in ipairs(jumps and MS:Jumps() or {}) do
         _ins(P, j)
         continents[j.c] = true
     end
     for c in pairs(continents) do
-        for _, f in ipairs(MS:FlightMasters(c)) do
-            -- One you haven't learned yet: you can still fly from it (talking
-            -- to it learns it), just not to it.
-            _ins(P, { kind = "flight", c = c, x = f.x, y = f.y, name = f.name, known = f.known ~= false })
-        end
+        for _, n in ipairs(FlightNodes(c)) do _ins(P, n) end
     end
     return P
 end

@@ -146,7 +146,7 @@ local function TravelSecs(dungeon, here)
     end
     return hit and hit.secs or nil
 end
--- The queue, worked through a little each frame (about 3 ms at most).
+-- The queue, worked through a little each frame (about 1 ms: a route each).
 local travelWorker = CreateFrame("Frame", nil, UIParent)
 travelWorker:SetScript("OnUpdate", function()
     if #travelQueue == 0 then return end
@@ -159,7 +159,7 @@ travelWorker:SetScript("OnUpdate", function()
         travelQueued[job.dungeon] = nil
         local secs = MS._GroupTravelNow(job.dungeon, job.here)
         travelCache[job.dungeon] = { key = job.key, at = GetTime(), secs = secs or false }
-    until #travelQueue == 0 or not t0 or clock() - t0 > 3
+    until #travelQueue == 0 or not t0 or clock() - t0 > 1
     if MS._groupTrace and t0 then
         print(_fmt("|cffd4a85aMS trace|r travel times: %d in %.1f ms, %d left", n, clock() - t0, #travelQueue))
     end
@@ -322,8 +322,14 @@ local function ReadListing(C, id, ctx, anyActivity)
     if g.counts then g.open = OpenFromCounts(g.counts, size) else MS:GroupDetails(g) end
     g.full = #g.open == 0
     g.fit = MS.LevelFit(g.lo, g.hi, ctx.level)
-    g.atLimit, g.nextFree = AtLimit(g.dungeon)
-    g.dist = Distance(g.dungeon, ctx.here)
+    -- (worked out once per dungeon a search, not once per group: many
+    -- groups are for the same few dungeons)
+    local dk = g.dungeon or ""
+    local lim = ctx.limits[dk]
+    if not lim then lim = { AtLimit(g.dungeon) }; ctx.limits[dk] = lim end
+    g.atLimit, g.nextFree = lim[1], lim[2]
+    if ctx.dists[dk] == nil then ctx.dists[dk] = Distance(g.dungeon, ctx.here) or false end
+    g.dist = ctx.dists[dk] or nil
     local rec = g.dungeon and ctx.records[g.dungeon]
     g.record = rec and { clears = rec.cleared or 0, best = rec.best, runs = rec.runs or 0 } or { clears = 0, runs = 0 }
     g.needsMe = false
@@ -338,7 +344,7 @@ local function Context()
     local c, x, y
     if MS.PlayerSpot then c, x, y = MS:PlayerSpot() end
     return { level = UnitLevel("player") or 0, records = Records(), here = x and { c = c, x = x, y = y },
-             can = MS:RolesICanPlay() }
+             can = MS:RolesICanPlay(), limits = {}, dists = {} }
 end
 
 -- Every dungeon listing the game's last search found.
@@ -1235,6 +1241,14 @@ end
 -- directions' own estimate (your flight paths, not theirs: a rough idea).
 -- nil when the zone isn't known; 0 when it's the dungeon itself.
 local zoneMaps, zoneTravel, placesFlat = nil, {}, nil
+local function PlacesFlat()
+    local places = MS.ForeverData and MS.ForeverData.PLACES
+    if places and not placesFlat then
+        placesFlat = {}
+        for name, map in pairs(places) do placesFlat[Flat(name)] = map end
+    end
+    return placesFlat
+end
 local function ZoneMap(zone)
     if not zoneMaps then
         zoneMaps = {}
@@ -1250,11 +1264,7 @@ local function ZoneMap(zone)
     end
     if not zone then return nil end
     -- (a town or named area: the zone it's in, from the shipped list)
-    local places = MS.ForeverData and MS.ForeverData.PLACES
-    if places and not placesFlat then
-        placesFlat = {}
-        for name, map in pairs(places) do placesFlat[Flat(name)] = map end
-    end
+    PlacesFlat()
     local learned = MS.AccountDB and MS.AccountDB(false)
     learned = learned and learned.places
     local map = (placesFlat and placesFlat[Flat(zone)]) or (learned and learned[Flat(zone)]) or zoneMaps[Flat(zone)]
@@ -1287,7 +1297,17 @@ learner:SetScript("OnEvent", function()
     local ok, map = pcall(M.GetBestMapForUnit, "player")
     local okI, info = pcall(M.GetMapInfo, ok and map or 0)
     if not (ok and map and okI and type(info) == "table" and info.mapType == 3) then return end
-    if ZoneMap(name) then return end
+    -- (known already: in the shipped lists, learned, or the zone's own
+    -- name. Without the full list of the game's maps: that's a long look,
+    -- left for when a distance is wanted.)
+    local f = Flat(name)
+    local pf = PlacesFlat()
+    if (pf and pf[f]) or Flat(info.name or "") == f then return end
+    local more = MS.ForeverData and MS.ForeverData.PLACES_MORE
+    if more and more[name] then return end
+    local learnedNow = MS.AccountDB(false)
+    if learnedNow and learnedNow.places and learnedNow.places[f] then return end
+    if zoneMaps and zoneMaps[f] then return end
     local acc = MS.AccountDB(true)
     acc.places = acc.places or {}
     acc.places[Flat(name)] = map

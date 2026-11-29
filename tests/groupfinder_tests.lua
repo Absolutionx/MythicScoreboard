@@ -173,8 +173,11 @@ sfk = rowOf(11)
 rawset(_G, "GetSubZoneText", function() return "Somewhere New" end)
 local gb0, gi0 = C_Map.GetBestMapForUnit, C_Map.GetMapInfo
 C_Map.GetBestMapForUnit = function() return 1440 end
-C_Map.GetMapInfo = function(id) if id == 1440 then return { mapType = 3, name = "Ashenvale" } end return gi0 and gi0(id) end
+local mapLooks = 0
+C_Map.GetMapInfo = function(id) mapLooks = mapLooks + 1; if id == 1440 then return { mapType = 3, name = "Ashenvale" } end return gi0 and gi0(id) end
+MS._GroupZoneReset()
 M.Fire("ZONE_CHANGED")
+check("learning a place: no look through every map", mapLooks < 10, mapLooks)
 check("a place you've been: learned in its zone", MS._GroupZoneMap("Somewhere New") == 1440)
 C_Map.GetBestMapForUnit, C_Map.GetMapInfo = gb0, gi0
 do

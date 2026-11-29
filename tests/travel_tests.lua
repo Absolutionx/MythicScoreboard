@@ -45,6 +45,10 @@ MS.ForeverData.TRANSPORTS = {
     { kind = "zeppelin", side = "Horde",
       { "Kdock", map = 1411, x = 0.2, y = 0.2 }, { "Edock", map = 1420, x = 0.3, y = 0.3 } },
 }
+-- (these tests change flight masters and boats in place between routes:
+-- each route starts afresh. Keeping them between routes: its own test, at the end.)
+local planKept = MS.PlanRoute
+MS.PlanRoute = function(...) MS._TravelChanged(); return planKept(...) end
 local function hows(legs)
     local t = {}
     for _, l in ipairs(legs or {}) do t[#t + 1] = l.how end
@@ -564,5 +568,22 @@ check("your flight map first", #MS:FlightMasters(KALIMDOR) == 1)
 C_TaxiMap.GetTaxiNodesForMap = nil
 
 for _, p in ipairs(M.printed) do if p:find("error") then check("no errors", false, p) end end
+-- Kept between routes: the flight masters aren't asked for again until a
+-- flight map is opened (or a minute passes).
+do
+    MS.PlanRoute = planKept
+    MS._TravelChanged()
+    local asked = 0
+    local fm0 = MS.FlightMasters
+    MS.FlightMasters = function(...) asked = asked + 1; return fm0(...) end
+    for _ = 1, 5 do MS:PlanRoute({ c = KALIMDOR, x = 0.2, y = 0.2 }, { c = KALIMDOR, x = 0.8, y = 0.8 }) end
+    local first = asked
+    for _ = 1, 5 do MS:PlanRoute({ c = KALIMDOR, x = 0.2, y = 0.2 }, { c = KALIMDOR, x = 0.8, y = 0.8 }) end
+    check("routes: flight masters kept between routes", asked == first and first <= 3, asked)
+    M.now = M.now + 61
+    MS:PlanRoute({ c = KALIMDOR, x = 0.2, y = 0.2 }, { c = KALIMDOR, x = 0.8, y = 0.8 })
+    check("routes: asked again after a minute", asked > first, asked)
+    MS.FlightMasters = fm0
+end
 io.stdout:write(("travel_tests: %d passed, %d failed\n"):format(passes, fails))
 os.exit(fails == 0 and 0 or 1)
