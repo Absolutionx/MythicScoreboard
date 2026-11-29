@@ -1222,7 +1222,23 @@ local function ZoneMap(zone)
     end
     local learned = MS.AccountDB and MS.AccountDB(false)
     learned = learned and learned.places
-    return (placesFlat and placesFlat[Flat(zone)]) or (learned and learned[Flat(zone)]) or zoneMaps[Flat(zone)]
+    local map = (placesFlat and placesFlat[Flat(zone)]) or (learned and learned[Flat(zone)]) or zoneMaps[Flat(zone)]
+    if map then return map end
+    return MS._GroupPlaceMore(zone)
+end
+-- (the further list: by zone name, some with a spot in the zone)
+local moreFlat
+function MS._GroupPlaceMore(place)
+    local more = MS.ForeverData and MS.ForeverData.PLACES_MORE
+    if not more then return nil end
+    if not moreFlat then
+        moreFlat = {}
+        for name, e in pairs(more) do moreFlat[Flat(name)] = e end
+    end
+    local e = moreFlat[Flat(place)]
+    local map = e and zoneMaps and zoneMaps[Flat(e[1])]
+    if not map then return nil end
+    return map, e[2] and e[2] / 100, e[3] and e[3] / 100
 end
 
 -- Places learned as you go: the area you're in, and the zone it's in, kept
@@ -1247,9 +1263,9 @@ function MS:TravelFromZone(zone, dungeon)
     local key = zone .. "|" .. dungeon
     local hit = zoneTravel[key]
     if hit ~= nil then return hit or nil end
-    local map = ZoneMap(zone)
+    local map, px, py = ZoneMap(zone)
     local c, x, y
-    if map and MS.OnContinent then c, x, y = MS:OnContinent(map, 0.5, 0.5) end
+    if map and MS.OnContinent then c, x, y = MS:OnContinent(map, px or 0.5, py or 0.5) end
     local secs = c and MS._GroupTravelNow(dungeon, { c = c, x = x, y = y }) or nil
     zoneTravel[key] = secs or false
     return secs

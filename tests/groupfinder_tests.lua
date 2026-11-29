@@ -140,6 +140,17 @@ C_Map.GetMapInfo = function(id) if id == 1440 then return { mapType = 3, name = 
 M.Fire("ZONE_CHANGED")
 check("a place you've been: learned in its zone", MS._GroupZoneMap("Somewhere New") == 1440)
 C_Map.GetBestMapForUnit, C_Map.GetMapInfo = gb0, gi0
+do
+    local gi1 = C_Map.GetMapInfo
+    MS._GroupZoneReset()
+    C_Map.GetMapInfo = function(id) if id == 2482 then return { mapType = 3, name = "Mount Hyjal" } end return gi1 and gi1(id) end
+    check("a place in Forever's own zones: placed by zone name", MS._GroupZoneMap("Summit of Eternity") == 2482)
+    C_Map.GetMapInfo = function(id) if id == 2548 then return { mapType = 3, name = "Riverglades" } end return gi1 and gi1(id) end
+    MS._GroupZoneReset()
+    local m, x, y = MS._GroupZoneMap("Rog'mar")
+    check("with a spot in the zone", m == 2548 and math.abs(x - 0.595) < 0.001 and math.abs(y - 0.451) < 0.001, tostring(m))
+    C_Map.GetMapInfo = gi1; MS._GroupZoneReset()
+end
 check("member Who: a subzone placed in its zone", MS._GroupZoneMap("Haldarr Encampment") == 1447 and MS._GroupZoneMap("Lost Rigger Cove") == 1446)
 check("member Who: where, and how far from the dungeon", sfk.members[3].where._text:find("Silverpine Forest")
     and sfk.members[3].where._text:find("5 min"), sfk.members[3].where._text)

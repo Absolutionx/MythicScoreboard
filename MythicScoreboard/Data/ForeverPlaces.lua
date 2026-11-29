@@ -204,3 +204,34 @@ D.PLACES = {
     ["The Apothecarium"] = 1458, ["The War Quarter"] = 1458, ["The Magic Quarter"] = 1458,
     ["The Rogues' Quarter"] = 1458, ["The Trade Quarter"] = 1458, ["Royal Quarter"] = 1458,
 }
+
+-- Places in WoW Forever's own zones (and a few more), by zone name
+-- (worked out when needed), some with where in the zone (x, y in 0-100).
+D.PLACES_MORE = {
+    ["Apothecarium"] = { "Undercity" },
+    ["Bandarion Keep"] = { "Tirisfal Glades" },
+    ["Bloodvenom Falls"] = { "Felwood" },
+    ["Bolder'ok"] = { "Riverglades", 64.4, 14.8 },
+    ["Charred Vale"] = { "Stonetalon Mountains" },
+    ["Demon Fall Canyon"] = { "Ashenvale" },
+    ["Farhold Keep"] = { "Riverglades" },
+    ["Farholde Keep"] = { "Riverglades", 66.0, 81.5 },
+    ["Feathermoon"] = { "Feralas" },
+    ["Fenris Keep"] = { "Silverpine Forest" },
+    ["Forlorn Cavern"] = { "Ironforge", 50.8, 5.6 },
+    ["Grommash Hold"] = { "Orgrimmar", 32.3, 35.8 },
+    ["Lariss Pavilion"] = { "Feralas" },
+    ["Marris Stead"] = { "Eastern Plaguelands" },
+    ["Mystic Ward"] = { "Ironforge", 36.0, 4.0 },
+    ["Ravenholdt Manor"] = { "Alterac Mountains" },
+    ["Rog'mar"] = { "Riverglades", 59.5, 45.1 },
+    ["Skywatcher Plateau"] = { "Mulgore", 33.5, 22.9 },
+    ["Summit of Eternity"] = { "Mount Hyjal" },
+    ["Tainted Foothills"] = { "Mount Hyjal" },
+    ["Talondeep Path"] = { "Stonetalon Mountains" },
+    ["The Green Belt"] = { "Wetlands" },
+    ["The Vault"] = { "Ironforge", 33.8, 60.2 },
+    ["The Weathered Nook"] = { "Thousand Needles", 53.0, 42.0 },
+    ["Twilight's Shroud"] = { "Riverglades", 32.0, 43.5 },
+    ["Twin Colossals"] = { "Feralas" },
+}
