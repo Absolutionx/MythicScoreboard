@@ -408,7 +408,7 @@ local function BuildChips(f, pg, top)
         for _, e in ipairs(row) do
             local it
             if e.label then
-                it = Text(pg, "medium", 11, P.ash2 or P.ash); it:SetText(L[e.label]); it.isLabel = true
+                it = Text(pg, "semibold", 12, WHITE); it:SetText(L[e.label]); it.isLabel = true
             else
                 it = Chip(pg, e.key, L[e.chip]); f.chips[e.key] = it; f.chips[#f.chips + 1] = it
             end
