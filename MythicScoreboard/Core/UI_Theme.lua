@@ -256,9 +256,10 @@ local function Text(parent, kind, size, col, justify, flags, layer)
 end
 
 -- Splits 135214 into "135", ".2", "K" so values align on the decimal point.
+local ABBREV_UNITS = { {1e9, "B"}, {1e6, "M"}, {1e3, "K"} }   -- (made once: it's asked for every number shown)
 local function SplitAbbrev(n)
     n = n or 0
-    local units = { {1e9, "B"}, {1e6, "M"}, {1e3, "K"} }
+    local units = ABBREV_UNITS
     for i, u in ipairs(units) do
         if n >= u[1] then
             local s = _fmt("%.1f", n / u[1])

@@ -601,7 +601,11 @@ local K = {
 UI.StatsKit = K
 
 -- ── Public ─────────────────────────────────────────────────────────────────
-function UI.BuildStatsView(sbFrame)
+-- Built the first time the page opens (UI.OpenStats), not with the window:
+-- many sessions never open it.
+local statsParent
+function UI.BuildStatsView(sbFrame) statsParent = sbFrame end
+local function BuildStatsNow(sbFrame)
     view = CreateFrame("Frame", nil, sbFrame)
     view:SetPoint("TOPLEFT", sbFrame, "TOPLEFT", 1, -(HDR_H + 1))
     view:SetPoint("BOTTOMRIGHT", sbFrame, "BOTTOMRIGHT", -1, 1)
@@ -640,8 +644,8 @@ function UI.RefreshStats(force)
     controls:Show()
     controls.charBtn:SetShown(S.multiChar)
     UI.SetNameText(controls.charBtn.text, who == "all" and L["All characters"] or CharName(who))
-    local items = MS:LootHistory()
-    controls.lootTab.SetLabel(#items > 0 and (L["Loot"] .. "  " .. CT(P.ash2, #items)) or L["Loot"])
+    local nItems = MS:LootCount()
+    controls.lootTab.SetLabel(nItems > 0 and (L["Loot"] .. "  " .. CT(P.ash2, nItems)) or L["Loot"])
     controls.dunTab.Refresh(); controls.lootTab.Refresh(); controls.trendTab.Refresh()
     if controls.keysTab then controls.keysTab.Refresh() end
     controls.Layout()
@@ -709,7 +713,7 @@ function UI.RefreshStats(force)
     lootView:SetShown(onLoot)
     if keysView then keysView:SetShown(onKeys) end
     if trendsView then trendsView:SetShown(onTrends) end
-    if onLoot then K.FillLoot(lootView, items)
+    if onLoot then K.FillLoot(lootView, MS:LootHistory())
     elseif onTrends then K.FillTrends(trendsView, MS:TrendStats())
     elseif onKeys then K.FillKeys(keysView, keyStats)
     elseif comparing then K.FillCompare(compareView, MS:CompareRuns(S.compareA, S.compareB))
@@ -733,6 +737,7 @@ function UI.OpenStats()
     S.trendDay = nil
     drawnSig = nil
     if UI.frame.SettingsPopup then UI.frame.SettingsPopup:Hide() end
+    if not view then BuildStatsNow(statsParent or UI.frame) end
     SetRunViewShown(false)
     view:Show()
     if UI.frame.StatsBtn then UI.frame.StatsBtn.SetActive(true) end
@@ -741,7 +746,7 @@ function UI.OpenStats()
 end
 
 function UI.CloseStats()
-    if not UI.statsOpen then return end
+    if not (UI.statsOpen and view) then return end
     UI.statsOpen = false
     view:Hide()
     controls:Hide()

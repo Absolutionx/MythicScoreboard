@@ -67,6 +67,8 @@ for _, w in ipairs(M.allFrames) do
     end
 end
 check("loot tab", lootTab ~= nil)
+-- (lists as tall as in the game: the loot list draws only the rows in view)
+for _, w in ipairs(M.allFrames) do if w._kind == "ScrollFrame" then w._h = 500 end end
 lootTab:Fire("OnClick"); M.RunTimers(2)
 local rows = lootRows()
 check("rows with remove buttons", #rows == 3, #rows)
@@ -120,6 +122,23 @@ MS.IsOwnRun = realOwn
 
 local function errorsPrinted()
     for _, p in ipairs(M.printed) do if p:find("rror") then return p end end
+end
+-- A long history: only the rows in view are drawn, and scrolling draws the next.
+do
+    local K = UI.StatsKit
+    local lv = K.BuildLoot(UI.frame)
+    lv.sf._h = 200
+    local run = { dungeon = "Somewhere", at = 1000, loot = {} }
+    local items = {}
+    for i = 1, 300 do items[i] = { item = { link = "item:" .. i, q = 3, t = i }, run = run } end
+    K.FillLoot(lv, items)
+    local shown = 0
+    for _, w in ipairs(lv.sf.scrollContent._children) do if w._shown and w.data then shown = shown + 1 end end
+    check("long loot list: only the rows in view drawn", shown > 0 and shown < 20, shown)
+    lv.sf.GetVerticalScroll = function() return 100 * K.LOOT_ROW end
+    lv.sf.scrollBar:GetScript("OnValueChanged")(lv.sf.scrollBar, 100 * K.LOOT_ROW)
+    check("long loot list: scrolled, the next rows", lv.drawnFrom == 101, lv.drawnFrom)
+    check("long loot list: the whole height to scroll", lv.sf.scrollContent._h == 300 * K.LOOT_ROW, lv.sf.scrollContent._h)
 end
 check("no errors at all", not errorsPrinted(), errorsPrinted())
 io.stdout:write(("%s: %d passed, %d failed\n"):format(MS.FLAVOR or "retail", passes, fails))

@@ -749,6 +749,14 @@ function MS:KeyStats() local _ = self:StatsRuns(); return Memo(self, "keys", Key
 
 function MS:StatsOverview() local _ = self:StatsRuns(); return Memo(self, "overview", StatsOverviewNow) end
 function MS:LootHistory() local _ = self:StatsRuns(); return Memo(self, "loot", LootHistoryNow) end
+-- How many items (for the Loot tab's label): counted, without building and
+-- sorting the whole list.
+local function LootCountNow(self)
+    local n = 0
+    for _, e in ipairs(self:StatsRuns()) do n = n + #(e.loot or {}) end
+    return n
+end
+function MS:LootCount() local _ = self:StatsRuns(); return Memo(self, "lootN", LootCountNow) end
 function MS:StatsForDungeon(name)
     local _ = self:StatsRuns()
     return Memo(self, "d:" .. tostring(name), StatsForDungeonNow, name)

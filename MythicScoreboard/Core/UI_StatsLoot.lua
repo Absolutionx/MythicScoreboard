@@ -2,7 +2,7 @@
 -- first, with its dungeon, boss and date. Items can be removed one at a
 -- time (two clicks on the x) or all at once (Clear loot, after a yes).
 
-local _max, _min = math.max, math.min
+local _max, _min, _floor = math.max, math.min, math.floor
 local _fmt = string.format
 
 local MS = _G["MythicScoreboard"]
@@ -177,6 +177,7 @@ function UI.AskClearLoot()
 end
 
 -- The tab: its column headers, the Clear loot button, the scrolling list.
+local DrawLootRows                -- (below: the rows in view)
 local function BuildLoot(parent)
     local lv = CreateFrame("Frame", nil, parent)
     lv:SetAllPoints()
@@ -211,6 +212,12 @@ local function BuildLoot(parent)
     lv.sf:SetPoint("BOTTOMLEFT", lv, "BOTTOMLEFT", X0, 8)
     lv.sf:SetWidth(FRAME_W - 2 * X0)
     lv.rowAt, lv.rowsHideFrom = Pool(function() return MakeLootRow(lv.sf.scrollContent) end)
+    -- (scrolled: the rows now in view drawn)
+    local onScroll = lv.sf.scrollBar:GetScript("OnValueChanged")
+    lv.sf.scrollBar:SetScript("OnValueChanged", function(self, val)
+        if onScroll then onScroll(self, val) end
+        if lv.items then DrawLootRows(lv) end
+    end)
     lv.empty = Text(lv, "regular", 15, P.ash, "CENTER")
     lv.empty:SetPoint("CENTER", lv, "CENTER", 0, -10)
     lv.empty:SetWidth(560); lv.empty:SetWordWrap(true)
@@ -218,15 +225,24 @@ local function BuildLoot(parent)
     return lv
 end
 
--- The list filled from LootHistory (Archive.lua), newest first.
-local function FillLoot(lv, items)
-    lv.band.labels.char:SetShown(S.multiChar)
-    local y, n = 0, _min(#items, MAX_LOOT)
-    for i = 1, n do
+-- The list filled from LootHistory (Archive.lua), newest first. Only the
+-- rows in view are drawn (a long history holds hundreds of items), and
+-- drawn again as the list scrolls.
+DrawLootRows = function(lv)
+    local items, n = lv.items or {}, lv.n or 0
+    local h, top = lv.sf:GetHeight() or 0, lv.sf:GetVerticalScroll() or 0
+    local first, last = 1, n
+    if h > 0 then
+        first = _max(1, _floor(top / LOOT_ROW) + 1)
+        last = _min(n, first + math.ceil(h / LOOT_ROW))
+    end
+    local shown = 0
+    for i = first, last do
         local it = items[i]
         local l, e = it.item, it.run
-        local row = lv.rowAt(i)
-        row:SetPoint("TOPLEFT", lv.sf.scrollContent, "TOPLEFT", 0, -y)
+        shown = shown + 1
+        local row = lv.rowAt(shown)
+        row:SetPoint("TOPLEFT", lv.sf.scrollContent, "TOPLEFT", 0, -(i - 1) * LOOT_ROW)
         if not (row.data and row.data.item == it.item) then row.del.Disarm() end
         row.data = it
         row.del:SetShown(MS:IsOwnRun(e))       -- other characters' loot is changed on them
@@ -240,12 +256,18 @@ local function FillLoot(lv, items)
         row.cells.boss:SetText(l.b and CT(P.ash, l.b) or CT(P.ash2, L["Trash"]))
         row.cells.date:SetText(CT(P.ash, Day(e.at)))
         UI.SetNameText(row.cells.char, S.multiChar and CharName(MS:RunOwner(e)) or "")
-        y = y + LOOT_ROW
     end
-    lv.rowsHideFrom(n + 1)
-    lv.sf.scrollContent:SetHeight(_max(1, y))
+    lv.rowsHideFrom(shown + 1)
+    lv.drawnFrom = first
+end
+
+local function FillLoot(lv, items)
+    lv.band.labels.char:SetShown(S.multiChar)
+    lv.items, lv.n = items, _min(#items, MAX_LOOT)
+    lv.sf.scrollContent:SetHeight(_max(1, lv.n * LOOT_ROW))
     lv.sf.UpdateRange()
-    lv.empty:SetShown(n == 0)
+    DrawLootRows(lv)
+    lv.empty:SetShown(lv.n == 0)
     lv.clear:SetShown(OwnItems(items) > 0)
 end
 
