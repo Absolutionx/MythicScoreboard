@@ -1073,30 +1073,59 @@ local function Unmuffle(job)
     for _, w in ipairs(job and job.muffled or {}) do pcall(w.RegisterEvent, w, "WHO_LIST_UPDATE") end
     if job then job.muffled = {} end
 end
-function MS:GroupRequestWho(r)
+-- One /who at a time, for anyone (a request, or a member of a group): the
+-- answer kept by name (MS.whoCache) for ten minutes, and on the request if
+-- it was for one.
+MS.whoCache = {}
+function MS:WhoFor(name)
+    local w = name and MS.whoCache[Short(name)]
+    if w and not w.pending and GetTime() - (w.at or 0) > 600 then return nil end
+    return w
+end
+function MS:WhoLookup(name, r)
     local FL = G("C_FriendList")
-    if not (FL and FL.SendWho) then return false end
+    if not (name and FL and FL.SendWho) then return false end
+    if whoFor and GetTime() - whoFor.at < 5 then
+        MS.Say(L["Wait a moment: the last /who isn't back yet."])
+        return false
+    end
     if FL.SetWhoToUi then pcall(FL.SetWhoToUi, true) end
     local shown = {}
-    for _, name in ipairs(WHO_WINDOWS) do
-        local w = G(name)
-        if w and w.IsShown then shown[name] = w:IsShown() end
+    for _, wn in ipairs(WHO_WINDOWS) do
+        local w = G(wn)
+        if w and w.IsShown then shown[wn] = w:IsShown() end
     end
-    whoFor = { r = r, at = GetTime(), shown = shown, muffled = {} }
+    whoFor = { name = name, r = r, at = GetTime(), shown = shown, muffled = {} }
     Muffle(true)
-    r.who = { pending = true }
-    local ok = pcall(FL.SendWho, _fmt('n-"%s"', Short(r.name)))
-    if not ok then Unmuffle(whoFor); r.who = nil; whoFor = nil end
+    local pending = { pending = true, at = GetTime() }
+    MS.whoCache[Short(name)] = pending
+    if r then r.who = pending end
+    local ok = pcall(FL.SendWho, _fmt('n-"%s"', Short(name)))
+    if not ok then
+        Unmuffle(whoFor); whoFor = nil
+        MS.whoCache[Short(name)] = nil
+        if r then r.who = nil end
+    end
     -- (no answer in a few seconds: the windows hear /who again regardless)
     local job = whoFor
     if job and C_Timer then
         C_Timer.After(5, function()
-            if whoFor == job then Unmuffle(job); whoFor = nil; r.who = { offline = true }; Changed() end
+            if whoFor == job then
+                Unmuffle(job); whoFor = nil
+                local none = { offline = true, at = GetTime() }
+                MS.whoCache[Short(name)] = none
+                if r then r.who = none end
+                Changed()
+                if MS.OnWhoResult then MS.OnWhoResult(name) end
+            end
         end)
     end
     Changed()
+    if MS.OnWhoResult then MS.OnWhoResult(name) end
     return ok
 end
+function MS:GroupRequestWho(r) return self:WhoLookup(r.name, r) end
+
 local function WhoArrived()
     local job = whoFor
     if not job then return end
@@ -1104,30 +1133,71 @@ local function WhoArrived()
     -- (heard again a moment later: not while this answer is still being handed round)
     if C_Timer then C_Timer.After(0.1, function() Unmuffle(job) end) else Unmuffle(job) end
     local FL = G("C_FriendList")
-    local r, found = job.r, nil
+    local found
     local okN, n = pcall(FL.GetNumWhoResults)
     for i = 1, (okN and n or 0) do
         local ok, w = pcall(FL.GetWhoInfo, i)
-        if ok and type(w) == "table" and w.fullName and Short(w.fullName) == Short(r.name) then found = w; break end
+        if ok and type(w) == "table" and w.fullName and Short(w.fullName) == Short(job.name) then found = w; break end
     end
-    r.who = found and { level = RN(found.level), guild = R(found.fullGuildName), zone = R(found.area),
-                        class = R(found.filename), classText = R(found.classStr), race = R(found.raceStr) }
-        or { offline = true }
-    if found then
-        r.info = r.info or {}
-        r.info.class = r.info.class or r.who.class
-        r.info.level = r.info.level or r.who.level
+    local who = found and { level = RN(found.level), guild = R(found.fullGuildName), zone = R(found.area),
+                            class = R(found.filename), classText = R(found.classStr), race = R(found.raceStr), at = GetTime() }
+        or { offline = true, at = GetTime() }
+    MS.whoCache[Short(job.name)] = who
+    local r = job.r
+    if r then
+        r.who = who
+        if found then
+            r.info = r.info or {}
+            r.info.class = r.info.class or who.class
+            r.info.level = r.info.level or who.level
+        end
     end
     -- (and if one opened anyway, put away again if it wasn't open before)
     local hide = G("HideUIPanel")
-    for _, name in ipairs(WHO_WINDOWS) do
-        local w = G(name)
-        if w and w.IsShown and w:IsShown() and not job.shown[name] then
+    for _, wn in ipairs(WHO_WINDOWS) do
+        local w = G(wn)
+        if w and w.IsShown and w:IsShown() and not job.shown[wn] then
             if not (hide and pcall(hide, w)) then pcall(w.Hide, w) end
         end
     end
     Changed()
+    if MS.OnWhoResult then MS.OnWhoResult(job.name) end
 end
+
+-- Roughly how long from somewhere in a zone (as /who names it) to a
+-- dungeon's entrance, in seconds: from the middle of the zone, by the
+-- directions' own estimate (your flight paths, not theirs: a rough idea).
+-- nil when the zone isn't known; 0 when it's the dungeon itself.
+local zoneMaps, zoneTravel = nil, {}
+local function ZoneMap(zone)
+    if not zoneMaps then
+        zoneMaps = {}
+        local M = G("C_Map")
+        if M and M.GetMapInfo then
+            for id = 1, 2600 do
+                local ok, info = pcall(M.GetMapInfo, id)
+                if ok and type(info) == "table" and info.name and (info.mapType == 3 or info.mapType == 2) then
+                    zoneMaps[Flat(info.name)] = zoneMaps[Flat(info.name)] or id
+                end
+            end
+        end
+    end
+    return zone and zoneMaps[Flat(zone)]
+end
+function MS:TravelFromZone(zone, dungeon)
+    if not (zone and dungeon) then return nil end
+    if Flat(zone):find(Flat(dungeon), 1, true) or Flat(dungeon):find(Flat(zone), 1, true) then return 0 end
+    local key = zone .. "|" .. dungeon
+    local hit = zoneTravel[key]
+    if hit ~= nil then return hit or nil end
+    local map = ZoneMap(zone)
+    local c, x, y
+    if map and MS.OnContinent then c, x, y = MS:OnContinent(map, 0.5, 0.5) end
+    local secs = c and MS._GroupTravelNow(dungeon, { c = c, x = x, y = y }) or nil
+    zoneTravel[key] = secs or false
+    return secs
+end
+function MS._GroupZoneReset() zoneMaps, zoneTravel = nil, {} end
 
 -- ── Trying it out: /sb groups test ─────────────────────────────────────────
 -- Requests from people you know, to see the extra details: someone from

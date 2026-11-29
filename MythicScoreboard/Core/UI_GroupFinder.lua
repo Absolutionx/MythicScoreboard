@@ -155,6 +155,20 @@ end
 -- ── Find a group: one line per group ───────────────────────────────────────
 -- Who leads it: the listing's leader, or (when the game hasn't said yet)
 -- the member marked as leader, or the first one.
+-- What /who said about someone, and how far that is from a dungeon.
+function UI.WhereLine(w, dungeon)
+    if not w then return "" end
+    if w.pending then return L["Asking /who..."] end
+    if w.offline then return L["/who didn't find them (offline?)"] end
+    local parts = {}
+    if w.zone and w.zone ~= "" then parts[#parts + 1] = Coloured(w.zone, P.ivory) end
+    local secs = dungeon and w.zone and MS:TravelFromZone(w.zone, dungeon)
+    if secs == 0 then parts[#parts + 1] = Coloured(L["at the dungeon"], P.verdHi)
+    elseif secs then parts[#parts + 1] = _fmt(L["~%s from the dungeon"], MS.MinutesFrom(secs)) end
+    if w.guild and w.guild ~= "" then parts[#parts + 1] = "<" .. w.guild .. ">" end
+    return table.concat(parts, "  ·  ")
+end
+
 local function Leader(g)
     if g.leader then return g.leader end
     for _, m in ipairs(g.members or {}) do if m.leader and m.name then return m.name end end
@@ -300,11 +314,13 @@ local function Paint(c, g, open)
     c.fullText:SetShown(g.full == true)
     -- Opened.
     local y = -ROW_H
+    -- (opened: one member a line, with Who: where they are, and how far
+    -- that is from the dungeon)
+    local MEMBER_H = 24
     for i, m in ipairs(c.members) do
         local who = open and g.members[i]
         if who then
-            local col, row = (i - 1) % 2, _floor((i - 1) / 2)
-            local x, yy = 18 + col * 320, y - 2 - row * 20
+            local x, yy = 18, y - 4 - (i - 1) * MEMBER_H
             m.role:ClearAllPoints(); m.role:SetPoint("TOPLEFT", x, yy)
             SetRole(m.role, who.role); m.role:SetShown(who.role ~= nil)
             m.icon:ClearAllPoints(); m.icon:SetPoint("LEFT", m.role, "RIGHT", 4, 0)
@@ -317,12 +333,24 @@ local function Paint(c, g, open)
             m.level:ClearAllPoints(); m.level:SetPoint("TOPLEFT", x + 230, yy - 1)
             m.level:SetText(who.level and tostring(who.level) or "")
             m.name:Show(); m.level:Show()
+            if not m.who then
+                m.who = Button(c, L["Who"]); m.who:SetSize(52, 20)
+                m.where = Text(c, "medium", 12, P.ash); m.where:SetWidth(LIST_W - 360); m.where:SetWordWrap(false)
+            end
+            m.who:ClearAllPoints(); m.who:SetPoint("TOPLEFT", x + 250, yy + 3)
+            m.where:ClearAllPoints(); m.where:SetPoint("LEFT", m.who, "RIGHT", 10, 0)
+            local name = who.name
+            m.who:SetScript("OnClick", function() if name then MS:WhoLookup(name) end end)
+            m.who:SetShown(name ~= nil)
+            m.where:SetText(UI.WhereLine(MS:WhoFor(name), g.dungeon))
+            m.where:Show()
         else
             m.role:Hide(); m.icon:Hide(); m.name:Hide(); m.level:Hide()
+            if m.who then m.who:Hide(); m.where:Hide() end
         end
     end
     if open then
-        y = y - 2 - _ceil(#g.members / 2) * 20 - 6
+        y = y - 4 - #g.members * MEMBER_H - 6
         -- The comment (the game may keep its text to itself: then just shown).
         local has = not rawequal(g.comment, nil)
             and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
@@ -501,7 +529,15 @@ local function About(q)
     if i.role then parts[#parts + 1] = L[ROLE_LABELS[i.role]] end
     if i.listedFor then parts[#parts + 1] = _fmt(L["Listed for %s"], i.listedFor) end
     if w and w.guild and w.guild ~= "" then parts[#parts + 1] = "<" .. w.guild .. ">" end
-    if w and w.zone and w.zone ~= "" then parts[#parts + 1] = w.zone end
+    if w and w.zone and w.zone ~= "" then
+        parts[#parts + 1] = w.zone
+        -- (how far from your listing's first dungeon)
+        local mine = MS:MyListing()
+        local a = mine and mine.ids[1] and MS._GroupActivity(mine.ids[1])
+        local secs = a and a.dungeon and MS:TravelFromZone(w.zone, a.dungeon)
+        if secs == 0 then parts[#parts + 1] = Coloured(L["at the dungeon"], P.verdHi)
+        elseif secs then parts[#parts + 1] = _fmt(L["~%s from the dungeon"], MS.MinutesFrom(secs)) end
+    end
     if w and w.offline then parts[#parts + 1] = L["/who didn't find them (offline?)"] end
     if w and w.pending then parts[#parts + 1] = L["Asking /who..."] end
     if i.played then
@@ -1088,6 +1124,12 @@ function UI.ShowGroupPage(key)
 end
 -- (older name: the listing page in place of the groups, or back)
 function UI.ShowListPage(on) UI.ShowGroupPage(on and "listing" or "find") end
+
+-- A /who back: the open group redrawn (where its members are).
+MS.OnWhoResult = function()
+    local f = frame
+    if f and f:IsShown() and f.page == "find" and f.opened then UI.RefreshGroupFinder() end
+end
 
 -- Travel times worked out (a few each frame): the rows redrawn with them.
 MS.OnGroupTravel = function()
