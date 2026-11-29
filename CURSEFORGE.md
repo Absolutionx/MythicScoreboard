@@ -2,7 +2,7 @@
 
 **A scoreboard for every dungeon run, for World of Warcraft: Midnight and WoW Forever.**
 
-Mythic Scoreboard follows your group through each dungeon: damage, healing, deaths, interrupts, dispels and loot, every boss kill on a timeline, and a permanent record of every run across all your characters. On WoW Forever it also tracks what each run did for you: experience, kills, quests, gold and reputation.
+Mythic Scoreboard follows your group through each dungeon: damage, healing, deaths, interrupts, dispels and loot, every boss kill on a timeline, and a permanent record of every run across all your characters. On WoW Forever it also tracks what each run did for you: experience, kills, quests, gold and reputation, and adds a group finder and a raid scoreboard (a work in progress, ready for Forever's raids).
 
 ---
 
@@ -51,6 +51,42 @@ Every run is kept in a permanent archive, even after it drops out of history. Op
 
 ---
 
+## The group finder (WoW Forever)
+
+Looking For Group in its own window, with what the addon knows about every player. Open it with the **Groups** button under the scoreboard's close button or `/sb groups`; in settings you can add a floating button, or have the game's Looking For Group key open it instead.
+
+**Find a group**
+- Search by dungeon or leader, or pick a dungeon from the **Dungeons** list. A single dungeon is searched for on its own, so you see all of its groups
+- One line per group: its dungeons, leader, play style, how long it's been up, how far you'd travel and the roles it has
+- **What the addon knows,** on the same line: your record in that dungeon (first time, or your clears and best time), who in it you've played with, whether you're at your instance limit, and anyone from your blacklist
+- Click a group to see each member's level, where they are and how far that is from the dungeon, with Directions and Message buttons
+- **Filters:** your level, needs your role, has a tank or a healer; hide full groups, groups at your instance limit, players on their own, your class, or a class twice
+
+**List your group**
+- Pick the dungeons, your role, play style, a comment and whether new players are welcome; change it later without relisting
+- How long you've been listed, at the top of every tab
+
+**Who wants in**
+- Everyone who asks to join, invites you or whispers you while you're listed, in one list
+- What's known about each of them: class, race and level, role, what they listed for, Friend and Guild tags, runs you've done together, your blacklist note, and where they are and how far from the dungeon
+- **Invite, Accept, Decline, Message and Blacklist,** one click each. Accepting an invite fills in the game's role popup with your role
+- **Your blacklist works here too:** their invites can be turned down for you (with Undo), and their requests shown in red or left out
+
+---
+
+## Raids (WoW Forever, work in progress)
+
+A raid scoreboard, ready for WoW Forever's raids. Until they open, it shows sample raids so you can see what's coming, and says so with a **Work in progress** tag. Comments and suggestions are welcome: click the tag for the CurseForge and GitHub links.
+
+- Open it with the **Raids** button under the scoreboard's close button, or `/sb raid 10`, `/sb raid 20` or `/sb raid 40`. Inside a raid, `/sb` opens it
+- **Overview** of the whole raid by role (tanks, healers, damage): loot, deaths, damage taken, damage, healing, interrupts and dispels
+- **Stat tabs** that rank everyone like the game's damage meter: class and role icons, the amount, per second and a bar in the class colour
+- **Boss timeline:** every pull as a kill or a wipe, boss portraits with kill times, and deaths marked by class. Click a boss for that fight alone; hover the trash between bosses for how long it took and who died
+- **Hover anything for more:** a player's damage and healing by spell, dispels by type and deaths; an item and who looted it
+- **Run history** to look back at any raid
+
+---
+
 ## Made for WoW Forever
 
 - Every Forever dungeon with its level range and bosses, on any client language
@@ -62,7 +98,6 @@ Every run is kept in a permanent archive, even after it drops out of history. Op
 - **Directions to any dungeon:** click its marker for an arrow above your character, step-by-step directions using the flight paths you know, boats and zeppelins between continents, and your hearthstone, Astral Recall or mage teleports when they save time, with the distance and the time left, plus the route drawn on the world map
 - **Take flights automatically** (optional): talking to the flight master goes straight to the flight on your route
 - **A blacklist with notes:** right-click a player (in your group, the Looking For Group window or the scoreboard) to add them. You're warned when one is in your group, and their listings get a red border in Looking For Group
-- **A group finder of its own:** search by dungeon or leader (or pick from a list), filter by level, role, tank or healer, class and more, see each member's level, where they are and how far from the dungeon, list your group, and see everyone who asks to join, invites or whispers you, with what's known about them and Invite, Accept, Message and Blacklist buttons. Blacklisted players' invites can be turned down for you
 
 ---
 
@@ -91,5 +126,6 @@ Every run is kept in a permanent archive, even after it drops out of history. Op
 | `/sb clear` | Clear run history (your stats are kept) |
 | `/sb blacklist` | WoW Forever: your blacklist |
 | `/sb groups` | WoW Forever: the group finder |
+| `/sb raid 10`, `20` or `40` | WoW Forever: the raid view (work in progress) |
 | `/sb routedebug` | WoW Forever: why the directions chose their route |
 | `/sb help` | All commands |
