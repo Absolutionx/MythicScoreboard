@@ -307,6 +307,8 @@ for i = 100, 189 do
                members = { { name = "P" .. i, classFilename = "MAGE", level = 24 } } }
 end
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+check("new results: read now, drawn next frame", f.relayoutSoon == true and #f.listings > 40)
+f:GetScript("OnUpdate")(f, 0.01)
 local shownCards = 0
 for _, c in ipairs(f.cards) do if c._shown then shownCards = shownCards + 1 end end
 check("a page of 40 rows", shownCards == 40 and #f.shown == 40, shownCards)
@@ -362,7 +364,7 @@ MS:SetGroupFilter("fitsMe", true)
 RES[16] = nil
 -- Nothing found.
 local keep = RES; RES = {}
-M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
 check("empty: says to refresh", f.empty._shown and f.empty._text:find("Refresh"))
 RES = keep
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")

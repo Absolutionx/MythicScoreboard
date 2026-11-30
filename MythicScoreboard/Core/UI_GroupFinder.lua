@@ -1425,6 +1425,16 @@ local function Build()
         else
             -- (noted as seen, so the once-a-second check doesn't read it all again)
             self.listings, self.searchedAt, self.status, self.mark = nil, time(), nil, MS:GroupResultsMark()
+            -- Read now, drawn on the next frame: the two together could take
+            -- longer than a frame has, which shows as a hitch.
+            if self:IsShown() then
+                local clock = MS._groupTrace and rawget(_G, "debugprofilestop")
+                local t0 = clock and clock()
+                self.listings = MS:GroupListings()
+                if clock then Trace("Read: %.1f ms for %d listings (drawn next frame)", clock() - t0, #self.listings) end
+                self.relayoutSoon = true
+                return
+            end
         end
         if self:IsShown() then UI.RefreshGroupFinder() end
     end)
