@@ -312,11 +312,17 @@ local function ReadListing(C, id, ctx, anyActivity)
         numMembers = n, solo = n == 1, seenAt = GetTime(),
         mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
     }
-    -- How the group plays ("Relaxed"...), as the game words it.
+    -- How the group plays ("Relaxed"...), as the game words it (asked once
+    -- for each of the few there are, not once a listing).
     local style = RN(info.generalPlaystyle) or RN(info.playstyle)
     if style and style > 0 and C.GetPlaystyleString then
-        local okS, text = pcall(C.GetPlaystyleString, style, act.info)
-        g.playstyle = okS and R(text) or nil
+        local said = ctx.styles[style]
+        if said == nil then
+            local okS, text = pcall(C.GetPlaystyleString, style, act.info)
+            said = okS and R(text) or false
+            ctx.styles[style] = said
+        end
+        g.playstyle = said or nil
     end
     g.counts = Counts(C, id)
     if g.counts then g.open = OpenFromCounts(g.counts, size) else MS:GroupDetails(g) end
@@ -344,7 +350,7 @@ local function Context()
     local c, x, y
     if MS.PlayerSpot then c, x, y = MS:PlayerSpot() end
     return { level = UnitLevel("player") or 0, records = Records(), here = x and { c = c, x = x, y = y },
-             can = MS:RolesICanPlay(), limits = {}, dists = {} }
+             can = MS:RolesICanPlay(), limits = {}, dists = {}, styles = {} }
 end
 
 -- Every dungeon listing the game's last search found.

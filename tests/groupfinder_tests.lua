@@ -391,6 +391,17 @@ check("name not here yet: a question mark", late and late.members[2].name._text 
 RES[19].members[2].name = "Later"
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULT_UPDATED", 19)
 check("name arrives: shown at once", late.members[2].name._text == "Later", late.members[2].name._text)
+-- A burst of them (as a search's results fill in): the list laid out again
+-- once, on the next frame, not once each.
+do
+    local refreshes, rf0 = 0, UI.RefreshGroupFinder
+    UI.RefreshGroupFinder = function(...) refreshes = refreshes + 1; return rf0(...) end
+    for _ = 1, 20 do f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULT_UPDATED", 19) end
+    check("a burst of updates: no redraw each", refreshes == 0, refreshes)
+    f:GetScript("OnUpdate")(f, 0.01)
+    check("a burst of updates: at most one redraw, next frame", refreshes <= 1, refreshes)
+    UI.RefreshGroupFinder = rf0
+end
 RES[19].members[2].name = nil
 f.listings = nil; UI.RefreshGroupFinder()
 late = rowOf(19)

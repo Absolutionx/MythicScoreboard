@@ -433,6 +433,7 @@ local function Paint(c, g, open)
     end
     c.opened = open and true or false
     c:SetHeight(-y)
+    c.paintedH = -y
     return -y
 end
 
@@ -1436,6 +1437,7 @@ local function Build()
     local tick, fill = 0, 0
     f:SetScript("OnUpdate", function(self, elapsed)
         tick, fill = tick + (elapsed or 0), fill + (elapsed or 0)
+        if self.relayoutSoon then self.relayoutSoon = nil; UI.RefreshGroupFinder() end
         -- Names still on their way: looked for a few times a second.
         if fill >= 0.2 then fill = 0; UI.FillPartialCards(); UI.PaintWhoButtons() end
         -- (Search now's pulse, smooth)
@@ -1481,17 +1483,21 @@ function UI.FillPartialCards(id)
             local after = 0
             for _, m in ipairs(g.members or {}) do if m.name then after = after + 1 end end
             if after ~= before then
-                local h0 = c:GetHeight()
-                if Paint(c, g, c.opened) ~= h0 then relayout = true end
+                local h0 = c.paintedH
+                if math.abs((Paint(c, g, c.opened) or 0) - (h0 or 0)) > 0.5 then relayout = true end
             end
         end
     end
-    if relayout then UI.RefreshGroupFinder() end
+    -- (names come in a burst as a search's results fill in, one listing
+    -- at a time: the list laid out again once, on the next frame, not
+    -- once for each of them)
+    if relayout then f.relayoutSoon = true end
 end
 
 function UI.RefreshGroupFinder()
     local f = frame
     if not (f and f:IsShown()) then return end
+    f.relayoutSoon = nil
     UI.PaintHeaderLine()
     -- Read from the game once per search; filters work on what was read.
     -- (/sb groups trace: how long each part takes, in milliseconds)
