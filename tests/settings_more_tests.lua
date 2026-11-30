@@ -14,6 +14,7 @@ M.Fire("ADDON_LOADED", "MythicScoreboard"); M.RunTimers(4)
 local forever = MS.FLAVOR == "forever"
 MS:BuildUI()
 local pop = UI.frame.SettingsPopup
+pop.Build()
 local function page(title)
     for i, e in ipairs(pop.nav) do if e.label._text == title then pop.nav[i]:GetScript("OnClick")(pop.nav[i]); return pop.pages[i] end end
 end

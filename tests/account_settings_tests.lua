@@ -96,6 +96,8 @@ check("right-click the corner: 100% again", MS:GetWindowScale() == 1 and math.ab
 -- Settings' Reset size button.
 MS:SetWindowScale(0.7)
 local pop = win.SettingsPopup
+check("settings: its pages not built until it's opened", pop and pop.pages == nil)
+pop:Show(); pop:Hide()
 local reset = pop and pop.ResetScaleBtn
 check("settings: a Reset size button", reset ~= nil)
 if reset then reset:GetScript("OnClick")(reset) end

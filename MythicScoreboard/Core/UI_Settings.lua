@@ -515,55 +515,61 @@ function UI.BuildSettingsPopup(sbFrame, settBtn)
     settPop:SetPoint("TOPRIGHT", settBtn, "BOTTOMRIGHT", 0, -4)
     Box(settPop)
     settPop:Hide()
+    settPop.Refresh = function() end
 
-    local refreshers, tallest = {}, 0
-    settPop.pages, settPop.nav = {}, {}
-    for _, pg in ipairs(PAGES) do
-        if pg.shown ~= false then
-            local page = CreateFrame("Frame", nil, settPop)
-            page:SetPoint("TOPLEFT", NAV_W + 1, 0); page:SetSize(COL_W, 100)
-            page.colX = 0
-            page.Refresh = function() settPop.Refresh() end
-            local yOff = -8
-            for gi, g in ipairs(pg.groups) do
-                if g.shown ~= false then
-                    if gi > 1 and yOff < -8 then yOff = yOff - GAP end
-                    yOff = Heading(page, yOff, L[g.title])
-                    yOff = PlaceRows(page, yOff, g.rows, refreshers)
+    -- Its pages are built the first time it opens, not with the window:
+    -- a few hundred pieces, and most sessions never open it.
+    function settPop.Build()
+        if settPop.pages then return end
+        local refreshers, tallest = {}, 0
+        settPop.pages, settPop.nav = {}, {}
+        for _, pg in ipairs(PAGES) do
+            if pg.shown ~= false then
+                local page = CreateFrame("Frame", nil, settPop)
+                page:SetPoint("TOPLEFT", NAV_W + 1, 0); page:SetSize(COL_W, 100)
+                page.colX = 0
+                page.Refresh = function() settPop.Refresh() end
+                local yOff = -8
+                for gi, g in ipairs(pg.groups) do
+                    if g.shown ~= false then
+                        if gi > 1 and yOff < -8 then yOff = yOff - GAP end
+                        yOff = Heading(page, yOff, L[g.title])
+                        yOff = PlaceRows(page, yOff, g.rows, refreshers)
+                    end
                 end
+                page.title = L[pg.title]
+                if page.ResetScaleBtn then settPop.ResetScaleBtn = page.ResetScaleBtn end   -- (for tests)
+                tallest = math.max(tallest, -yOff + 10)
+                page:Hide()
+                local i = #settPop.pages + 1
+                settPop.pages[i] = page
+                local entry = NavEntry(settPop, i, page.title)
+                entry:SetScript("OnClick", function() settPop.ShowPage(i) end)
+                settPop.nav[i] = entry
             end
-            page.title = L[pg.title]
-            if page.ResetScaleBtn then settPop.ResetScaleBtn = page.ResetScaleBtn end   -- (for tests)
-            tallest = math.max(tallest, -yOff + 10)
-            page:Hide()
-            local i = #settPop.pages + 1
-            settPop.pages[i] = page
-            local entry = NavEntry(settPop, i, page.title)
-            entry:SetScript("OnClick", function() settPop.ShowPage(i) end)
-            settPop.nav[i] = entry
         end
-    end
-    -- A line between the list and the page.
-    local mid = Solid(settPop, "ARTWORK", 0, P.line[1], P.line[2], P.line[3], 0.8)
-    mid:SetWidth(1)
-    mid:SetPoint("TOP", settPop, "TOPLEFT", NAV_W + 0.5, -10)
-    mid:SetPoint("BOTTOM", settPop, "BOTTOMLEFT", NAV_W + 0.5, 10)
-    -- As tall as the tallest page, so it doesn't jump between pages.
-    local navH = 8 + #settPop.pages * (NAV_H + 2) + 8
-    local h = math.ceil(math.max(tallest, navH))
-    settPop:SetHeight(h + h % 2)
+        -- A line between the list and the page.
+        local mid = Solid(settPop, "ARTWORK", 0, P.line[1], P.line[2], P.line[3], 0.8)
+        mid:SetWidth(1)
+        mid:SetPoint("TOP", settPop, "TOPLEFT", NAV_W + 0.5, -10)
+        mid:SetPoint("BOTTOM", settPop, "BOTTOMLEFT", NAV_W + 0.5, 10)
+        -- As tall as the tallest page, so it doesn't jump between pages.
+        local navH = 8 + #settPop.pages * (NAV_H + 2) + 8
+        local h = math.ceil(math.max(tallest, navH))
+        settPop:SetHeight(h + h % 2)
 
-    function settPop.ShowPage(i)
-        settPop.current = i
-        for j, page in ipairs(settPop.pages) do
-            page:SetShown(j == i)
-            settPop.nav[j]:Paint(j == i)
+        function settPop.ShowPage(i)
+            settPop.current = i
+            for j, page in ipairs(settPop.pages) do
+                page:SetShown(j == i)
+                settPop.nav[j]:Paint(j == i)
+            end
         end
+        settPop.ShowPage(1)
+        settPop.Refresh = function() for _, refresh in ipairs(refreshers) do refresh() end end
     end
-    settPop.ShowPage(1)
 
-    settPop.Refresh = function() for _, refresh in ipairs(refreshers) do refresh() end end
-    settPop:SetScript("OnShow", function() settPop.Refresh() end)
+    settPop:SetScript("OnShow", function() settPop.Build(); settPop.Refresh() end)
     for _, key in ipairs({ "windowScale", "compactScale", "compactStyle" }) do
         MS:OnSettingChanged(key, function() if settPop:IsShown() then settPop.Refresh() end end)
     end
