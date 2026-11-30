@@ -255,8 +255,10 @@ do
         bosses = { { n = "Emberdawn", t = 400, d = 100, m = 1000 }, { n = "Restless Heart", t = 1810, d = 110 } } } } }
     MS:MigrateArchive(arch)
     local xb = arch.runs[1].bosses
-    check("result clock: Stats page kill times", xb[1].t == 385 and xb[2].t == 1774, xb[2].t)
-    check("result clock: fight length and DPS", xb[1].d == 85 and xb[1].m == math.floor(1000 * 100 / 85 + 0.5), xb[1].m)
+    local _, x1t, x1d, x1m = MS.ArchiveBoss(xb[1])
+    local _, x2t = MS.ArchiveBoss(xb[2])
+    check("result clock: Stats page kill times", x1t == 385 and x2t == 1774, x2t)
+    check("result clock: fight length and DPS", x1d == 85 and x1m == math.floor(1000 * 100 / 85 + 0.5), x1m)
 end
 
 -- Loot saved twice by 2.9.0 (a groupmate's addon copy) is cleaned up once.
@@ -275,6 +277,48 @@ do
         loot = { { l = a1.link, t = 0 }, { l = a2.link, t = 2 } } } } }
     MS:MigrateArchive(arch)
     check("dedupe: Stats page copy too", #arch.runs[1].loot == 1 and arch.v == MS.ARCHIVE_VERSION)
+end
+
+-- Archive version 8: smaller. Group members as "Name:CLASS", and an item's
+-- string left out where its link holds it; the Stats page reads both.
+do
+    local link = "|cnIQ3:|Hitem:271204::::::::18:1489::1::1:28:5256:::::|h[Meathook Slicer]|h|r"
+    local arch = { v = 7, runs = {
+        { at = 1, dungeon = "Skyreach", dur = 1000, cleared = true,
+          group = { { n = "Akasha", c = "MAGE" }, { n = "Girthy", c = "DRUID" } },
+          loot = { { i = "item:271204::::::::18:1489::1::1:28:5256:::::", l = link, q = 3, t = 5 },
+                   { i = "item:1::::", q = 2, t = 6 } } },
+        { at = 2, dungeon = "Skyreach", dur = 900, group = { "Akasha:MAGE", "Bob:" } } } }
+    MS:MigrateArchive(arch)
+    local e = arch.runs[1]
+    check("archive 8: members as strings", e.group[1] == "Akasha:MAGE" and e.group[2] == "Girthy:DRUID", tostring(e.group[1]))
+    check("archive 8: an item's string gone where its link is kept", e.loot[1].i == nil and e.loot[1].l == link)
+    check("archive 8: kept where there's no link", e.loot[2].i == "item:1::::")
+    check("archive 8: the item string still read from the link", MS.LootItemString(e.loot[1]):find("^item:271204") ~= nil)
+    local n, c = MS.ArchiveMate("Bob:")
+    check("archive 8: a member with no class", n == "Bob" and c == nil)
+    n, c = MS.ArchiveMate({ n = "Old", c = "WARRIOR" })
+    check("archive 8: the older form read too", n == "Old" and c == "WARRIOR")
+    check("archive 8: up to date", arch.v == MS.ARCHIVE_VERSION)
+    -- Kills packed and as tables read the same (comparing two runs, say).
+    local function E(packed)
+        local b = { { n = "Oggleflint", t = 300, d = 40, m = 120 }, { n = "Bazzalan", t = 900, d = 55 } }
+        if packed then for i, x in ipairs(b) do b[i] = MS.PackBoss(x.n, x.t, x.d, x.m) end end
+        return b
+    end
+    local a1 = { at = 1, dur = 1000, bosses = E(false) }
+    local b1 = { at = 2, dur = 950, bosses = E(false) }
+    local a2 = { at = 1, dur = 1000, bosses = E(true) }
+    local b2 = { at = 2, dur = 950, bosses = E(true) }
+    local c1, c2 = MS:CompareRuns(a1, b1), MS:CompareRuns(a2, b2)
+    local same = #c1.rows == #c2.rows
+    for i, r in ipairs(c1.rows) do
+        local o = c2.rows[i]
+        same = same and r.name == o.name and r.a.t == o.a.t and r.a.d == o.a.d and r.a.m == o.a.m and r.b.trash == o.b.trash
+    end
+    check("archive 8: packed kills compare the same", same)
+    local n2, t2, d2, m2 = MS.ArchiveBoss(MS.PackBoss("Boss: The Second", 12, nil, 7))
+    check("archive 8: a kill with no fight length", n2 == "Boss: The Second" and t2 == 12 and d2 == nil and m2 == 7)
 end
 
 -- 10. Two players with one name (retail, another realm) stay two rows.

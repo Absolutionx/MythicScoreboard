@@ -200,8 +200,9 @@ MS.displayRun = nil
 
 -- 7. Archive: fight lengths, your DPS, and the Stats bosses list.
 local e = MS:SummarizeRun(run)
-check("archive fight length", e.bosses[1].d == 60, e.bosses[1].d)
-check("archive your fight dps", e.bosses[1].m == 100, e.bosses[1].m)
+local _, _, e1d, e1m = MS.ArchiveBoss(e.bosses[1])
+check("archive fight length", e1d == 60, e1d)
+check("archive your fight dps", e1m == 100, e1m)
 
 MythicScoreboardDB, MythicScoreboardAccountDB = nil, nil
 M.Fire("ADDON_LOADED", "MythicScoreboard")
@@ -250,10 +251,11 @@ MythicScoreboardDB.archive = { v = 2, seeded = true, runs = { arun(500, { { n = 
 MS:RunMigrations()
 local arc = MS._ArchiveStore()
 check("old per-character archive moved account-wide", MythicScoreboardDB.archive == nil and arc.runs[1].at == 500)
-check("backfilled fight length", arc.runs[1].bosses[1].d == 45, arc.runs[1].bosses[1].d)
-arc.runs[1].bosses[1].d = nil
+local _, _, bfd = MS.ArchiveBoss(arc.runs[1].bosses[1])
+check("backfilled fight length", bfd == 45, bfd)
+arc.runs[1].bosses[1] = MS.PackBoss("Oggleflint", 145, nil, nil)
 MS:RunMigrations()
-check("backfill runs once", arc.runs[1].bosses[1].d == nil)
+check("backfill runs once", select(3, MS.ArchiveBoss(arc.runs[1].bosses[1])) == nil)
 
 io.stdout:write(("%s: %d passed, %d failed\n"):format(MS.FLAVOR or "retail", passes, fails))
 os.exit(fails == 0 and 0 or 1)

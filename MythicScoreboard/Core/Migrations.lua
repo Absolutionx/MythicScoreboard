@@ -37,8 +37,16 @@ local function Merge(a, b)
         wipes = (a.wipes or 0) + (b.wipes or 0),
         bosses = {}, group = {}, merged = (a.merged or 1) + (b.merged or 1),
     }
-    for _, x in ipairs(a.bosses or {}) do _ins(m.bosses, { n = x.n, t = x.t, d = x.d, m = x.m }) end
-    for _, x in ipairs(b.bosses or {}) do _ins(m.bosses, { n = x.n, t = x.t + offset, d = x.d, m = x.m }) end
+    -- (read in either form, the older table or a packed string; written as
+    -- tables, which every step and reader takes)
+    for _, x in ipairs(a.bosses or {}) do
+        local n, t, d, mm = MS.ArchiveBoss(x)
+        _ins(m.bosses, { n = n, t = t, d = d, m = mm })
+    end
+    for _, x in ipairs(b.bosses or {}) do
+        local n, t, d, mm = MS.ArchiveBoss(x)
+        _ins(m.bosses, { n = n, t = (t or 0) + offset, d = d, m = mm })
+    end
     if a.loot or b.loot then
         m.loot = {}
         for _, x in ipairs(a.loot or {}) do _ins(m.loot, x) end
@@ -52,7 +60,8 @@ local function Merge(a, b)
     local seen = {}
     for _, list in ipairs({ a.group or {}, b.group or {} }) do
         for _, g in ipairs(list) do
-            if not seen[g.n] then seen[g.n] = true; _ins(m.group, { n = g.n, c = g.c }) end
+            local gn, gc = MS.ArchiveMate(g)
+            if gn and not seen[gn] then seen[gn] = true; _ins(m.group, { n = gn, c = gc }) end
         end
     end
     _sort(m.group, function(x, y) return x.n < y.n end)
@@ -404,8 +413,29 @@ local ARCHIVE_STEPS = {
             end
         end
     end,
+    -- 8: smaller. Each group member one string ("Name:CLASS") and each kill
+    -- one ("name\tt\td\tm") instead of a table, and an item's string left
+    -- out where its link (which holds it) is kept. The same runs, in about a
+    -- third less room on disk and in memory.
+    [8] = function(a)
+        for _, e in ipairs(a.runs) do
+            if type(e.bosses) == "table" then
+                for i, b in ipairs(e.bosses) do
+                    if type(b) == "table" then e.bosses[i] = MS.PackBoss(b.n, b.t, b.d, b.m) end
+                end
+            end
+            if type(e.group) == "table" then
+                for i, g in ipairs(e.group) do
+                    if type(g) == "table" and g.n then e.group[i] = g.n .. ":" .. (g.c or "") end
+                end
+            end
+            for _, l in ipairs(type(e.loot) == "table" and e.loot or {}) do
+                if type(l) == "table" and l.l and l.i then l.i = nil end
+            end
+        end
+    end,
 }
-MS.ARCHIVE_VERSION = 7
+MS.ARCHIVE_VERSION = 8
 
 -- ── Running them ───────────────────────────────────────────────────────────
 function MS:MigrateArchive(a)

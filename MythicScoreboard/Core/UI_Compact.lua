@@ -193,7 +193,8 @@ function BuildBosses(run, best)
         local b = LastFight(run, n.name)
         local bt
         for _, x in ipairs(best and best.bosses or {}) do
-            if Same(run, x.n, n.name) then bt = x.t end
+            local xn, xt = MS.ArchiveBoss(x)            -- (an archived run's kill)
+            if Same(run, xn, n.name) then bt = xt end
         end
         _ins(out, { name = n.name, kill = b and b.killTime, done = n.done or (b and b.killTime ~= nil),
                     fighting = b ~= nil and run.activeBoss == b and not b.killTime, best = bt,

@@ -44,7 +44,8 @@ local function RunTooltip(owner, e)
     GameTooltip:AddDoubleLine(L["Group deaths"], e.deaths or 0, P.ash[1], P.ash[2], P.ash[3], 1, 1, 1)
     if e.prog then UI.AddProgressLines(e.prog, true) end
     for _, b in ipairs(e.bosses or {}) do
-        GameTooltip:AddDoubleLine(b.n, Dur(b.t), P.ash[1], P.ash[2], P.ash[3],
+        local bn, bt = MS.ArchiveBoss(b)
+        GameTooltip:AddDoubleLine(bn, Dur(bt), P.ash[1], P.ash[2], P.ash[3],
             P.bronzeHi[1], P.bronzeHi[2], P.bronzeHi[3])
     end
     GameTooltip:AddLine(S.detailRun == e and L["Click again for all runs."] or L["Click to see just this run."],
@@ -866,7 +867,7 @@ local function FillRunList(d, s, runs, sel)
         end
         if c.bosses then
             local names = {}
-            for _, bo in ipairs(e.bosses or {}) do names[#names + 1] = bo.n end
+            for _, bo in ipairs(e.bosses or {}) do names[#names + 1] = (MS.ArchiveBoss(bo)) end
             c.bosses:SetText(#names > 0 and CT(P.ash, table.concat(names, ", ")) or CT(P.ash2, L["None"]))
         end
         y = y + LIST_ROW
@@ -898,7 +899,9 @@ local function FillRight(d, s, sel, b)
         local bestFight = {}
         for _, bo in ipairs(s.bosses) do bestFight[bo.name] = bo.best end
         local kills = sel.bosses or {}
-        for i, kill in ipairs(kills) do
+        for i, k in ipairs(kills) do
+            local kn, kt, kd = MS.ArchiveBoss(k)
+            local kill = { n = kn, t = kt, d = kd }
             local row = d.bossAt(i)
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", d.secBoss, "TOPLEFT", 0, -by)
@@ -1165,10 +1168,11 @@ local function PlaceLaneTimes(lane, e, runEnd, At)
     taken[#taken + 1] = { e1, e2 }
     local n = 0
     for _, b in ipairs(e.bosses or {}) do
-        if b.t then
+        local _, bt = MS.ArchiveBoss(b)
+        if bt then
             n = n + 1
             local fs = lane.killAt(n)
-            local x1, x2 = Put(fs, At(b.t), Dur(_min(b.t, runEnd)))
+            local x1, x2 = Put(fs, At(bt), Dur(_min(bt, runEnd)))
             if Fits(x1, x2) then taken[#taken + 1] = { x1, x2 } else fs:Hide() end
         end
     end
@@ -1196,10 +1200,12 @@ local function FillCompare(c, cmp)
         local function At(t) return LX(_min(t or 0, runEnd)) end
         local k = 0
         for _, b in ipairs(e.bosses or {}) do
+            local _, bt, bd = MS.ArchiveBoss(b)
+            bt = bt or 0
             k = k + 1
             local t = lane.blockAt(k)
-            local x1 = At(b.d and (b.t - b.d) or b.t)
-            local w = _max(2, At(b.t) - x1)
+            local x1 = At(bd and (bt - bd) or bt)
+            local w = _max(2, At(bt) - x1)
             t:ClearAllPoints()
             t:SetPoint("TOPLEFT", c, "TOPLEFT", x1, lane.y - 8)
             t:SetSize(w, LANE_H)
