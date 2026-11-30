@@ -7,21 +7,17 @@
 --   at       wall-clock start (time())      dungeon, diff, key
 --   dur      run time in seconds            cleared, inTime, onLeave, quit
 --   deaths   group deaths                   wipes   failed boss pulls
---   bosses   { "name\tkill time\tfight length\tyour DPS in it" }  in kill order
---            (one string each, read with MS.ArchiveBoss; before archive
---            version 8, { n, t, d, m })
+--   bosses   { {n = name, t = kill time, d = fight length, m = your DPS in it} }  in kill order
 --   loot     { {i = item string, l = link, q = quality, t = time, b = boss} }  gear that dropped for you
 --   me       your own numbers: lvl ilvl cls role dps hps dmg heal taken avoid int deaths
---   group    { "name key:CLASS" }  everyone else (one string each: there
---            are a lot of them, and a string takes far less room than a
---            table. Before archive version 8, { n = name, c = class }.)
+--   group    { {n = name key, c = class} }  everyone else
 --   prog     (Forever) what the run did for you: xp, lv levels, k kills,
 --            q quests, g gold in copper, rep { [faction] = amount };
 --            qx / qg the XP and gold of quests done in it (apart from xp, g)
 --   (keys)   up levels the key went up (0 over time), lim the timer,
 --            r0 / r1 your rating before and after (r0 alone on older runs)
 --
--- About a kilobyte a run on disk (more with loot); MAX_RUNS keeps it in bounds.
+-- Roughly 300 bytes a run; MAX_RUNS keeps the saved file small.
 
 local MS = _G["MythicScoreboard"]
 local _floor, _max = math.floor, math.max
@@ -30,33 +26,6 @@ local _ins, _rem, _sort = table.insert, table.remove, table.sort
 local MAX_RUNS = 2000
 
 local Int = MS.Round
-
--- Someone in an archived run's group: name, class ("Name:CLASS", or the
--- older { n, c }).
--- A kill in an archived run: name, kill time, fight length, your DPS in it
--- ("name\tt\td\tm", or the older { n, t, d, m }).
-function MS.ArchiveBoss(b)
-    if type(b) == "string" then
-        local n, t, d, m = b:match("^(.-)\t([^\t]*)\t([^\t]*)\t([^\t]*)$")
-        if not n then return b end
-        return n, tonumber(t), tonumber(d), tonumber(m)
-    end
-    if type(b) == "table" then return b.n, b.t, b.d, b.m end
-    return nil
-end
-function MS.PackBoss(n, t, d, m)
-    return (n or "?") .. "\t" .. (t or "") .. "\t" .. (d or "") .. "\t" .. (m or "")
-end
-
-function MS.ArchiveMate(g)
-    if type(g) == "string" then
-        local n, c = g:match("^(.*):(%u*)$")
-        if not n then return g, nil end
-        return n, c ~= "" and c or nil
-    end
-    if type(g) == "table" then return g.n, g.c end
-    return nil
-end
 
 -- Stats are worked out once and kept until the runs change. Anything that
 -- changes an archive bumps this; the cache key also notes each character's
@@ -221,8 +190,8 @@ function MS:SummarizeRun(run)
         if b.killTime then
             local d = b.pullTime and b.killTime > b.pullTime and _floor(b.killTime - b.pullTime) or nil
             local mine = me and b.stats and b.stats[me.name]
-            _ins(e.bosses, MS.PackBoss(b.name, Int(b.killTime), d,
-                (mine and d and d > 0) and Int((mine.dmg or 0) / d) or nil))
+            _ins(e.bosses, { n = b.name, t = Int(b.killTime), d = d,
+                             m = (mine and d and d > 0) and Int((mine.dmg or 0) / d) or nil })
         else
             e.wipes = e.wipes + 1
         end
@@ -238,10 +207,10 @@ function MS:SummarizeRun(run)
                 int = p.interrupts or 0, deaths = p.deaths or 0,
             }
         elseif p.name then
-            _ins(e.group, p.name .. ":" .. (p.class or ""))
+            _ins(e.group, { n = p.name, c = p.class })
         end
     end
-    _sort(e.group)
+    _sort(e.group, function(a, b) return a.n < b.n end)
     if e.key then KeyInfo(self, e, run, me) end
     local pr = run.progress
     if pr then
@@ -533,12 +502,10 @@ end
 local function Segments(e)
     local out, prev = {}, 0
     for _, b in ipairs(e.bosses or {}) do
-        local bn, bt, bd, bm = MS.ArchiveBoss(b)
-        bt = bt or 0
-        local pull = bd and (bt - bd) or nil
-        out[#out + 1] = { n = bn, t = bt, d = bd, m = bm,
+        local pull = b.d and (b.t - b.d) or nil
+        out[#out + 1] = { n = b.n, t = b.t, d = b.d, m = b.m,
                           trash = pull and _max(0, pull - prev) or nil }
-        prev = bt
+        prev = b.t
     end
     return out
 end
@@ -644,18 +611,15 @@ local function StatsOverviewNow(self)
         end
 
         for _, g in ipairs(e.group or {}) do
-            local gn, gc = MS.ArchiveMate(g)
-            local m = gn and mates[gn]
-            if gn and not m then
-                m = { name = gn, class = gc, runs = 0, cleared = 0 }
-                mates[gn] = m
+            local m = mates[g.n]
+            if not m then
+                m = { name = g.n, class = g.c, runs = 0, cleared = 0 }
+                mates[g.n] = m
                 _ins(out.mates, m)
             end
-            if m then
-                m.runs = m.runs + 1
-                if e.cleared then m.cleared = m.cleared + 1 end
-                m.class = gc or m.class
-            end
+            m.runs = m.runs + 1
+            if e.cleared then m.cleared = m.cleared + 1 end
+            m.class = g.c or m.class
         end
     end
 
@@ -697,22 +661,19 @@ local function StatsForDungeonNow(self, name)
     local bosses, byBoss = {}, {}
     for _, e in ipairs(list) do
         for i, b in ipairs(e.bosses or {}) do
-            local bn, _, bd, bm = MS.ArchiveBoss(b)
-            local x = bn and byBoss[bn]
-            if bn and not x then
-                x = { name = bn, kills = 0, fights = {}, order = 0 }
-                byBoss[bn] = x
+            local x = byBoss[b.n]
+            if not x then
+                x = { name = b.n, kills = 0, fights = {}, order = 0 }
+                byBoss[b.n] = x
                 _ins(bosses, x)
             end
-            if x then
-                x.kills = x.kills + 1
-                x.order = x.order + i
-                if bd and bd > 0 then
-                    _ins(x.fights, bd)
-                    if not x.best or bd < x.best then x.best = bd end
-                end
-                if bm and (not x.bestDps or bm > x.bestDps) then x.bestDps = bm end
+            x.kills = x.kills + 1
+            x.order = x.order + i
+            if b.d and b.d > 0 then
+                _ins(x.fights, b.d)
+                if not x.best or b.d < x.best then x.best = b.d end
             end
+            if b.m and (not x.bestDps or b.m > x.bestDps) then x.bestDps = b.m end
         end
     end
     for _, x in ipairs(bosses) do

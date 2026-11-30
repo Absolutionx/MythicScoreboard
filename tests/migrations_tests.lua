@@ -60,7 +60,7 @@ local a = MS._ArchiveStore()
 check("archive moved account-wide", db.archive == nil and a.v == MS.ARCHIVE_VERSION, a.v)
 check("v1: split entries joined and sorted", #a.runs == 2 and a.runs[1].at == 1000 and a.runs[1].merged == 2, #a.runs)
 local e = a.runs[2]
-check("v3: fight length filled", select(3, MS.ArchiveBoss(e.bosses[1])) == 50, select(3, MS.ArchiveBoss(e.bosses[1])))
+check("v3: fight length filled", e.bosses[1].d == 50, e.bosses[1].d)
 check("v4: loot filled", e.loot and #e.loot == 1)
 check("v5: loot keeps its link only", e.loot[1].l and e.loot[1].i == nil)
 
