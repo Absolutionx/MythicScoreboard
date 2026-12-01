@@ -607,9 +607,32 @@ function UI.BuildDungeonPicker(f, anchor)
         f.refresh:GetScript("OnClick")(f.refresh)
         d:Hide()
     end
+    -- (another kind of group, the game's own categories: picked, then searched)
+    local function PickCategory(cat)
+        Trace("Picked a category: %s", tostring(cat.name))
+        MS:SetGroupCategory(cat.id)
+        UI.PaintCategoryButton()
+        f.listings, f.narrowedTo, f.narrowedIDs = nil, nil, nil
+        f.searchBox:SetText("")
+        f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+        f.refresh:GetScript("OnClick")(f.refresh)
+        d:Hide()
+    end
     function d.Fill()
-        local list = { { all = true, name = L["All dungeons"] } }
-        for _, x in ipairs(MS:ListableDungeons()) do list[#list + 1] = x end
+        -- The game's categories first (the one in use marked), then, for
+        -- dungeons, each of them.
+        local list = {}
+        local current = MS:GroupCategory()
+        local onDungeons = true
+        for _, cat in ipairs(MS:GroupCategories()) do
+            local on = (current == nil and cat.dungeons) or (current ~= nil and current == cat.id)
+            if on and not cat.dungeons then onDungeons = false end
+            list[#list + 1] = { cat = cat, name = cat.name, on = on }
+        end
+        if onDungeons then
+            list[#list + 1] = { all = true, name = L["All dungeons"] }
+            for _, x in ipairs(MS:ListableDungeons()) do list[#list + 1] = x end
+        end
         for i, x in ipairs(list) do
             local r = d.rows[i]
             if not r then
@@ -622,12 +645,22 @@ function UI.BuildDungeonPicker(f, anchor)
                 r:SetScript("OnLeave", function(self) self.hover:Hide() end)
                 d.rows[i] = r
             end
-            r.t:SetText(x.name)
-            r.lv:SetText(x.lo and (x.lo == x.hi and tostring(x.lo) or _fmt("%d-%d", x.lo, x.hi)) or "")
-            local fc = FIT_COL[x.fit] or P.ash
-            r.lv:SetTextColor(fc[1], fc[2], fc[3])
-            local name = (not x.all) and x.name or nil
-            r:SetScript("OnClick", function() Pick(name) end)
+            if x.cat then
+                -- (a category: in gold, the one in use marked)
+                r.t:SetText(x.name)
+                r.t:SetTextColor(P.bronze[1], P.bronze[2], P.bronze[3])
+                r.lv:SetText(x.on and L["In use"] or "")
+                r.lv:SetTextColor(P.ash[1], P.ash[2], P.ash[3])
+                r:SetScript("OnClick", function() PickCategory(x.cat) end)
+            else
+                r.t:SetText(x.name)
+                r.t:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3])
+                r.lv:SetText(x.lo and (x.lo == x.hi and tostring(x.lo) or _fmt("%d-%d", x.lo, x.hi)) or "")
+                local fc = FIT_COL[x.fit] or P.ash
+                r.lv:SetTextColor(fc[1], fc[2], fc[3])
+                local name = (not x.all) and x.name or nil
+                r:SetScript("OnClick", function() Pick(name) end)
+            end
             r:Show()
         end
         for i = #list + 1, #d.rows do d.rows[i]:Hide() end
@@ -902,9 +935,20 @@ local function BuildFind(f)
     end)
     sbx:SetWidth(280)
     -- Beside it: every dungeon in a list; picking one searches for it.
+    -- (it says which kind of group is searched for: the game's category name)
     f.pick = Button(pg, L["Dungeons"])
     f.pick:SetHeight(24); f.pick:SetPoint("LEFT", sbx, "RIGHT", 8, 0)
     f.pick.Label(L["Dungeons"], 108)
+    function UI.PaintCategoryButton()
+        local cur, name = MS:GroupCategory(), nil
+        if cur then
+            for _, cat in ipairs(MS:GroupCategories()) do if cat.id == cur then name = cat.name end end
+        end
+        name = name or L["Dungeons"]
+        f.pick.Label(name, 108)
+        local w = f.pick.label:GetStringWidth() or 0
+        if w + 40 > 108 then f.pick.Label(name, w + 40) end
+    end
     -- (a drawn arrow: the font has no arrow letter)
     local chev = Art(f.pick, "Chevron", "OVERLAY")
     chev:SetSize(10, 10); chev:SetPoint("RIGHT", -10, 0); UI.Tint(chev, P.ash)

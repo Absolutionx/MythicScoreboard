@@ -690,6 +690,7 @@ T["Nobody is listed for this right now."] = "Сейчас на это никто
 T["Unblacklist"] = "Убрать"
 T["Searching too fast: ready again in %d s"] = "Слишком частый поиск: снова можно через %d с"
 T["Search now"] = "Искать"
+T["In use"] = "Выбрано"
 T["You're in a group, so your leader signs up. A whisper to %s is open, to ask yourself."] = "Вы в группе, поэтому записывается лидер. Открыт шёпот для %s, чтобы спросить самому."
 T["Hide groups with someone in my armor (cloth, leather, mail or plate)"] = "Скрывать группы, где есть кто-то с моим типом брони (ткань, кожа, кольчуга или латы)"
 T["My armor"] = "Моя броня"

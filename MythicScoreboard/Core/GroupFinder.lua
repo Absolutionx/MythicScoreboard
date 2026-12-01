@@ -306,8 +306,13 @@ local function ReadListing(C, id, ctx, anyActivity)
     -- (the group's size: the largest of what it's listed for)
     local size = GROUP_SIZE
     for _, one in ipairs(acts) do if (one.size or 0) > size then size = one.size end end
+    -- (a listing for something else, quests or a battleground: its own title
+    -- when it has one, as the game's window shows it)
+    local other = not act.dungeon or nil
+    local title = other and R(info.name)
     local g = {
-        id = id, activity = act, activities = acts, dungeon = act.dungeon, name = act.name, size = size,
+        id = id, activity = act, activities = acts, dungeon = act.dungeon, other = other,
+        name = (title and title ~= "" and title) or act.name, size = size,
         lo = act.lo, hi = act.hi, comment = info.comment, age = RN(info.age), leader = R(info.leaderName),
         numMembers = n, solo = n == 1, seenAt = GetTime(),
         mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
@@ -363,8 +368,10 @@ function MS:GroupListings()
     local ok, a, b = pcall(C.GetSearchResults)
     local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
     local ctx = Context()
+    -- (another category picked, quests or battlegrounds: whatever it has)
+    local any = MS:GroupCategory() ~= nil
     for _, id in ipairs(ids) do
-        local g = ReadListing(C, id, ctx)
+        local g = ReadListing(C, id, ctx, any)
         if g then _ins(out, g) end
     end
     return out
@@ -489,6 +496,18 @@ function MS.GroupMatchedActivity(g, query)
     return nil
 end
 
+-- (another category: by its title, leader or comment as well)
+local function OtherMatches(g, query)
+    local q = Flat(query)
+    if q == "" then return true end
+    for _, s in ipairs({ g.name, g.leader, g.comment }) do
+        local r = R(s)
+        if r and Flat(r):find(q, 1, true) then return true end
+    end
+    return false
+end
+MS._GroupOtherMatches = OtherMatches
+
 function MS.GroupMatches(g, query)
     local q = Flat(query)
     if q == "" then return true end
@@ -566,7 +585,8 @@ function MS:GroupFinderList(all, query)
     local myArmor = self:GetGroupFilter("noMyArmor") and ArmorOf(select(2, UnitClass("player")), UnitLevel("player"))
     for _, g in ipairs(all) do
         local keep = true
-        local skip = noBlack and g.dungeon and ((g.leader and self:BlacklistEntry(g.leader))
+        local listed = g.dungeon or g.other
+        local skip = noBlack and listed and ((g.leader and self:BlacklistEntry(g.leader))
             or (self:GroupDetails(g) and #(g.blacklisted or {}) > 0))
         if skip then keep = nil end
         if self:GetGroupFilter("fitsMe") and (g.fit == "high" or g.fit == "low") then keep = false end
@@ -577,9 +597,9 @@ function MS:GroupFinderList(all, query)
         -- (a player on their own has no tank or healer: those filters are for groups)
         if self:GetGroupFilter("hasTank") and not g.hasTank then keep = false end
         if self:GetGroupFilter("hasHealer") and not g.hasHealer then keep = false end
-        if keep and g.dungeon and (noMine or noDupes or myArmor)
+        if keep and listed and (noMine or noDupes or myArmor)
             and ClassClash(g, noMine and myClass, noDupes, myArmor) then keep = false end
-        if g.dungeon and keep ~= nil and MS.GroupMatches(g, query) then
+        if listed and keep ~= nil and (MS.GroupMatches(g, query) or (g.other and OtherMatches(g, query))) then
             if keep then _ins(list, g) else hidden = hidden + 1 end
         end
     end
@@ -667,8 +687,54 @@ function MS._GroupResetSearch() dungeonSearch = nil end
 -- those (the game sends at most a couple of hundred groups a search, so
 -- asking for one dungeon gets all of its groups, as the game's window does).
 -- Returns the category, the activities, and whether it's narrowed by what's typed.
+-- ── Categories ─────────────────────────────────────────────────────────────
+-- The game's own: Dungeons, Quests & Zones, Battlegrounds, Custom, named as
+-- it names them. The dungeons are the default; another can be picked.
+local pickedCategory
+function MS:GroupCategories()
+    local C = LFG()
+    local out = {}
+    if not (C and C.GetAvailableCategories) then return out end
+    local ds = DungeonSearch()
+    local okC, cats = pcall(C.GetAvailableCategories)
+    for _, cat in ipairs(okC and type(cats) == "table" and cats or {}) do
+        local name
+        if C.GetLfgCategoryInfo then
+            local ok, t = pcall(C.GetLfgCategoryInfo, cat)
+            name = ok and type(t) == "table" and R(t.name) or nil
+        end
+        if not name and C.GetCategoryInfo then
+            local ok, n = pcall(C.GetCategoryInfo, cat)
+            name = ok and R(n) or nil
+        end
+        out[#out + 1] = { id = cat, name = name or ("#" .. tostring(cat)), dungeons = ds ~= nil and ds.category == cat }
+    end
+    return out
+end
+-- The category picked, or nil for the dungeons.
+function MS:GroupCategory() return pickedCategory end
+function MS:SetGroupCategory(cat)
+    local ds = DungeonSearch()
+    pickedCategory = (cat and not (ds and ds.category == cat)) and cat or nil
+end
+
 function MS:GroupSearchIDs(query)
     local ds = DungeonSearch()
+    -- (another category: all it has, or those whose name has what's typed)
+    if pickedCategory then
+        local C = LFG()
+        local okA, acts = pcall(C.GetAvailableActivities, pickedCategory)
+        local all, some = {}, {}
+        local q = Flat(query)
+        for _, id in ipairs(okA and type(acts) == "table" and acts or {}) do
+            all[#all + 1] = id
+            local a = Activity(id)
+            local full = a and a.info and R(a.info.fullName)
+            if q ~= "" and full and Flat(full):find(q, 1, true) then some[#some + 1] = id end
+        end
+        if #some > 0 then return pickedCategory, some, true end
+        return pickedCategory, all, false
+    end
     if not ds then return nil end
     local q = Flat(query)
     if q ~= "" then

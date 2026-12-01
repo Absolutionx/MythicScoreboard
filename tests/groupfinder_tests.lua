@@ -248,6 +248,7 @@ f:GetScript("OnUpdate")(f, 1.1)
 -- Refresh: straight from the addon, asked as the game's own window asks.
 local searched
 C_LFGList.GetAvailableCategories = function() return { 1, 2 } end
+C_LFGList.GetLfgCategoryInfo = function(c) return { name = c == 1 and "Quests & Zones" or "Dungeons" } end
 C_LFGList.GetAvailableActivities = function(cat) return cat == 2 and { 1, 2, 3, 4, 99 } or { 50 } end
 ACT[50] = { fullName = "Questing" }; ACT[99] = { fullName = "Questing: The Barrens" }
 MS._GroupResetSearch()
@@ -908,7 +909,10 @@ local sentP
 C_LFGList.Search = function(...) sentP = { ... } end
 f.pick:GetScript("OnClick")(f.pick)
 local pk = f.picker
-check("dungeon list: All dungeons, then each", pk._shown and pk.rows[1].t._text == "All dungeons" and #pk.rows >= 6, #pk.rows)
+local allRow
+for _, r in ipairs(pk.rows) do if r._shown and r.t._text == "All dungeons" then allRow = allRow or r end end
+check("dungeon list: the game's categories, then All dungeons, then each", pk._shown and pk.rows[1].t._text == "Quests & Zones"
+    and pk.rows[2].lv._text == "In use" and allRow == pk.rows[3] and #pk.rows >= 8, pk.rows[1].t._text)
 local bfdRow
 for _, r in ipairs(pk.rows) do if r._shown and r.t._text == "Blackfathom Deeps" then bfdRow = r end end
 bfdRow:GetScript("OnClick")(bfdRow)
@@ -917,9 +921,40 @@ check("picked: in the search, searched for alone, list closed", f.searchBox:GetT
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 f.pick:GetScript("OnClick")(f.pick)
 sentP = nil
-pk.rows[1]:GetScript("OnClick")(pk.rows[1])
+allRow:GetScript("OnClick")(allRow)
 check("All dungeons: search cleared, every dungeon searched", f.searchBox:GetText() == "" and sentP and #sentP[7] > 1)
-f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
+-- Another category, Quests & Zones: searched for, its groups listed by
+-- their own title, the button says which; back to Dungeons after.
+do
+    MS._GroupSearchReset()
+    RES[40] = { info = { activityIDs = { 50 }, name = "Barrens quests: Kolkar", leaderName = "Questy", numMembers = 2, age = 60,
+                         comment = "doing centaur quests" },
+                members = { { name = "Questy", classFilename = "HUNTER", level = 20, assignedRole = "DAMAGER" },
+                            { name = "Pal", classFilename = "MAGE", level = 21, assignedRole = "DAMAGER" } } }
+    f.pick:GetScript("OnClick")(f.pick)
+    sentP = nil
+    pk.rows[1]:GetScript("OnClick")(pk.rows[1])
+    check("a category: searched for in it", sentP and sentP[1] == 1 and #sentP[7] == 1 and sentP[7][1] == 50, sentP and sentP[1])
+    check("a category: the button says which", f.pick.label._text == "Quests & Zones", f.pick.label._text)
+    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
+    local quest
+    for _, g in ipairs(f.shown or {}) do if g.id == 40 then quest = g end end
+    check("a category: its groups listed, by their own title", quest and quest.name == "Barrens quests: Kolkar", quest and quest.name)
+    f.searchBox:SetText("centaur"); f.searchBox:GetScript("OnTextChanged")(f.searchBox); UI.RefreshGroupFinder()
+    local stillQuest
+    for _, g in ipairs(f.shown or {}) do if g.id == 40 then stillQuest = true end end
+    check("a category: found by what's in its comment", stillQuest)
+    f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+    f.pick:GetScript("OnClick")(f.pick)
+    local dungRow
+    for _, r in ipairs(pk.rows) do if r._shown and r.t._text == "Dungeons" then dungRow = r end end
+    MS._GroupSearchReset()
+    dungRow:GetScript("OnClick")(dungRow)
+    check("back to dungeons", MS:GroupCategory() == nil and f.pick.label._text == "Dungeons" and sentP[1] == 2)
+    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
+    RES[40] = nil
+end
 C_LFGList.Search = nil; M.RunTimers(6)
 -- Ways in: the floating button, and the game's Looking For Group key.
 check("floating button: off by default", UI._GroupFloat() == nil and not MS:GetGroupButton())

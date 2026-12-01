@@ -674,6 +674,7 @@ T["Nobody is listed for this right now."] = "Ninguém está listado para isso ag
 T["Unblacklist"] = "Desbloquear"
 T["Searching too fast: ready again in %d s"] = "Buscando rápido demais: pronto de novo em %d s"
 T["Search now"] = "Buscar agora"
+T["In use"] = "Em uso"
 T["You're in a group, so your leader signs up. A whisper to %s is open, to ask yourself."] = "Você está em um grupo, então seu líder se inscreve. Um sussurro para %s está aberto, para você perguntar."
 T["Hide groups with someone in my armor (cloth, leather, mail or plate)"] = "Ocultar grupos com alguém do meu tipo de armadura (tecido, couro, malha ou placas)"
 T["My armor"] = "Minha armadura"

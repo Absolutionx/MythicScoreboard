@@ -674,6 +674,7 @@ T["Nobody is listed for this right now."] = "Personne n'est inscrit pour ça en 
 T["Unblacklist"] = "Retirer"
 T["Searching too fast: ready again in %d s"] = "Recherches trop rapides : à nouveau prêt dans %d s"
 T["Search now"] = "Chercher"
+T["In use"] = "Actif"
 T["You're in a group, so your leader signs up. A whisper to %s is open, to ask yourself."] = "Tu es dans un groupe, c'est donc ton chef qui s'inscrit. Un chuchotement à %s est ouvert, pour demander toi-même."
 T["Hide groups with someone in my armor (cloth, leather, mail or plate)"] = "Masquer les groupes avec quelqu'un de mon type d'armure (tissu, cuir, mailles ou plaques)"
 T["My armor"] = "Mon armure"

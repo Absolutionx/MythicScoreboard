@@ -674,6 +674,7 @@ T["Nobody is listed for this right now."] = "지금은 등록된 사람이 없�
 T["Unblacklist"] = "차단 해제"
 T["Searching too fast: ready again in %d s"] = "검색이 너무 빠릅니다: %d초 후 다시 가능"
 T["Search now"] = "지금 검색"
+T["In use"] = "사용 중"
 T["You're in a group, so your leader signs up. A whisper to %s is open, to ask yourself."] = "파티에 있으므로 파티장이 신청합니다. 직접 물어볼 수 있도록 %s에게 귓속말 창을 열었습니다."
 T["Hide groups with someone in my armor (cloth, leather, mail or plate)"] = "내 방어구 유형(천, 가죽, 사슬, 판금)인 사람이 있는 파티 숨기기"
 T["My armor"] = "내 방어구"
