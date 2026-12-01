@@ -487,11 +487,61 @@ end
 -- Returns the list, and how many listings there were before filtering.
 -- (all: the listings already read, to filter again without asking the game;
 -- query: what's typed in the search box.)
+-- ── Your own group ─────────────────────────────────────────────────────────
+-- How many of you there are, whether you lead (or may invite), and the roles
+-- you play as the game has them (unknown ones as NONE). On your own: n = 1.
+local ROLE_KEYS = { TANK = true, HEALER = true, DAMAGER = true }
+function MS:MyParty()
+    local inGroup = G("IsInGroup")
+    local n = (inGroup and inGroup() and GetNumGroupMembers and GetNumGroupMembers()) or 0
+    if n <= 1 then return { n = 1, leader = true, canInvite = true } end
+    local isLeader = G("UnitIsGroupLeader")
+    local leader = isLeader and isLeader("player") and true or false
+    local inRaid, assist = G("IsInRaid"), G("UnitIsGroupAssistant")
+    local canInvite = leader or (inRaid and inRaid() and assist and assist("player") and true) or false
+    local roles = { TANK = 0, HEALER = 0, DAMAGER = 0, NONE = 0 }
+    local getRole = G("UnitGroupRolesAssigned")
+    local raid = inRaid and inRaid()
+    for i = 1, n do
+        local unit = raid and ("raid" .. i) or (i == n and "player" or ("party" .. i))
+        local r = getRole and R(getRole(unit))
+        if not ROLE_KEYS[r or ""] and unit == "player" then
+            -- (yours, from the roles you picked, if only one)
+            local mine, one = self:MyRoles(), nil
+            for k, on in pairs(mine) do if on then one = (one == nil) and k or false end end
+            r = one or nil
+        end
+        r = ROLE_KEYS[r or ""] and r or "NONE"
+        roles[r] = roles[r] + 1
+    end
+    return { n = n, leader = leader, canInvite = canInvite, roles = roles }
+end
+
+-- Whether a group has room for all of you: a slot for each role you know,
+-- and enough left over for the rest.
+local function RoomFor(g, party)
+    local open = { TANK = 0, HEALER = 0, DAMAGER = 0 }
+    for _, r in ipairs(g.open or {}) do open[r] = (open[r] or 0) + 1 end
+    local spare = 0
+    for r in pairs(ROLE_KEYS) do
+        if party.roles[r] > open[r] then return false end
+        spare = spare + open[r] - party.roles[r]
+    end
+    return spare >= party.roles.NONE
+end
+MS._GroupRoomFor = RoomFor                 -- (for tests)
+
 -- Returns the list, how many listings there are, and how many of those
 -- (dungeons matching the search box) the filters hide.
 function MS:GroupFinderList(all, query)
     local list, hidden = {}, 0
     all = all or self:GroupListings()
+    -- (in a group: whether each group has room for all of you)
+    local party = self:MyParty()
+    self.groupParty = party
+    for _, g in ipairs(all) do
+        g.noRoom = (party.n > 1 and not g.solo and not g.full and not RoomFor(g, party)) or nil
+    end
     local noMine, noDupes = self:GetGroupFilter("noMyClass"), self:GetGroupFilter("noDupes")
     -- (your blacklist: their groups left out altogether, a setting; needs the
     -- members, so read only when there's anyone on it)
@@ -504,7 +554,7 @@ function MS:GroupFinderList(all, query)
         if skip then keep = nil end
         if self:GetGroupFilter("fitsMe") and (g.fit == "high" or g.fit == "low") then keep = false end
         if self:GetGroupFilter("needsMe") and not g.needsMe and not g.solo then keep = false end
-        if self:GetGroupFilter("hideFull") and g.full then keep = false end
+        if self:GetGroupFilter("hideFull") and (g.full or g.noRoom) then keep = false end
         if self:GetGroupFilter("hideLimit") and g.atLimit then keep = false end
         if self:GetGroupFilter("hideSolo") and g.solo then keep = false end
         -- (a player on their own has no tank or healer: those filters are for groups)
@@ -517,7 +567,8 @@ function MS:GroupFinderList(all, query)
     end
     _sort(list, function(a, b)
         if (a.atLimit and 1 or 0) ~= (b.atLimit and 1 or 0) then return not a.atLimit end
-        if (a.full and 1 or 0) ~= (b.full and 1 or 0) then return not a.full end
+        local xa, xb = (a.full or a.noRoom) and 1 or 0, (b.full or b.noRoom) and 1 or 0
+        if xa ~= xb then return xa < xb end
         local fa, fb = FIT_RANK[a.fit] or 4, FIT_RANK[b.fit] or 4
         if fa ~= fb then return fa < fb end
         if a.needsMe ~= b.needsMe then return a.needsMe end
@@ -780,10 +831,42 @@ function MS:RemoveMyListing()
 end
 
 -- Signs up for a group: asks its leader for an invite, as the game's own
--- "Group Invite" button does (a player on their own: invites them).
+-- "Group Invite" button does (a player on their own: invites them). In a
+-- group of your own: only its leader signs up, by asking the other leader
+-- (a whisper) whether there's room for you all; and only a leader (or a
+-- raid assistant) invites. g: the listing, for its dungeon and room.
 local function Party(name) local P = G("C_PartyInfo"); return (P and P[name]) or G(name) end
-function MS:GroupFinderSignUp(leader, solo)
+function MS:GroupFinderSignUp(leader, solo, g)
     if not leader then return false end
+    local party = self:MyParty()
+    if party.n > 1 then
+        if solo and not party.canInvite then
+            MS.Say(L["Only your group's leader can invite."])
+            return false
+        end
+        if not solo and not party.leader then
+            MS.Say(L["You're in a group: leave it first, or ask your group's leader to sign up."])
+            return false
+        end
+        if not solo then
+            if g and (g.noRoom or g.full) then
+                MS.Say(_fmt(L["No room there for all %d of you."], party.n))
+                return false
+            end
+            local words, r = {}, party.roles
+            if r.TANK > 0 then words[#words + 1] = MS.Plural(r.TANK, "%d tank", "%d tanks") end
+            if r.HEALER > 0 then words[#words + 1] = MS.Plural(r.HEALER, "%d healer", "%d healers") end
+            if r.DAMAGER > 0 then words[#words + 1] = MS.Plural(r.DAMAGER, "%d damage", "%d damage") end
+            local msg = _fmt(L["Hi! There are %d of us (%s). Room for us in %s?"], party.n,
+                #words > 0 and table.concat(words, ", ") or "?", (g and (g.name or g.dungeon)) or "your group")
+            local send = G("SendChatMessage")
+            if send and pcall(send, msg, "WHISPER", nil, leader) then
+                MS.Say(_fmt(L["Asked %s if there's room for your group."], leader))
+                return true
+            end
+            return false
+        end
+    end
     local fn = Party(solo and "InviteUnit" or "RequestInviteFromUnit")
     if fn and pcall(fn, leader) then
         MS.Say(_fmt(solo and L["Invited %s."] or L["Asked %s for an invite."], leader))

@@ -10,6 +10,9 @@ local function check(name, cond, detail)
 end
 if MS.FLAVOR ~= "forever" then io.stdout:write("retail: 0 passed, 0 failed (WoW Forever only)\n"); os.exit(0) end
 M.Fire("ADDON_LOADED", "MythicScoreboard"); M.RunTimers(4)
+-- (on your own here, but in the group tests near the end)
+local inGroup0 = IsInGroup
+IsInGroup = function() return false end
 -- (searches aren't held for going too fast here, but in their own test)
 local realReady = MS.GroupSearchReadyIn
 MS.GroupSearchReadyIn = function() return 0 end
@@ -644,6 +647,59 @@ do
     f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
     MS.GroupSearchReadyIn = function() return 0 end
 end
+-- In a group of your own.
+do
+    local sent, invited, asked2 = nil, nil, nil
+    local send0, cp0 = rawget(_G, "SendChatMessage"), C_PartyInfo
+    rawset(_G, "SendChatMessage", function(msg, kind, _, to) sent = { msg = msg, kind = kind, to = to } end)
+    C_PartyInfo = { RequestInviteFromUnit = function(n) asked2 = n end, InviteUnit = function(n) invited = n end }
+    IsInGroup = function() return true end
+    M.groupSize = 3
+    local lead = false
+    rawset(_G, "UnitIsGroupLeader", function() return lead end)
+    local roles = { player = "DAMAGER", party1 = "TANK", party2 = "HEALER" }
+    local roles0 = rawget(_G, "UnitGroupRolesAssigned")
+    rawset(_G, "UnitGroupRolesAssigned", function(u) return roles[u] or "NONE" end)
+    local p = MS:MyParty()
+    check("your group: three of you, a tank, a healer, a damage", p.n == 3 and p.roles.TANK == 1 and p.roles.HEALER == 1
+        and p.roles.DAMAGER == 1 and not p.leader, p.n)
+    -- Room: a slot for each of your roles, and enough of them.
+    local room = MS._GroupRoomFor
+    check("room: tank, healer and damage open", room({ open = { "TANK", "HEALER", "DAMAGER" } }, p))
+    check("room: no tank slot, no room", not room({ open = { "HEALER", "DAMAGER", "DAMAGER" } }, p))
+    check("room: two slots for three, no room", not room({ open = { "TANK", "HEALER" } }, p))
+    -- Not the leader: Sign up and Invite say why, and do nothing.
+    local g = { name = "Shadowfang Keep", open = { "TANK", "HEALER", "DAMAGER" } }
+    MS:GroupFinderSignUp("Corvan", false, g)
+    check("in a group, not its leader: no sign up", not asked2 and not sent and M.printed[#M.printed]:find("leave it first", 1, true))
+    MS:GroupFinderSignUp("Loner", true)
+    check("in a group, not its leader: no invite", not invited and M.printed[#M.printed]:find("leader can invite", 1, true))
+    -- The leader: asks the other leader about room for you all, in a whisper.
+    lead = true
+    check("the leader: signs up", MS:GroupFinderSignUp("Corvan", false, g))
+    check("the leader: a whisper about room for three", sent and sent.kind == "WHISPER" and sent.to == "Corvan"
+        and sent.msg:find("3 of us", 1, true) and sent.msg:find("1 tank", 1, true) and sent.msg:find("Shadowfang Keep", 1, true),
+        sent and sent.msg)
+    sent = nil
+    check("the leader: no room, no whisper", not MS:GroupFinderSignUp("Corvan", false, { name = "X", open = { "DAMAGER" }, noRoom = true }) and not sent)
+    check("the leader: invites", MS:GroupFinderSignUp("Loner", true) and invited == "Loner")
+    -- The list: a group without room for you all says so, and Hide: Full hides it.
+    MS:SetGroupFilter("hideFull", false)
+    local list = MS:GroupFinderList(MS:GroupListings(), "")
+    local tight
+    for _, x in ipairs(list) do if x.noRoom then tight = x end end
+    check("the list: a group with no room for you all, marked", tight ~= nil)
+    MS:SetGroupFilter("hideFull", true)
+    local hiddenTight = true
+    for _, x in ipairs(MS:GroupFinderList(MS:GroupListings(), "")) do if x.noRoom then hiddenTight = false end end
+    check("the list: Hide Full hides it too", hiddenTight)
+    MS:SetGroupFilter("hideFull", false)
+    rawset(_G, "SendChatMessage", send0); C_PartyInfo = cp0
+    rawset(_G, "UnitIsGroupLeader", nil); rawset(_G, "UnitGroupRolesAssigned", roles0)
+    IsInGroup = function() return false end
+    M.groupSize = nil
+end
+
 -- /sb groups trace: says each step in chat.
 C_LFGList.Search = function() end
 MS:GroupsCommand("trace")

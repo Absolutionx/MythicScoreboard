@@ -298,7 +298,7 @@ local function MakeRow(parent)
     c.directions = Button(c, L["Directions"])
     c.signUp:SetScript("OnClick", function()
         local g = c.group
-        if g then MS:GroupFinderSignUp(Leader(g), g.solo) end
+        if g then MS:GroupFinderSignUp(Leader(g), g.solo, g) end
     end)
     c.directions:SetScript("OnClick", function() if c.group then MS:GroupFinderDirections(c.group.dungeon) end end)
     c.message:SetScript("OnClick", function() if c.group then MS:GroupFinderMessage(Leader(c.group)) end end)
@@ -372,9 +372,15 @@ local function Paint(c, g, open)
     end
     for i = n + 1, MEMBERS do c.slots[i]:Hide() end
     c.alone:SetShown(g.solo == true)
+    -- In a group of your own: no room for you all says so; and the button
+    -- dimmed where it's not yours to press (not the leader), saying why on a click.
+    local party = MS.groupParty or { n = 1, leader = true, canInvite = true }
     c.signUp.Label(g.solo and L["Invite"] or L["Sign up"], 78)
-    c.signUp:SetShown(not g.full)
-    c.fullText:SetShown(g.full == true)
+    c.signUp:SetShown(not (g.full or g.noRoom))
+    c.fullText:SetText(g.noRoom and L["No room"] or L["Full"])
+    c.fullText:SetShown(g.full == true or g.noRoom == true)
+    local notMine = party.n > 1 and ((g.solo and not party.canInvite) or (not g.solo and not party.leader))
+    c.signUp:SetAlpha(notMine and 0.45 or 1)
     -- Opened.
     local y = -ROW_H
     -- (opened: one member a line, with Who: where they are, and how far
