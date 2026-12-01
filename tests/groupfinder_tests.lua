@@ -295,7 +295,7 @@ rawset(_G, "InCombatLockdown", function() return false end)
 M.RunTimers(6)
 C_LFGList.Search = nil
 -- Filters dropdown.
-check("filters: a chip each, always there", #f.chips == 9 and f.chips.fitsMe._shown and f.chips.fitsMe.on)
+check("filters: a chip each, always there", #f.chips == 10 and f.chips.fitsMe._shown and f.chips.fitsMe.on)
 f.chips.fitsMe:GetScript("OnClick")(f.chips.fitsMe)
 check("a filter from its chip", not MS:GetGroupFilter("fitsMe") and #f.shown == 5 and not f.chips.fitsMe.on, #f.shown)
 check("no filters: no Clear", not f.clear._shown)
@@ -670,8 +670,13 @@ do
     check("room: two slots for three, no room", not room({ open = { "TANK", "HEALER" } }, p))
     -- Not the leader: Sign up and Invite say why, and do nothing.
     local g = { name = "Shadowfang Keep", open = { "TANK", "HEALER", "DAMAGER" } }
+    local told0, tm0 = nil, rawget(_G, "ChatFrame_SendTell")
+    rawset(_G, "ChatFrame_SendTell", function(n) told0 = n end)
+    local cu0 = rawget(_G, "ChatFrameUtil"); rawset(_G, "ChatFrameUtil", nil)
     MS:GroupFinderSignUp("Corvan", false, g)
-    check("in a group, not its leader: no sign up", not asked2 and not sent and M.printed[#M.printed]:find("leave it first", 1, true))
+    check("in a group, not its leader: no sign up, a whisper to their leader opened", not asked2 and not sent
+        and told0 == "Corvan" and M.printed[#M.printed]:find("your leader signs up", 1, true), M.printed[#M.printed])
+    rawset(_G, "ChatFrame_SendTell", tm0); rawset(_G, "ChatFrameUtil", cu0)
     MS:GroupFinderSignUp("Loner", true)
     check("in a group, not its leader: no invite", not invited and M.printed[#M.printed]:find("leader can invite", 1, true))
     -- The leader: asks the other leader about room for you all, in a whisper.
@@ -698,6 +703,36 @@ do
     rawset(_G, "UnitIsGroupLeader", nil); rawset(_G, "UnitGroupRolesAssigned", roles0)
     IsInGroup = function() return false end
     M.groupSize = nil
+end
+
+-- Hide: My armor. Groups with someone in the armor you wear left out
+-- (hunters and shamans leather, warriors and paladins mail, before 40).
+do
+    check("armor: a mage, cloth", MS.ArmorOf("MAGE", 60) == "cloth")
+    check("armor: a hunter, leather until 40, then mail", MS.ArmorOf("HUNTER", 30) == "leather" and MS.ArmorOf("HUNTER", 40) == "mail")
+    check("armor: a warrior, mail until 40, then plate", MS.ArmorOf("WARRIOR", 39) == "mail" and MS.ArmorOf("WARRIOR", 60) == "plate")
+    -- (you: the class of someone listed, in what they wear)
+    local someone
+    for _, g in ipairs(MS:GroupFinderList(MS:GroupListings(), "")) do
+        MS:GroupDetails(g)
+        for _, m in ipairs(g.members or {}) do if m.class and MS.ArmorOf(m.class, m.level) then someone = someone or m end end
+    end
+    local wear = someone and MS.ArmorOf(someone.class, someone.level)
+    local uc0, ul0 = UnitClass, UnitLevel
+    UnitClass = function() return "X", someone and someone.class end
+    UnitLevel = function() return someone and someone.level or 60 end
+    local function count()
+        local n = 0
+        for _, g in ipairs(MS:GroupFinderList(MS:GroupListings(), "")) do
+            for _, m in ipairs(g.members or {}) do if MS.ArmorOf(m.class, m.level) == wear then n = n + 1 end end
+        end
+        return n
+    end
+    local before = count()
+    MS:SetGroupFilter("noMyArmor", true)
+    check("Hide My armor: no one in your armor left", wear and before > 0 and count() == 0, tostring(wear) .. " " .. before)
+    MS:SetGroupFilter("noMyArmor", false)
+    UnitClass, UnitLevel = uc0, ul0
 end
 
 -- /sb groups trace: says each step in chat.

@@ -416,21 +416,37 @@ end
 
 -- ── Filters and order ──────────────────────────────────────────────────────
 MS.GROUP_FILTERS = { "fitsMe", "needsMe", "hasTank", "hasHealer", "hideFull", "hideLimit", "hideSolo",
-                     "noMyClass", "noDupes" }
+                     "noMyClass", "noDupes", "noMyArmor" }
 local FILTER_DEFAULTS = { fitsMe = true, needsMe = false, hasTank = false, hasHealer = false,
-                          hideFull = false, hideLimit = false, hideSolo = false, noMyClass = false, noDupes = false }
+                          hideFull = false, hideLimit = false, hideSolo = false, noMyClass = false, noDupes = false,
+                          noMyArmor = false }
 
 -- The classes in a group: whether yours is among them, and whether any is
 -- there twice. (Needs its members: read only with one of these filters on,
 -- and only for groups the other filters keep. A member whose class the game
 -- hasn't said yet doesn't count.)
-local function ClassClash(g, mine, dupes)
+-- The armor a class wears: hunters and shamans leather, warriors and
+-- paladins mail, until level 40.
+local ARMOR = { MAGE = "cloth", PRIEST = "cloth", WARLOCK = "cloth", ROGUE = "leather", DRUID = "leather",
+                MONK = "leather", DEMONHUNTER = "leather", HUNTER = "mail", SHAMAN = "mail", EVOKER = "mail",
+                WARRIOR = "plate", PALADIN = "plate", DEATHKNIGHT = "plate" }
+local BELOW_40 = { HUNTER = "leather", SHAMAN = "leather", WARRIOR = "mail", PALADIN = "mail" }
+local function ArmorOf(class, level)
+    if level and level < 40 and BELOW_40[class or ""] then return BELOW_40[class] end
+    return ARMOR[class or ""]
+end
+MS.ArmorOf = ArmorOf
+
+-- Someone in the group of your class (mine), a class twice (dupes), or in
+-- the armor you wear (armor).
+local function ClassClash(g, mine, dupes, armor)
     MS:GroupDetails(g)
     local seen = {}
     for _, m in ipairs(g.members or {}) do
         local c = m.class
         if c then
             if mine and c == mine then return true end
+            if armor and ArmorOf(c, m.level) == armor then return true end
             if dupes and seen[c] then return true end
             seen[c] = true
         end
@@ -547,6 +563,7 @@ function MS:GroupFinderList(all, query)
     -- members, so read only when there's anyone on it)
     local noBlack = self:GetBlacklistHide() and MS.BlacklistHasAnyone and MS.BlacklistHasAnyone()
     local myClass = noMine and select(2, UnitClass("player"))
+    local myArmor = self:GetGroupFilter("noMyArmor") and ArmorOf(select(2, UnitClass("player")), UnitLevel("player"))
     for _, g in ipairs(all) do
         local keep = true
         local skip = noBlack and g.dungeon and ((g.leader and self:BlacklistEntry(g.leader))
@@ -560,7 +577,8 @@ function MS:GroupFinderList(all, query)
         -- (a player on their own has no tank or healer: those filters are for groups)
         if self:GetGroupFilter("hasTank") and not g.hasTank then keep = false end
         if self:GetGroupFilter("hasHealer") and not g.hasHealer then keep = false end
-        if keep and g.dungeon and (noMine or noDupes) and ClassClash(g, noMine and myClass, noDupes) then keep = false end
+        if keep and g.dungeon and (noMine or noDupes or myArmor)
+            and ClassClash(g, noMine and myClass, noDupes, myArmor) then keep = false end
         if g.dungeon and keep ~= nil and MS.GroupMatches(g, query) then
             if keep then _ins(list, g) else hidden = hidden + 1 end
         end
@@ -845,7 +863,9 @@ function MS:GroupFinderSignUp(leader, solo, g)
             return false
         end
         if not solo and not party.leader then
-            MS.Say(L["You're in a group: leave it first, or ask your group's leader to sign up."])
+            -- (it's your leader's to sign up; a whisper to theirs opened, to ask yourself)
+            MS.Say(_fmt(L["You're in a group, so your leader signs up. A whisper to %s is open, to ask yourself."], leader))
+            self:GroupFinderMessage(leader)
             return false
         end
         if not solo then

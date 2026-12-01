@@ -379,7 +379,8 @@ local function Paint(c, g, open)
     c.signUp:SetShown(not (g.full or g.noRoom))
     c.fullText:SetText(g.noRoom and L["No room"] or L["Full"])
     c.fullText:SetShown(g.full == true or g.noRoom == true)
-    local notMine = party.n > 1 and ((g.solo and not party.canInvite) or (not g.solo and not party.leader))
+    -- (Sign up when you're not the leader opens a whisper to theirs: not dimmed)
+    local notMine = party.n > 1 and g.solo and not party.canInvite
     c.signUp:SetAlpha(notMine and 0.45 or 1)
     -- Opened.
     local y = -ROW_H
@@ -451,13 +452,14 @@ local FILTER_LABELS = {
     hasTank = LK("Has a tank"), hasHealer = LK("Has a healer"), hideFull = LK("Hide full groups"),
     hideLimit = LK("Hide dungeons I'm at my limit for"), hideSolo = LK("Hide players on their own"),
     noMyClass = LK("Hide groups with my class"), noDupes = LK("Hide groups with a class twice"),
+    noMyArmor = LK("Hide groups with someone in my armor (cloth, leather, mail or plate)"),
 }
 local CHIP_ROWS = {
     { { label = LK("Show") }, { key = "fitsMe", chip = LK("My level") }, { key = "needsMe", chip = LK("Needs my role") },
       { label = LK("Has") }, { key = "hasTank", chip = LK("Tank") }, { key = "hasHealer", chip = LK("Healer") } },
     { { label = LK("Hide") }, { key = "hideFull", chip = LK("Full") }, { key = "hideLimit", chip = LK("At my limit") },
       { key = "hideSolo", chip = LK("On their own") }, { key = "noMyClass", chip = LK("My class") },
-      { key = "noDupes", chip = LK("Class twice") } },
+      { key = "noDupes", chip = LK("Class twice") }, { key = "noMyArmor", chip = LK("My armor") } },
 }
 local CHIP_H = 22
 
