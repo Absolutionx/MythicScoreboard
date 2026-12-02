@@ -568,8 +568,36 @@ local function ResultCount()
     local ids = ok and (type(a) == "table" and a or type(b) == "table" and b) or {}
     return #ids
 end
+-- The slow-frame watcher (with the trace on): for a few seconds after a
+-- search, any frame that took long is said, with how much of it was the
+-- addon's (reading, drawing, names filling in, travel times, the map look)
+-- and how much memory was made: the rest is the game's, or other addons'.
+local watcher
+local function Watch()
+    if watcher then return end
+    watcher = CreateFrame("Frame", nil, UIParent)
+    local last, mem
+    watcher:SetScript("OnUpdate", function()
+        local clock = rawget(_G, "debugprofilestop")
+        if not (MS._groupTrace and clock) then last = nil; return end
+        local now, kb = clock(), collectgarbage("count")
+        local w = MS._gfWork
+        if last and MS._gfWatchUntil and GetTime() < MS._gfWatchUntil then
+            local frameMs = now - last
+            if frameMs > 25 then
+                local ours = w.read + w.draw + w.travel + w.details + w.scan
+                Trace("Slow frame: %.0f ms. Ours %.1f (read %.1f, draw %.1f, names %.1f x%d, travel %.1f, maps %.1f); memory %+d KB",
+                    frameMs, ours, w.read, w.draw, w.details, w.updates, w.travel, w.scan, math.floor(kb - (mem or kb)))
+            end
+        end
+        w.read, w.draw, w.travel, w.details, w.updates, w.scan = 0, 0, 0, 0, 0, 0
+        last, mem = clock(), collectgarbage("count")
+    end)
+end
+
 function MS:GroupTrace()
     MS._groupTrace = not MS._groupTrace
+    if MS._groupTrace then Watch() end
     MS.Say(MS._groupTrace and "Group finder trace on: /sb groups trace again to stop." or "Group finder trace off.")
     local C = rawget(_G, "C_LFGList")
     if MS._groupTrace and not MS._groupTraceHooked and C and C.Search and hooksecurefunc then
@@ -1509,7 +1537,9 @@ local function Build()
     -- A new search's results: read once (the game's per-listing updates,
     -- which come all the time, aren't followed: Refresh for fresh ones).
     f:SetScript("OnEvent", function(self, event, id)
-        if event ~= "LFG_LIST_SEARCH_RESULT_UPDATED" then Trace("%s %s: %d results", event, tostring(id or ""), ResultCount()) end
+        if event ~= "LFG_LIST_SEARCH_RESULT_UPDATED" then Trace("%s %s: %d results", event, tostring(id or ""), ResultCount())
+        elseif MS._groupTrace then MS._gfWork.updates = MS._gfWork.updates + 1 end
+        if event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then MS._gfWatchUntil = GetTime() + 4 end
         if event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
             UI.PaintHeaderLine()
             if self.page == "listing" then self.listPage.Refresh() end
@@ -1540,7 +1570,11 @@ local function Build()
                 local clock = MS._groupTrace and rawget(_G, "debugprofilestop")
                 local t0 = clock and clock()
                 self.listings = MS:GroupListings()
-                if clock then Trace("Read: %.1f ms for %d listings (drawn next frame)", clock() - t0, #self.listings) end
+                if clock then
+                    local spent = clock() - t0
+                    MS._gfWork.read = MS._gfWork.read + spent
+                    Trace("Read: %.1f ms for %d listings (drawn next frame)", spent, #self.listings)
+                end
                 self.relayoutSoon = true
                 return
             end
@@ -1590,6 +1624,12 @@ end
 -- Rows on screen still missing a member's name: read again, and redrawn
 -- when it's there (only the one listing, if the game says which).
 function UI.FillPartialCards(id)
+    local clock = MS._groupTrace and rawget(_G, "debugprofilestop")
+    local t0 = clock and clock()
+    UI._FillPartialCards(id)
+    if t0 then MS._gfWork.details = MS._gfWork.details + (clock() - t0) end
+end
+function UI._FillPartialCards(id)
     local f = frame
     if not (f and f.rows) then return end
     local relayout = false
@@ -1656,6 +1696,7 @@ function UI.RefreshGroupFinder()
     end
     for i = n + 1, #f.rows do f.rows[i]:Hide() end
     if clock then
+        MS._gfWork.draw = MS._gfWork.draw + (clock() - t0)
         Trace("Redraw: %s%.1f ms reading %d listings, %.1f ms filtering, %.1f ms drawing %d rows",
             fresh and "" or "(no re-read) ", t1 - t0, #f.listings, t2 - t1, clock() - t2, n)
     end

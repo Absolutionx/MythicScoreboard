@@ -161,7 +161,9 @@ travelWorker:SetScript("OnUpdate", function()
         travelCache[job.dungeon] = { key = job.key, at = GetTime(), secs = secs or false }
     until #travelQueue == 0 or not t0 or clock() - t0 > 1
     if MS._groupTrace and t0 then
-        print(_fmt("|cffd4a85aMS trace|r travel times: %d in %.1f ms, %d left", n, clock() - t0, #travelQueue))
+        local spent = clock() - t0
+        MS._gfWork.travel = MS._gfWork.travel + spent
+        print(_fmt("|cffd4a85aMS trace|r travel times: %d in %.1f ms, %d left", n, spent, #travelQueue))
     end
     if #travelQueue == 0 and MS.OnGroupTravel then MS.OnGroupTravel() end
 end)
@@ -1466,8 +1468,13 @@ local function PlacesFlat()
     end
     return placesFlat
 end
+-- (/sb groups trace: the addon's own time each frame, by part, for the
+-- slow-frame watcher in UI_GroupFinder.lua)
+MS._gfWork = { read = 0, draw = 0, travel = 0, details = 0, updates = 0, scan = 0 }
 local function ZoneMap(zone)
     if not zoneMaps then
+        local sc = MS._groupTrace and rawget(_G, "debugprofilestop")
+        local s0 = sc and sc()
         zoneMaps = {}
         local M = G("C_Map")
         if M and M.GetMapInfo then
@@ -1478,6 +1485,7 @@ local function ZoneMap(zone)
                 end
             end
         end
+        if s0 then MS._gfWork.scan = MS._gfWork.scan + (sc() - s0) end
     end
     if not zone then return nil end
     -- (a town or named area: the zone it's in, from the shipped list)
