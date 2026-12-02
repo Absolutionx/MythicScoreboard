@@ -313,6 +313,8 @@ end
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 check("new results: read now, drawn next frame", f.relayoutSoon == true and #f.listings > 40)
 f:GetScript("OnUpdate")(f, 0.01)
+check("new results: not drawn in the same frame", f.relayoutSoon == true)
+f:GetScript("OnUpdate")(f, 0.01)
 local shownCards = 0
 for _, c in ipairs(f.cards) do if c._shown then shownCards = shownCards + 1 end end
 check("a page of 40 rows", shownCards == 40 and #f.shown == 40, shownCards)
@@ -368,7 +370,7 @@ MS:SetGroupFilter("fitsMe", true)
 RES[16] = nil
 -- Nothing found.
 local keep = RES; RES = {}
-M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
+M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01); f:GetScript("OnUpdate")(f, 0.01)
 check("empty: says to refresh", f.empty._shown and f.empty._text:find("Refresh"))
 RES = keep
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
@@ -944,7 +946,7 @@ f.pick:GetScript("OnClick")(f.pick)
 sentP = nil
 allRow:GetScript("OnClick")(allRow)
 check("All dungeons: search cleared, every dungeon searched", f.searchBox:GetText() == "" and sentP and #sentP[7] > 1)
-f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
+f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01); f:GetScript("OnUpdate")(f, 0.01)
 -- Another category, Quests & Zones: searched for, its groups listed by
 -- their own title, the button says which; back to Dungeons after.
 do
@@ -958,7 +960,7 @@ do
     pk.rows[1]:GetScript("OnClick")(pk.rows[1])
     check("a category: searched for in it", sentP and sentP[1] == 1 and #sentP[7] == 1 and sentP[7][1] == 50, sentP and sentP[1])
     check("a category: the button says which", f.pick.label._text == "Quests & Zones", f.pick.label._text)
-    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
+    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01); f:GetScript("OnUpdate")(f, 0.01)
     local quest
     for _, g in ipairs(f.shown or {}) do if g.id == 40 then quest = g end end
     check("a category: its groups listed, by their own title", quest and quest.name == "Barrens quests: Kolkar", quest and quest.name)
@@ -973,7 +975,7 @@ do
     MS._GroupSearchReset()
     dungRow:GetScript("OnClick")(dungRow)
     check("back to dungeons", MS:GroupCategory() == nil and f.pick.label._text == "Dungeons" and sentP[1] == 2)
-    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01)
+    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01); f:GetScript("OnUpdate")(f, 0.01)
     RES[40] = nil
 end
 C_LFGList.Search = nil; M.RunTimers(6)

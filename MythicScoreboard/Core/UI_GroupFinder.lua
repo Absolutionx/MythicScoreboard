@@ -572,6 +572,42 @@ end
 -- search, any frame that took long is said, with how much of it was the
 -- addon's (reading, drawing, names filling in, travel times, the map look)
 -- and how much memory was made: the rest is the game's, or other addons'.
+-- Memory by addon (the game keeps it; asked only with the trace on, as
+-- asking takes a moment): which made the memory in a slow frame.
+function MS._gfMemSnapshot()
+    local upd, A = rawget(_G, "UpdateAddOnMemoryUsage"), rawget(_G, "C_AddOns")
+    local n = (A and A.GetNumAddOns) or rawget(_G, "GetNumAddOns")
+    local info = (A and A.GetAddOnInfo) or rawget(_G, "GetAddOnInfo")
+    local mem = (A and A.GetAddOnMemoryUsage) or rawget(_G, "GetAddOnMemoryUsage")
+    if not (upd and n and info and mem) then return nil end
+    pcall(upd)
+    local out = { total = collectgarbage("count") }
+    for i = 1, n() do
+        local name = info(i)
+        local ok, kb = pcall(mem, i)
+        if name and ok and kb then out[name] = kb end
+    end
+    return out
+end
+local function MemReport(before)
+    local after = MS._gfMemSnapshot()
+    if not (before and after) then return end
+    local grew, sum = {}, 0
+    for name, kb in pairs(after) do
+        if name ~= "total" then
+            local d = kb - (before[name] or kb)
+            sum = sum + d
+            if d > 256 then grew[#grew + 1] = { name = name, d = d } end
+        end
+    end
+    table.sort(grew, function(a, b) return a.d > b.d end)
+    local parts = {}
+    for i = 1, math.min(4, #grew) do parts[#parts + 1] = _fmt("%s +%d KB", grew[i].name, grew[i].d) end
+    local rest = (after.total - before.total) - sum
+    parts[#parts + 1] = _fmt("the game's own UI %+d KB", rest)
+    Trace("  memory since the search, by addon: %s", table.concat(parts, ", "))
+end
+
 local watcher
 local function Watch()
     if watcher then return end
@@ -588,6 +624,7 @@ local function Watch()
                 local ours = w.read + w.draw + w.travel + w.details + w.scan
                 Trace("Slow frame: %.0f ms. Ours %.1f (read %.1f, draw %.1f, names %.1f x%d, travel %.1f, maps %.1f); memory %+d KB",
                     frameMs, ours, w.read, w.draw, w.details, w.updates, w.travel, w.scan, math.floor(kb - (mem or kb)))
+                if MS._gfMemBefore then MemReport(MS._gfMemBefore); MS._gfMemBefore = nil end
             end
         end
         w.read, w.draw, w.travel, w.details, w.updates, w.scan = 0, 0, 0, 0, 0, 0
@@ -605,6 +642,7 @@ function MS:GroupTrace()
         hooksecurefunc(C, "Search", function(cat, _, _, _, _, _, ids)
             local list = {}
             for i, id in ipairs(type(ids) == "table" and ids or {}) do if i <= 6 then list[#list + 1] = tostring(id) end end
+            MS._gfMemBefore = MS._gfMemSnapshot and MS._gfMemSnapshot()
             Trace("Search sent: category %s, %d activities (%s%s)", tostring(cat),
                 type(ids) == "table" and #ids or 0, table.concat(list, ","), (type(ids) == "table" and #ids > 6) and ",..." or "")
         end)
@@ -1575,7 +1613,9 @@ local function Build()
                     MS._gfWork.read = MS._gfWork.read + spent
                     Trace("Read: %.1f ms for %d listings (drawn next frame)", spent, #self.listings)
                 end
-                self.relayoutSoon = true
+                -- (the frame after this one: this frame's update comes right
+                -- after the event, so wait one out)
+                self.relayoutSoon, self.relayoutWait = true, true
                 return
             end
         end
@@ -1590,7 +1630,11 @@ local function Build()
     local tick, fill = 0, 0
     f:SetScript("OnUpdate", function(self, elapsed)
         tick, fill = tick + (elapsed or 0), fill + (elapsed or 0)
-        if self.relayoutSoon then self.relayoutSoon = nil; UI.RefreshGroupFinder() end
+        if self.relayoutWait then
+            self.relayoutWait = nil
+        elseif self.relayoutSoon then
+            self.relayoutSoon = nil; UI.RefreshGroupFinder()
+        end
         -- Names still on their way: looked for a few times a second.
         if fill >= 0.2 then fill = 0; UI.FillPartialCards(); UI.PaintWhoButtons() end
         -- (Search now's pulse, smooth)
