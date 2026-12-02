@@ -462,6 +462,25 @@ check("roles: ticking one sets the game's", roles[2] == pg.roles[1].enabled and 
 check("not listed: List, no Cancel", pg.post.label._text == "List" and not pg.cancel._shown)
 pg.post:GetScript("OnClick")(pg.post)
 check("nothing ticked: said so, not listed", created == nil and M.printed[#M.printed]:find("at least one dungeon"))
+-- Another category to list for: its activities instead of the dungeons.
+pg.catBtn:GetScript("OnClick")(pg.catBtn)
+check("listing: the game's categories to pick from", pg.catMenu._shown and pg.catMenu.rows[1].t._text == "Quests & Zones")
+pg.catMenu.rows[1]:GetScript("OnClick")(pg.catMenu.rows[1])
+local qrows = shownRows()
+check("listing: Quests & Zones, its activities", pg.st.cat == 1 and #qrows == 1 and qrows[1] == "Questing"
+    and pg.catBtn.label._text == "Quests & Zones" and not pg.levels._shown, table.concat(qrows, ","))
+pg.rows[1]:GetScript("OnClick")(pg.rows[1])
+local listedQ0, listedQ
+listedQ0 = C_LFGList.CreateListing
+C_LFGList.CreateListing = function(d) listedQ = d end
+pg.post:GetScript("OnClick")(pg.post)
+check("listing: listed for a quest", listedQ and listedQ.activityIDs[1] == 50 and #listedQ.activityIDs == 1)
+C_LFGList.CreateListing = listedQ0
+ACT[50].categoryID = 1
+check("an activity's category", MS:ActivityCategory(50) == 1 and MS:ActivityCategory(1) == nil)
+pg.catBtn:GetScript("OnClick")(pg.catBtn)
+pg.catMenu.rows[2]:GetScript("OnClick")(pg.catMenu.rows[2])
+check("listing: back to dungeons, what was ticked let go", pg.st.cat == nil and next(pg.st.ids) == nil and pg.levels._shown)
 local sfkRow
 for _, r in ipairs(pg.rows) do if r._shown and r.label._text == "Shadowfang Keep" then sfkRow = r end end
 sfkRow:GetScript("OnClick")(sfkRow)

@@ -822,6 +822,47 @@ function MS:ListableDungeons()
     return out
 end
 
+-- What can be listed for in a category of the game's: its dungeons (the
+-- default, as above), or whatever another category has (quests, zones,
+-- battlegrounds, custom), in the game's order.
+function MS:ListableActivities(cat)
+    local ds = DungeonSearch()
+    if cat == nil or (ds and ds.category == cat) then return self:ListableDungeons() end
+    local C = LFG()
+    local out = {}
+    local okA, acts = pcall(C.GetAvailableActivities, cat)
+    local level = UnitLevel("player") or 0
+    for i, id in ipairs(okA and type(acts) == "table" and acts or {}) do
+        local a = Activity(id)
+        local info = a and a.info or {}
+        local lo, hi = RN(info.minLevelSuggestion) or RN(info.minLevel), RN(info.maxLevelSuggestion) or RN(info.maxLevel)
+        if lo and lo <= 0 then lo = nil end
+        if hi and hi <= 0 then hi = nil end
+        out[#out + 1] = { id = id, name = R(info.fullName) or R(info.shortName) or tostring(id),
+                          lo = lo, hi = hi or lo, fit = lo and MS.LevelFit(lo, hi or lo, level) or "fits",
+                          order = RN(info.orderIndex) or 0, at = i }
+    end
+    _sort(out, function(x, y)
+        if x.order ~= y.order then return x.order < y.order end
+        return x.at < y.at
+    end)
+    return out
+end
+-- The category an activity is in (the game's), or nil for the dungeons'.
+function MS:ActivityCategory(id)
+    local a = Activity(id)
+    local cat = a and a.info and RN(a.info.categoryID)
+    local ds = DungeonSearch()
+    if not cat or (ds and ds.category == cat) then return nil end
+    return cat
+end
+-- An activity's name, as the game gives it.
+function MS:ActivityName(id)
+    local a = Activity(id)
+    local info = a and a.info or {}
+    return R(info.fullName) or R(info.shortName) or (a and a.name) or tostring(id)
+end
+
 -- Your listing as the game has it, or nil.
 function MS:MyListing()
     local C = LFG()

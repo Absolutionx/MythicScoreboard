@@ -1030,8 +1030,59 @@ local function BuildListing(f)
     local LEFT_W = 360
     local RX = PAD + LEFT_W + 32
     local RW = _min(420, CW - RX - PAD)
-    local dh = Heading(ed, L["Dungeons"]); dh:SetPoint("TOPLEFT", PAD, -18)
-    pg.count = Text(ed, "medium", 12, P.ash); pg.count:SetPoint("LEFT", dh, "RIGHT", 8, -1)
+    -- What it's for: the dungeons, or another of the game's categories
+    -- (quests and zones, battlegrounds, custom), picked from a list.
+    pg.catBtn = Button(ed, L["Dungeons"])
+    pg.catBtn:SetHeight(24); pg.catBtn:SetPoint("TOPLEFT", PAD, -14)
+    pg.catBtn.Label(L["Dungeons"], 140)
+    local catChev = Art(pg.catBtn, "Chevron", "OVERLAY")
+    catChev:SetSize(10, 10); catChev:SetPoint("RIGHT", -10, 0); UI.Tint(catChev, P.ash)
+    local dh = pg.catBtn
+    pg.count = Text(ed, "medium", 12, P.ash); pg.count:SetPoint("LEFT", dh, "RIGHT", 8, 0)
+    pg.catMenu = CreateFrame("Frame", nil, ed)
+    pg.catMenu:SetFrameStrata("FULLSCREEN_DIALOG"); pg.catMenu:EnableMouse(true)
+    pg.catMenu:SetPoint("TOPLEFT", pg.catBtn, "BOTTOMLEFT", 0, -4)
+    UI.BuildChrome(pg.catMenu, 20)
+    pg.catMenu.rows = {}
+    pg.catMenu:Hide()
+    local function CatName(cat)
+        if not cat then return L["Dungeons"] end
+        for _, c in ipairs(MS:GroupCategories()) do if c.id == cat then return c.name end end
+        return L["Dungeons"]
+    end
+    function pg.PaintCategory()
+        local name = CatName(pg.st.cat)
+        pg.catBtn.Label(name, 140)
+        local w = pg.catBtn.label:GetStringWidth() or 0
+        if w + 40 > 140 then pg.catBtn.Label(name, w + 40) end
+    end
+    pg.catBtn:SetScript("OnClick", function()
+        local m = pg.catMenu
+        if m:IsShown() then m:Hide(); return end
+        local cats = MS:GroupCategories()
+        for i, c in ipairs(cats) do
+            local r = m.rows[i]
+            if not r then
+                r = Btn(m); r:SetSize(196, 22); r:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 22)
+                r.hover = Solid(r, "BACKGROUND", 0, 1, 1, 1, 0.06); r.hover:SetAllPoints(); r.hover:Hide()
+                r.t = Text(r, "medium", 13, P.ivory); r.t:SetPoint("LEFT", 8, 0)
+                r:SetScript("OnEnter", function(self) self.hover:Show() end)
+                r:SetScript("OnLeave", function(self) self.hover:Hide() end)
+                m.rows[i] = r
+            end
+            r.t:SetText(c.name)
+            r:SetScript("OnClick", function()
+                local cat = (not c.dungeons) and c.id or nil
+                -- (another category: what was ticked was for the one before)
+                if cat ~= pg.st.cat then pg.st.cat, pg.st.ids = cat, {} end
+                m:Hide(); pg.PaintCategory(); pg.Fill()
+            end)
+            r:Show()
+        end
+        for i = #cats + 1, #m.rows do m.rows[i]:Hide() end
+        m:SetSize(208, 12 + #cats * 22)
+        m:Show()
+    end)
     pg.levels = Segments(ed, { L["Fits me"], L["All"] }, 120)
     pg.levels:SetPoint("TOPRIGHT", ed, "TOPLEFT", PAD + LEFT_W, -14)
     pg.levels.OnPick = function(i)
@@ -1197,7 +1248,11 @@ local function BuildListing(f)
     function pg.Fill()
         local all = MS:GetSetting("groupListAll") ~= false
         pg.levels.Set(all and 2 or 1)
-        pg.dungeons = MS:ListableDungeons()
+        pg.dungeons = MS:ListableActivities(pg.st.cat)
+        -- (Fits me / All: for dungeons; another category's are all shown)
+        pg.levels:SetShown(pg.st.cat == nil)
+        if pg.st.cat ~= nil then all = true end
+        pg.PaintCategory()
         local y, n, ticked = 0, 0, 0
         for _, d in ipairs(pg.dungeons) do
             if all or d.fit == "fits" or d.fit == "stretch" or pg.st.ids[d.id] then
@@ -1246,7 +1301,7 @@ local function BuildListing(f)
         local byID = {}
         for _, d in ipairs(MS:ListableDungeons()) do byID[d.id] = d.name end
         local names = {}
-        for _, id in ipairs(mine.ids) do names[#names + 1] = byID[id] or tostring(id) end
+        for _, id in ipairs(mine.ids) do names[#names + 1] = byID[id] or MS:ActivityName(id) end
         pg.tags:SetText(table.concat(names, "   ·   "))
         local have, roles = MS:MyRoles(), {}
         for _, role in ipairs(ROLES) do if have[role] then roles[#roles + 1] = L[ROLE_LABELS[role]] end end
@@ -1281,6 +1336,9 @@ local function BuildListing(f)
         pg.st = { ids = {}, playstyle = (from.playstyle and from.playstyle > 0) and from.playstyle or 2,
                   comment = from.comment or "", newFriendly = from.newFriendly and true or false }
         for _, id in ipairs(from.ids or {}) do pg.st.ids[id] = true end
+        -- (listed, or last listed, for another category: that one)
+        pg.st.cat = from.ids and from.ids[1] and MS:ActivityCategory(from.ids[1]) or nil
+        pg.catMenu:Hide()
         pg.comment:SetText(pg.st.comment)
     end
     pg.editor:Hide()
