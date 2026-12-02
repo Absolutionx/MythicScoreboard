@@ -50,6 +50,7 @@ Core\ForeverBosses.lua
 Core\Travel.lua
 Core\MobForces.lua
 Core\Loot.lua
+Core\RaidLoot.lua
 Core\Blacklist.lua
 Core\Portraits.lua
 Core\UI_Theme.lua

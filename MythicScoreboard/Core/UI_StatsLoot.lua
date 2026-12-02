@@ -189,8 +189,12 @@ function UI.AskClearLoot()
 end
 
 -- What the search looks through for an item: its name, where and from
--- whom it dropped, and (with several characters) who got it.
-local function Matches(it, q)
+-- whom it dropped, and (with several characters) who got it. The filter:
+-- everything, dungeons only, or raids only.
+local function Matches(it, q, kind)
+    if kind == "dungeons" and it.raid then return false end
+    if kind == "raids" and not it.raid then return false end
+    if q == "" then return true end
     local l, e = it.item, it.run
     local name = ItemName(l)
     if name and name:lower():find(q, 1, true) then return true end
@@ -235,8 +239,28 @@ local function BuildLoot(parent)
     sbx:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
     sbx:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     lv.search = sbx
+    -- All, Dungeons, Raids.
+    lv.kind, lv.kinds = "all", {}
+    local prev
+    for _, k in ipairs({ { "all", L["All"] }, { "dungeons", L["Dungeons"] }, { "raids", L["Raids"] } }) do
+        local b = Box(Btn(lv), true)
+        b.t = Text(b, "medium", 12, P.ash, "CENTER"); b.t:SetPoint("CENTER")
+        b.t:SetText(k[2])
+        b:SetSize(_max(64, (b.t:GetStringWidth() or 0) + 22), 24)
+        b:SetPoint("LEFT", prev or sbx, "RIGHT", prev and 4 or 12, 0)
+        b.lit = UI.Outline(b, P.bronze, 1, "OVERLAY", 2)
+        b.key = k[1]
+        b:SetScript("OnClick", function()
+            if lv.kind == b.key then return end
+            lv.kind, lv.limit = b.key, PAGE
+            lv.sf.scrollBar:SetValue(0)
+            if lv.items then FillLoot(lv, lv.items) end
+        end)
+        lv.kinds[#lv.kinds + 1] = b
+        prev = b
+    end
     lv.found = Text(lv, "medium", 12, P.ash, "LEFT")
-    lv.found:SetPoint("LEFT", sbx, "RIGHT", 12, 0)
+    lv.found:SetPoint("LEFT", prev, "RIGHT", 12, 0)
 
     local band = Band(lv, LCOLS, X0)
     band:SetPoint("TOPLEFT", lv, "TOPLEFT", 0, -TOOL_H); band:SetPoint("TOPRIGHT", lv, "TOPRIGHT", 0, -TOOL_H)
@@ -335,9 +359,15 @@ FillLoot = function(lv, items)
     lv.band.labels.char:SetShown(S.multiChar)
     lv.items = items
     local list = items
-    if lv.query ~= "" then
+    if lv.query ~= "" or lv.kind ~= "all" then
         list = {}
-        for _, it in ipairs(items) do if Matches(it, lv.query) then list[#list + 1] = it end end
+        for _, it in ipairs(items) do if Matches(it, lv.query, lv.kind) then list[#list + 1] = it end end
+    end
+    for _, b in ipairs(lv.kinds) do
+        local on = b.key == lv.kind
+        b.lit:SetShown(on)
+        local c = on and P.ivory or P.ash
+        b.t:SetTextColor(c[1], c[2], c[3])
     end
     lv.list, lv.n = list, _min(#list, lv.limit or PAGE)
     local left = #list - lv.n
@@ -353,8 +383,9 @@ FillLoot = function(lv, items)
     lv.sf.scrollContent:SetHeight(_max(1, h))
     lv.sf.UpdateRange()
     DrawLootRows(lv)
-    lv.found:SetText(lv.query ~= "" and MS.Plural(#list, "%d item", "%d items") or "")
-    lv.empty:SetText(#items > 0 and L["No loot matches your search."]
+    lv.found:SetText((lv.query ~= "" or lv.kind ~= "all") and MS.Plural(#list, "%d item", "%d items") or "")
+    lv.empty:SetText((lv.query ~= "" and L["No loot matches your search."])
+        or (lv.kind == "raids" and L["No raid loot yet. Gear that drops for you in a raid is listed here."])
         or L["No loot yet. Gear that drops for you in a dungeon is listed here."])
     lv.empty:SetShown(lv.n == 0)
     lv.clear:SetShown(OwnItems(items) > 0)

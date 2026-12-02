@@ -53,7 +53,7 @@ if MS.Flavor.progressStats then
 end
 local LCOLS = {   -- loot: one row per item
     { key = "item",    label = LK("Item"),      w = 370, left = true },
-    { key = "dungeon", label = LK("Dungeon"),   w = 220, left = true },
+    { key = "dungeon", label = LK("Dungeon / Raid"), w = 220, left = true },
     { key = "boss",    label = LK("Boss"),      w = 210, left = true },
     { key = "date",    label = LK("Date"),      w = 80,  left = true },
     { key = "char",    label = LK("Character"), w = 130, left = true },

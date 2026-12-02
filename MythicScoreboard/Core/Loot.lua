@@ -61,6 +61,8 @@ local function LinkQuality(link)
     return nil
 end
 
+MS._LootItemStringOf, MS._LootIsGear, MS._LootQuality = ItemString, IsGear, LinkQuality   -- (RaidLoot.lua)
+
 -- ── Which run does a piece of loot belong to? ───────────────────────────
 
 -- The instance you're in (its ID, or its name where there's no ID).

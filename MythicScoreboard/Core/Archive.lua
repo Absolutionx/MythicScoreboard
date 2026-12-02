@@ -17,6 +17,10 @@
 --   (keys)   up levels the key went up (0 over time), lim the timer,
 --            r0 / r1 your rating before and after (r0 alone on older runs)
 --
+-- Raids (not tracked as runs yet) keep only your loot, beside the runs in
+-- the same archive (raids = { {dungeon, at, raid = size, loot} }, a visit
+-- each): added in 2.21, nothing older is changed for them.
+--
 -- Roughly 300 bytes a run; MAX_RUNS keeps the saved file small.
 
 local MS = _G["MythicScoreboard"]
@@ -59,6 +63,11 @@ local function MergeArchive(into, from)
         if not have[k] then have[k] = true; into.runs[#into.runs + 1] = e end
     end
     table.sort(into.runs, function(a, b) return (a.at or 0) < (b.at or 0) end)
+    if type(from.raids) == "table" then
+        into.raids = into.raids or {}
+        for _, v in ipairs(from.raids) do into.raids[#into.raids + 1] = v end
+        table.sort(into.raids, function(a, b) return (a.at or 0) < (b.at or 0) end)
+    end
 end
 
 local function NewArchive() return { v = MS.ARCHIVE_VERSION, runs = {} } end
@@ -353,6 +362,29 @@ function MS:RemoveArchivedLoot(entry, item)
     end
 end
 
+-- A piece of your loot in a raid: kept with this raid visit (the same raid
+-- within six hours is the same visit), with the boss it came from.
+local RAID_VISIT_GAP, MAX_RAID_VISITS = 6 * 3600, 500
+function MS:AddRaidLoot(raidName, size, link, quality, boss)
+    local a = Store()
+    if not a or type(raidName) ~= "string" or type(link) ~= "string" then return nil end
+    a.raids = a.raids or {}
+    local now = time()
+    local v = a.raids[#a.raids]
+    if not (v and v.dungeon == raidName and now - (v.at or 0) < RAID_VISIT_GAP) then
+        v = { dungeon = raidName, at = now, raid = size or true }
+        _ins(a.raids, v)
+        while #a.raids > MAX_RAID_VISITS do _rem(a.raids, 1) end
+    end
+    v.loot = v.loot or {}
+    local full = link:find("|H") and link or nil
+    local l = { i = (not full) and MS.LootItemString({ item = link }) or nil, l = full, q = quality,
+                t = now - v.at, b = boss }
+    _ins(v.loot, l)
+    Bump()
+    return l, v
+end
+
 function MS:ClearLootHistory()
     local a = Store()
     if not a then return 0 end
@@ -360,6 +392,8 @@ function MS:ClearLootHistory()
     for _, e in ipairs(a.runs) do
         if type(e.loot) == "table" then n = n + #e.loot; e.loot = nil end
     end
+    for _, v in ipairs(type(a.raids) == "table" and a.raids or {}) do n = n + #(v.loot or {}) end
+    a.raids = nil
     if n > 0 then Bump() end
     return n
 end
@@ -441,12 +475,16 @@ local function Memo(self, name, fn, ...)
 end
 
 -- Which character each archived run belongs to.
+local function CharRaids(c) return type(c.archive) == "table" and type(c.archive.raids) == "table" and c.archive.raids or {} end
 local function OwnersNow(self)
     local out = {}
     for _, e in ipairs(self:ArchiveRuns()) do out[e] = MS:CharKey() end
+    local mine = Store()
+    for _, v in ipairs(mine and type(mine.raids) == "table" and mine.raids or {}) do out[v] = MS:CharKey() end
     for key, c in pairs(Account().chars) do
         if key ~= MS:CharKey() then
             for _, e in ipairs(CharRuns(c)) do out[e] = key end
+            for _, v in ipairs(CharRaids(c)) do out[v] = key end
         end
     end
     return out
@@ -479,11 +517,29 @@ function StatsRunsNow(self)
     return out
 end
 
--- Every item in the shown runs, newest first.
+-- The raid visits of the characters the Stats page shows.
+local function RaidsShown(self)
+    local a = Store()
+    local mine = a and type(a.raids) == "table" and a.raids or {}
+    local me, want = MS:CharKey(), self:GetStatsChar()
+    if not me or want == me then return mine end
+    local out = {}
+    for key, c in pairs(Account().chars) do
+        if want == "all" or want == key then
+            for _, v in ipairs(key == me and mine or CharRaids(c)) do _ins(out, v) end
+        end
+    end
+    return out
+end
+
+-- Every item in the shown runs (and raids), newest first.
 local function LootHistoryNow(self)
     local out = {}
     for _, e in ipairs(self:StatsRuns()) do
         for _, l in ipairs(e.loot or {}) do _ins(out, { item = l, run = e }) end
+    end
+    for _, v in ipairs(RaidsShown(self)) do
+        for _, l in ipairs(v.loot or {}) do _ins(out, { item = l, run = v, raid = true }) end
     end
     _sort(out, function(x, y)
         local ax, ay = (x.run.at or 0) + (x.item.t or 0), (y.run.at or 0) + (y.item.t or 0)
@@ -754,6 +810,7 @@ function MS:LootHistory() local _ = self:StatsRuns(); return Memo(self, "loot", 
 local function LootCountNow(self)
     local n = 0
     for _, e in ipairs(self:StatsRuns()) do n = n + #(e.loot or {}) end
+    for _, v in ipairs(RaidsShown(self)) do n = n + #(v.loot or {}) end
     return n
 end
 function MS:LootCount() local _ = self:StatsRuns(); return Memo(self, "lootN", LootCountNow) end
