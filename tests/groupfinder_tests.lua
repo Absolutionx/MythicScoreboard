@@ -1105,7 +1105,7 @@ local redrawn = false
 local hook0 = MS.OnGroupTravel
 MS.OnGroupTravel = function() redrawn = true; hook0() end
 for _ = 1, 20 do for _, w in ipairs(M.allFrames) do
-    if w._scripts and w._scripts.OnUpdate and w ~= f and w._parent == UIParent then pcall(w._scripts.OnUpdate, w, 0.016) end
+    if w._scripts and w._scripts.OnUpdate and w ~= f and w._parent == UIParent and w._shown ~= false then pcall(w._scripts.OnUpdate, w, 0.016) end
 end end
 check("travel: worked out over the next frames, then redrawn", MS._GroupTravelPending() == 0 and routes > 0 and redrawn, routes)
 check("travel: shown", rowOf(11) and rowOf(11).sub._text:find("away"), rowOf(11) and rowOf(11).sub._text)

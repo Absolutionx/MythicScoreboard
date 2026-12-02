@@ -157,7 +157,7 @@ end
 -- Only reads: nothing on the run or in saved data changes (NoteForeverWing
 -- below writes what's learned, for the run in progress). Remembered per run
 -- until its name, boss count or map change.
-local _resolved = setmetatable({}, { __mode = "k" })   -- run -> { sig, key, how }
+local _resolved = setmetatable({}, { __mode = "k" })   -- run -> { name, nb, map, wing, key, how }
 
 local function BestByBosses(run, name)
     local best, bestScore
@@ -176,9 +176,10 @@ end
 
 local function Resolve(run)
     local name, nb = RunName(run), #(run.bosses or {})
-    local sig = name .. "#" .. nb .. "#" .. tostring(run.uiMapID) .. "#" .. tostring(run.wingName)
+    local map, wing = run.uiMapID, run.wingName
+    -- (compared one by one: asked often, from the in-run frame and each kill)
     local hit = _resolved[run]
-    if hit and hit.sig == sig then return hit.key, hit.how end
+    if hit and hit.name == name and hit.nb == nb and hit.map == map and hit.wing == wing then return hit.key, hit.how end
     local key, how
     if DUNGEONS[name] then
         key, how = name, "name"
@@ -189,7 +190,7 @@ local function Resolve(run)
         local w = run.wingName
         if not key and w and DUNGEONS[w] and IsWingOf(w, name) then key, how = w, "known" end
     end
-    _resolved[run] = { sig = sig, key = key or nil, how = how }
+    _resolved[run] = { name = name, nb = nb, map = map, wing = wing, key = key or nil, how = how }
     return key or nil, how
 end
 
@@ -251,7 +252,10 @@ local function SampleOutside()
     local ok3, x, y = pcall(pos.GetXY, pos)
     x, y = ok3 and MS.ReadableNumber(x), ok3 and MS.ReadableNumber(y)
     if not (x and y) or (x <= 0 and y <= 0) then return end
-    lastOutside = { map = map, x = x, y = y, at = GetTime() }
+    -- (one table, its fields set again: this runs twice a second)
+    local o = lastOutside or {}
+    o.map, o.x, o.y, o.at = map, x, y, GetTime()
+    lastOutside = o
 end
 -- Sampled twice a second, only outside in a zone with a wing's door (no
 -- cost anywhere else), and once more as the loading screen starts.
@@ -442,6 +446,10 @@ function MS:NoteForeverKill(npc, name)
     if not (run and MS.inDungeon) then return end
     local base = RunName(run)
     if not MS:DungeonHasWings(base) then return end
+    -- (the wing already known: nothing for trash to say; looked up only for
+    -- /sb wing debug then)
+    local known = #(run.bosses or {}) > 0 or run._wingBy == "bosses" or run._wingBy == "map" or run._wingBy == "trash"
+    if known and not wingDebug then lastKillSeen = { npc = npc, name = name }; return end
     local wing = TrashWing(name, base)
     lastKillSeen = { npc = npc, name = name, wing = wing }
     if wingDebug then

@@ -49,9 +49,17 @@ local function Flat(s)
 end
 
 -- How well a name fits what's typed: lower is better, nil not at all.
+-- (each name flattened once: the search runs on every letter typed)
+local flatNames = {}
 local function Score(name, flatQuery, shorts)
-    local n = Flat(name)
-    local nn = _gsub(n, " ", "")
+    if type(name) ~= "string" then return nil end
+    local fl = flatNames[name]
+    if not fl then
+        local f = Flat(name)
+        fl = { f, (_gsub(f, " ", "")) }
+        flatNames[name] = fl
+    end
+    local n, nn = fl[1], fl[2]
     local q = flatQuery
     local qq = _gsub(q, " ", "")
     for _, s in ipairs(shorts or {}) do

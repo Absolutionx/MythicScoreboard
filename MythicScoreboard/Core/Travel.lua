@@ -416,9 +416,17 @@ function MS:OnHearthBound()
     if name and not Landings().inns[name] then Keep("inns", name, c, x, y) end
 end
 
-MS:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell)
+-- (your own casts only: the game sends every unit's, nameplates and raid
+-- members too, so it's asked for just yours where it can be)
+local function OnCast(_, unit, _, spell)
     if unit == "player" then MS:OnTravelSpell(spell) end
-end)
+end
+local casts = CreateFrame("Frame")
+if casts.RegisterUnitEvent and pcall(casts.RegisterUnitEvent, casts, "UNIT_SPELLCAST_SUCCEEDED", "player") then
+    casts:SetScript("OnEvent", function(_, ...) pcall(OnCast, ...) end)
+else
+    MS:On("UNIT_SPELLCAST_SUCCEEDED", OnCast)
+end
 MS:On("HEARTHSTONE_BOUND", function() MS:OnHearthBound() end)
 
 -- Where your hearthstone is set, as a place: learned, or the inn of that

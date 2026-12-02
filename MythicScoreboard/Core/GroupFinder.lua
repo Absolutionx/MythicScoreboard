@@ -153,13 +153,17 @@ local function TravelSecs(dungeon, here)
     if not travelQueued[dungeon] then
         travelQueued[dungeon] = true
         travelQueue[#travelQueue + 1] = { dungeon = dungeon, here = here, key = key }
+        if MS._TravelWorkerWake then MS._TravelWorkerWake() end
     end
     return hit and hit.secs or nil
 end
--- The queue, worked through a little each frame (about 1 ms: a route each).
+-- The queue, worked through a little each frame (about 1 ms: a route each);
+-- shown only while there's something in it, so idle it costs nothing.
 local travelWorker = CreateFrame("Frame", nil, UIParent)
-travelWorker:SetScript("OnUpdate", function()
-    if #travelQueue == 0 then return end
+travelWorker:Hide()
+MS._TravelWorkerWake = function() travelWorker:Show() end
+travelWorker:SetScript("OnUpdate", function(self)
+    if #travelQueue == 0 then self:Hide(); return end
     local clock = G("debugprofilestop")
     local t0 = clock and clock()
     local n = 0
@@ -175,7 +179,10 @@ travelWorker:SetScript("OnUpdate", function()
         MS._gfWork.travel = MS._gfWork.travel + spent
         print(_fmt("|cffd4a85aMS trace|r travel times: %d in %.1f ms, %d left", n, spent, #travelQueue))
     end
-    if #travelQueue == 0 and MS.OnGroupTravel then MS.OnGroupTravel() end
+    if #travelQueue == 0 then
+        self:Hide()
+        if MS.OnGroupTravel then MS.OnGroupTravel() end
+    end
 end)
 -- A group's travel time (asked for when it's drawn).
 function MS:GroupTravel(g)

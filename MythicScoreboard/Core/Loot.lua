@@ -194,6 +194,16 @@ local function BuildPatterns()
     end
 end
 
+-- Your own loot line's item, or nil (another's line isn't read further).
+function MS:_ParseOwnLoot(text)
+    if type(text) ~= "string" or Secret(text) then return nil end
+    if #SELF_PATTERNS == 0 then BuildPatterns() end
+    for _, fp in ipairs(SELF_PATTERNS) do
+        local item = MS.MatchFormat(text, fp)
+        if item then return item end
+    end
+end
+
 function MS:_ParseLootMessage(text)
     if type(text) ~= "string" or Secret(text) then return nil end
     for _, fp in ipairs(SELF_PATTERNS) do

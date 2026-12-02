@@ -237,6 +237,17 @@ local function TryUnit(unit, src, alsoAs)
 end
 
 -- Units seen outside the encounter: only bosses, and only if not known yet.
+-- (A name found not to be a boss is remembered for the run, until its
+-- bosses or wing change: trash is moused over and targeted again and again.)
+local notBoss, notBossFor = {}, {}
+local function NotBossNow()
+    local run = MS.currentRun
+    local nb, wing = run and #(run.bosses or {}) or 0, run and run.wingName
+    if notBossFor.run ~= run or notBossFor.nb ~= nb or notBossFor.wing ~= wing then
+        notBoss, notBossFor = {}, { run = run, nb = nb, wing = wing }
+    end
+    return notBoss
+end
 local function Consider(unit, src)
     if not UnitExists(unit) or UnitIsPlayer(unit) then return end
     if Safe(UnitIsFriend, "player", unit) then return end
@@ -244,7 +255,9 @@ local function Consider(unit, src)
     if Secret(name) or type(name) ~= "string" then return end
     local key = Norm(name)
     if Store()[key] then return end
-    if not (KnownBossName(name) or GameSaysBoss(unit)) then return end
+    local no = NotBossNow()
+    if no[key] then return end
+    if not (KnownBossName(name) or GameSaysBoss(unit)) then no[key] = true; return end
     local last = _tried[key]
     if last and GetTime() - last < RETRY_SECS then return end
     _tried[key] = GetTime()

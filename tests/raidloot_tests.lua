@@ -46,6 +46,17 @@ wait(300)
 Drop(16800, "Arcanist Boots")
 check("later: from trash", #v.loot == 2 and v.loot[2].b == nil, v.loot[2] and v.loot[2].b)
 
+-- From chat: your own line kept, someone else's not read.
+for _, g in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE",
+                     "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_BONUS_ROLL_SELF" }) do _G[g] = "You never get this: %s." end
+_G.LOOT_ITEM_SELF = "You receive loot: %s."
+wait(20)
+M.Fire("CHAT_MSG_LOOT", "Someoneelse receives loot: " .. Link(18205, "Eskhandar's Collar") .. ".")
+check("chat: another's line, not kept", #v.loot == 2, #v.loot)
+M.Fire("CHAT_MSG_LOOT", "You receive loot: " .. Link(18205, "Eskhandar's Collar") .. ".")
+check("chat: your line, kept", #v.loot == 3 and v.loot[3].l and v.loot[3].l:find("Eskhandar", 1, true), #v.loot)
+table.remove(v.loot, 3)
+
 -- The loot list: raids with dungeons, newest first, and the filter.
 local list = MS:LootHistory()
 check("on the loot list", #list == 2 and list[1].raid and list[1].run == v, #list)

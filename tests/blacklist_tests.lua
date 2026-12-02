@@ -114,6 +114,26 @@ UnitName = realName
 M.Fire("GROUP_ROSTER_UPDATE")
 check("names coming in late: not said again", said("from your blacklist") == before)
 
+-- ── The scoreboard: marked as soon as they're added ───────────────────────
+do
+    MS:ShowScoreboard(); MS:RefreshOverview(); M.RunTimers(1)
+    local function RowOf(name)
+        for _, w in ipairs(M.allFrames) do
+            if w._listed and w._player and w._player.name and w._player.name:find(name, 1, true) and w._shown ~= false then return w end
+        end
+    end
+    local row = RowOf("Skip")
+    check("scoreboard: a row for them", row ~= nil)
+    if row then
+        check("scoreboard: not marked yet", not row._listed[1]._shown)
+        MS:AddToBlacklist(MS:BlacklistNameOfPlayer(row._player), nil, "")
+        M.RunTimers(1)
+        check("scoreboard: marked at once, the run unchanged", row._listed[1]._shown)
+        MS:RemoveFromBlacklist(MS:BlacklistNameOfPlayer(row._player)); M.RunTimers(1)
+        check("scoreboard: let off, unmarked at once", not row._listed[1]._shown)
+    end
+end
+
 -- ── Their tooltip ──────────────────────────────────────────────────────────
 check("tooltip hooked", type(tooltipCall) == "function")
 local tipLines = {}

@@ -52,8 +52,9 @@ MS._RaidLootGot = Got                        -- for tests
 
 MS:On("CHAT_MSG_LOOT", function(_, text)
     if not RaidHere() then return end
-    local who, item = MS:_ParseLootMessage(text)
-    if who and item then Got(who, item) end
+    -- (yours only: everyone's lines come in a raid, read no further)
+    local item = MS:_ParseOwnLoot(text)
+    if item then Got(MS:UnitPlayerName("player"), item) end
 end)
 MS:On("ENCOUNTER_LOOT_RECEIVED", function(_, _, _, link, _, who)
     if RaidHere() then Got(who, link) end

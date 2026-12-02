@@ -192,10 +192,20 @@ EnumerateFrames = function(f)
     for i, w in ipairs(M.allFrames) do if w == f then return M.allFrames[i + 1] end end
 end
 function M.Fire(event, ...)
+    local unit = ...
     for _, f in ipairs(M.events[event] or {}) do
         local s = f._scripts.OnEvent
-        if s then s(f, event, ...) end
+        local only = f._units and f._units[event]
+        if s and (not only or only[unit]) then s(f, event, ...) end
     end
+end
+-- Heard only for these units (the game's RegisterUnitEvent).
+function Widget:RegisterUnitEvent(e, ...)
+    self._units = self._units or {}
+    local only = {}
+    for i = 1, select("#", ...) do only[(select(i, ...))] = true end
+    self._units[e] = only
+    self:RegisterEvent(e)
 end
 -- Timers. Each remembers when it's due (M.now + its delay).
 --   M.RunTimers(n): n rounds of firing every pending timer at once, due or

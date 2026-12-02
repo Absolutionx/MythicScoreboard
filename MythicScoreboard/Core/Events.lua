@@ -178,6 +178,7 @@ function H.GROUP_ROSTER_UPDATE()
     end
 end
 
+local petLater = false
 function H.UNIT_PET(ownerUnit)
     -- (Pets only matter to a run; one starting looks at them all, WarmPetCache.)
     if not MS.currentRun then return end
@@ -195,8 +196,13 @@ function H.UNIT_PET(ownerUnit)
         end
     end
     MS:RebuildPetGUIDCache()
-    C_Timer.After(0.5, function() MS:RebuildPetGUIDCache() end)
-    C_Timer.After(1.5, function() MS:RebuildPetGUIDCache() end)
+    -- (looked at again a moment later, and once more: one pair of looks for a
+    -- burst of pets, not a pair each)
+    if not petLater then
+        petLater = true
+        C_Timer.After(0.5, function() MS:RebuildPetGUIDCache() end)
+        C_Timer.After(1.5, function() petLater = false; MS:RebuildPetGUIDCache() end)
+    end
 end
 
 

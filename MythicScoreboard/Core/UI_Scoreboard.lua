@@ -270,7 +270,9 @@ end
 
 -- Whatever the core says changed, the scoreboard redraws (batched above).
 MS:OnChanged(function() MS:RefreshOverview() end)
-if MS.OnBlacklistChanged then MS:OnBlacklistChanged(function() MS:RefreshOverview() end) end
+-- (a player blacklisted or let off: their row redrawn now, though the run
+-- itself hasn't changed)
+if MS.OnBlacklistChanged then MS:OnBlacklistChanged(function() UI._ScoreboardRedrawRows(); MS:RefreshOverview() end) end
 
 local ROLE_ORDER = { TANK = 1, HEALER = 2, DAMAGER = 3 }
 
@@ -581,6 +583,7 @@ UI.TableModel = { Sort = SortPlayers, SuffixColumns = SuffixColumns, TopRates = 
 
 -- What the rows last showed.
 local drawn = {}
+function UI._ScoreboardRedrawRows() drawn.done = nil end
 
 function MS:_DoRefreshOverview()
     if not UI.frame then return end

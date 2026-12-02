@@ -146,6 +146,10 @@ function MS:PetOwnerForSource(src, run)
     if not (guid and (guid:find("^Pet%-") or guid:find("^Creature%-") or guid:find("^Vehicle%-"))) then
         return nil
     end
+    -- 0. Already known: a pet's owner never changes (asked for every pet in
+    -- every stat, every poll).
+    local known = _petGUIDToOwner[guid] and self:PlayerByName(_petGUIDToOwner[guid], run)
+    if known then return known end
     -- 1. A pet in the group right now with that GUID.
     local prefix = IsInRaid() and "raid" or "party"
     for i = 0, math.max(GetNumGroupMembers(), 4) do

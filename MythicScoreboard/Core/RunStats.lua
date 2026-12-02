@@ -300,9 +300,12 @@ local function CheckUnit(unit)
     local key = UnitKey(unit)
     if not key or counted[key] then return end
     Track(run)
+    -- (a mob already seen alive and still alive: nothing more to read; this
+    -- is most of the health updates in a fight)
+    local dead = Flag(UnitIsDead, unit)
+    if not dead and alive[key] then return end
     local name = MS.Readable(UnitName(unit))
-    if not Flag(UnitIsDead, unit) then
-        if alive[key] then return end
+    if not dead then
         local hostile = UnitCanAttack ~= nil and Yes(UnitCanAttack("player", unit))
         local theirs = Flag(UnitPlayerControlled, unit)
         if hostile and not theirs then
@@ -539,8 +542,9 @@ local function OnEvent(event, ...)
     elseif event == "NAME_PLATE_UNIT_REMOVED" then
         CheckUnit((...)); PlateReset((...))
     elseif event == "UNIT_TARGET" then
+        -- (your group's targets: every mob switching target sends this too)
         local unit = ...
-        if type(unit) == "string" then CheckUnit(unit .. "target") end
+        if type(unit) == "string" and (unit == "player" or unit:find("^party%d$") or unit:find("^raid%d+$")) then CheckUnit(unit .. "target") end
     elseif event == "PLAYER_TARGET_CHANGED" then
         CheckUnit("target")
     elseif event == "PLAYER_FOCUS_CHANGED" then
