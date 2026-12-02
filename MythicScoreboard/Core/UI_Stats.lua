@@ -59,7 +59,6 @@ local LCOLS = {   -- loot: one row per item
     { key = "char",    label = LK("Character"), w = 130, left = true },
 }
 local LOOT_ROW = 30
-local MAX_LOOT = 500
 local RCOLS = {   -- detail: one row per run
     { key = "date",   label = LK("Date"),     w = 92,  left = true },
     { key = "level",  label = LK("Level"),    w = 56 },
@@ -594,7 +593,7 @@ end
 local K = {
     S = S, X0 = X0, LEFT_W = LEFT_W, RIGHT_X = RIGHT_X, RIGHT_W = RIGHT_W,
     BOSS_COL = BOSS_COL, CHART_H = CHART_H, LIST_ROW = LIST_ROW, MATE_ROW = MATE_ROW,
-    RCOLS = RCOLS, LCOLS = LCOLS, LOOT_ROW = LOOT_ROW, MAX_LOOT = MAX_LOOT,
+    RCOLS = RCOLS, LCOLS = LCOLS, LOOT_ROW = LOOT_ROW,
     Band = Band, Cells = Cells, HoverRow = HoverRow, TwoClick = TwoClick, Pool = Pool,
     CharName = CharName, Day = Day, Dur = Dur, Hours = Hours, Pct = Pct, Result = Result, MakeBossRow = MakeBossRow,
 }

@@ -135,10 +135,29 @@ do
     local shown = 0
     for _, w in ipairs(lv.sf.scrollContent._children) do if w._shown and w.data then shown = shown + 1 end end
     check("long loot list: only the rows in view drawn", shown > 0 and shown < 20, shown)
+    check("long loot list: a page at first", lv.n == 50 and lv.more._shown and lv.more.t._text:find("250", 1, true), lv.n)
+    lv.more:Fire("OnClick"); lv.more:Fire("OnClick")
+    check("Show more: the next pages", lv.n == 150 and lv.more._shown, lv.n)
     lv.sf.GetVerticalScroll = function() return 100 * K.LOOT_ROW end
     lv.sf.scrollBar:GetScript("OnValueChanged")(lv.sf.scrollBar, 100 * K.LOOT_ROW)
     check("long loot list: scrolled, the next rows", lv.drawnFrom == 101, lv.drawnFrom)
-    check("long loot list: the whole height to scroll", lv.sf.scrollContent._h == 300 * K.LOOT_ROW, lv.sf.scrollContent._h)
+    check("long loot list: the height of what's shown, and the button", lv.sf.scrollContent._h == 150 * K.LOOT_ROW + 44, lv.sf.scrollContent._h)
+    lv.more:Fire("OnClick"); lv.more:Fire("OnClick"); lv.more:Fire("OnClick")
+    check("Show more: all of it, then no button", lv.n == 300 and not lv.more._shown, lv.n)
+    -- The search: item, place, boss.
+    for i = 1, 300 do items[i].item.l = "|cff0070dd|Hitem:" .. i .. "|h[" .. (i % 3 == 0 and "Dawnblade" or "Mossy Boots") .. "]|h|r" end
+    items[7].item.b = "Bael'Gar"
+    items[8].run = { dungeon = "Blackrock Depths", at = 1000, loot = {} }
+    lv.search:SetText("dawn"); lv.search:Fire("OnTextChanged")
+    check("search: by item name", lv.n == 50 and #lv.list == 100 and lv.limit == 50, #lv.list)
+    lv.search:SetText("BAEL"); lv.search:Fire("OnTextChanged")
+    check("search: by boss, any case", #lv.list == 1 and lv.list[1] == items[7], #lv.list)
+    lv.search:SetText("depths"); lv.search:Fire("OnTextChanged")
+    check("search: by place", #lv.list == 1 and lv.list[1] == items[8], #lv.list)
+    lv.search:SetText("nothing like it"); lv.search:Fire("OnTextChanged")
+    check("search: nothing found says so", #lv.list == 0 and lv.empty._shown and lv.empty._text:find("search", 1, true), lv.empty._text)
+    lv.search:SetText(""); lv.search:Fire("OnTextChanged")
+    check("search cleared: everything again, a page at first", #lv.list == 300 and lv.n == 50, lv.n)
 end
 check("no errors at all", not errorsPrinted(), errorsPrinted())
 io.stdout:write(("%s: %d passed, %d failed\n"):format(MS.FLAVOR or "retail", passes, fails))

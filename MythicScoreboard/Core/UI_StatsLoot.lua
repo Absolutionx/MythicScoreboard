@@ -1,6 +1,8 @@
 -- The Stats page's Loot tab: every piece of gear that dropped for you, newest
--- first, with its dungeon, boss and date. Items can be removed one at a
--- time (two clicks on the x) or all at once (Clear loot, after a yes).
+-- first, with its dungeon, boss and date. A page at a time (Show more for
+-- the next), and a search box over the item, place, boss and character.
+-- Items can be removed one at a time (two clicks on the x) or all at once
+-- (Clear loot, after a yes).
 
 local _max, _min, _floor = math.max, math.min, math.floor
 local _fmt = string.format
@@ -10,7 +12,7 @@ local L = MS.L
 local UI = MS.UI
 -- Shared from earlier UI files (see UI_Theme.lua for the design tokens).
 local P, COL_HDR_H, FRAME_W = UI.P, UI.COL_HDR_H, UI.FRAME_W
-local Text, Btn, Tint, Art = UI.Text, UI.Btn, UI.Tint, UI.Art
+local Text, Btn, Tint, Art, Box = UI.Text, UI.Btn, UI.Tint, UI.Art, UI.Box
 local MakeScrollFrame, CT = UI.MakeScrollFrame, UI.CT
 
 -- Stats page, part 3: the Loot tab, every piece of gear that dropped for you,
@@ -18,7 +20,9 @@ local MakeScrollFrame, CT = UI.MakeScrollFrame, UI.CT
 
 local K = UI.StatsKit                  -- shared by UI_Stats.lua
 local Band, Cells, CharName, Day, HoverRow = K.Band, K.Cells, K.CharName, K.Day, K.HoverRow
-local LCOLS, LOOT_ROW, MAX_LOOT, Pool, S = K.LCOLS, K.LOOT_ROW, K.MAX_LOOT, K.Pool, K.S
+local LCOLS, LOOT_ROW, Pool, S = K.LCOLS, K.LOOT_ROW, K.Pool, K.S
+local PAGE = 50                        -- items shown at first, and per Show more
+local TOOL_H = 40                      -- the search box's strip, above the headers
 local TwoClick = K.TwoClick
 local X0 = K.X0
 
@@ -184,13 +188,58 @@ function UI.AskClearLoot()
     Show(POPUP, text)
 end
 
--- The tab: its column headers, the Clear loot button, the scrolling list.
+-- What the search looks through for an item: its name, where and from
+-- whom it dropped, and (with several characters) who got it.
+local function Matches(it, q)
+    local l, e = it.item, it.run
+    local name = ItemName(l)
+    if name and name:lower():find(q, 1, true) then return true end
+    if e.dungeon and e.dungeon:lower():find(q, 1, true) then return true end
+    if (l.b or L["Trash"]):lower():find(q, 1, true) then return true end
+    if S.multiChar then
+        local who = CharName(MS:RunOwner(e))
+        if type(who) == "string" and who:lower():find(q, 1, true) then return true end
+    end
+    return false
+end
+
+-- The tab: the search box, its column headers, the Clear loot button, the
+-- scrolling list and its Show more.
 local DrawLootRows                -- (below: the rows in view)
+local FillLoot
 local function BuildLoot(parent)
     local lv = CreateFrame("Frame", nil, parent)
     lv:SetAllPoints()
+    lv.limit, lv.query = PAGE, ""
+
+    local sbx = CreateFrame("EditBox", nil, lv)
+    sbx:SetSize(320, 24); sbx:SetPoint("TOPLEFT", lv, "TOPLEFT", X0, -8)
+    sbx:SetAutoFocus(false); sbx:SetTextInsets(24, 8, 0, 0)
+    UI.SetFont(sbx, "medium", 12)
+    sbx:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3])
+    Box(sbx)
+    local glass = sbx:CreateTexture(nil, "OVERLAY")
+    glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon"); glass:SetSize(14, 14); glass:SetPoint("LEFT", 6, -1)
+    glass:SetVertexColor(P.ash[1], P.ash[2], P.ash[3])
+    local hint = Text(sbx, "medium", 12, P.ash2 or P.ash); hint:SetPoint("LEFT", 24, 0)
+    hint:SetText(L["Search loot"])
+    sbx:SetScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        hint:SetShown(text == "")
+        local q = text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+        if q == lv.query then return end
+        lv.query, lv.limit = q, PAGE
+        lv.sf.scrollBar:SetValue(0)
+        if lv.items then FillLoot(lv, lv.items) end
+    end)
+    sbx:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+    sbx:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    lv.search = sbx
+    lv.found = Text(lv, "medium", 12, P.ash, "LEFT")
+    lv.found:SetPoint("LEFT", sbx, "RIGHT", 12, 0)
+
     local band = Band(lv, LCOLS, X0)
-    band:SetPoint("TOPLEFT", lv, "TOPLEFT", 0, 0); band:SetPoint("TOPRIGHT", lv, "TOPRIGHT", 0, 0)
+    band:SetPoint("TOPLEFT", lv, "TOPLEFT", 0, -TOOL_H); band:SetPoint("TOPRIGHT", lv, "TOPRIGHT", 0, -TOOL_H)
     lv.band = band
 
     local clear = Btn(band)
@@ -216,10 +265,22 @@ local function BuildLoot(parent)
     end)
     lv.clear = clear
     lv.sf = MakeScrollFrame(lv)
-    lv.sf:SetPoint("TOPLEFT", lv, "TOPLEFT", X0, -COL_HDR_H)
+    lv.sf:SetPoint("TOPLEFT", lv, "TOPLEFT", X0, -(TOOL_H + COL_HDR_H))
     lv.sf:SetPoint("BOTTOMLEFT", lv, "BOTTOMLEFT", X0, 8)
     lv.sf:SetWidth(FRAME_W - 2 * X0)
     lv.rowAt, lv.rowsHideFrom = Pool(function() return MakeLootRow(lv.sf.scrollContent) end)
+    -- A page at a time: a long history holds hundreds of items.
+    local more = Box(Btn(lv.sf.scrollContent), true)
+    more:SetHeight(24)
+    more.t = Text(more, "medium", 12, P.ash, "CENTER"); more.t:SetPoint("CENTER")
+    more:HookScript("OnEnter", function() more.t:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end)
+    more:HookScript("OnLeave", function() more.t:SetTextColor(P.ash[1], P.ash[2], P.ash[3]) end)
+    more:SetScript("OnClick", function()
+        lv.limit = lv.limit + PAGE
+        if lv.items then FillLoot(lv, lv.items) end
+    end)
+    more:Hide()
+    lv.more = more
     -- (scrolled: the rows now in view drawn)
     local onScroll = lv.sf.scrollBar:GetScript("OnValueChanged")
     lv.sf.scrollBar:SetScript("OnValueChanged", function(self, val)
@@ -237,7 +298,7 @@ end
 -- rows in view are drawn (a long history holds hundreds of items), and
 -- drawn again as the list scrolls.
 DrawLootRows = function(lv)
-    local items, n = lv.items or {}, lv.n or 0
+    local items, n = lv.list or {}, lv.n or 0
     local h, top = lv.sf:GetHeight() or 0, lv.sf:GetVerticalScroll() or 0
     local first, last = 1, n
     if h > 0 then
@@ -269,12 +330,32 @@ DrawLootRows = function(lv)
     lv.drawnFrom = first
 end
 
-local function FillLoot(lv, items)
+-- (the scroll stays where it is: a new search starts it at the top)
+FillLoot = function(lv, items)
     lv.band.labels.char:SetShown(S.multiChar)
-    lv.items, lv.n = items, _min(#items, MAX_LOOT)
-    lv.sf.scrollContent:SetHeight(_max(1, lv.n * LOOT_ROW))
+    lv.items = items
+    local list = items
+    if lv.query ~= "" then
+        list = {}
+        for _, it in ipairs(items) do if Matches(it, lv.query) then list[#list + 1] = it end end
+    end
+    lv.list, lv.n = list, _min(#list, lv.limit or PAGE)
+    local left = #list - lv.n
+    local h = lv.n * LOOT_ROW
+    lv.more:SetShown(left > 0)
+    if left > 0 then
+        lv.more.t:SetText(_fmt(L["Show more (%d left)"], left))
+        lv.more:SetWidth(_max(140, (lv.more.t:GetStringWidth() or 0) + 28))
+        lv.more:ClearAllPoints()
+        lv.more:SetPoint("TOP", lv.sf.scrollContent, "TOPLEFT", (FRAME_W - 2 * X0 - 10) / 2, -(h + 10))
+        h = h + 44
+    end
+    lv.sf.scrollContent:SetHeight(_max(1, h))
     lv.sf.UpdateRange()
     DrawLootRows(lv)
+    lv.found:SetText(lv.query ~= "" and MS.Plural(#list, "%d item", "%d items") or "")
+    lv.empty:SetText(#items > 0 and L["No loot matches your search."]
+        or L["No loot yet. Gear that drops for you in a dungeon is listed here."])
     lv.empty:SetShown(lv.n == 0)
     lv.clear:SetShown(OwnItems(items) > 0)
 end
