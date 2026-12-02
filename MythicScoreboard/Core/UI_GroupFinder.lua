@@ -1584,9 +1584,10 @@ local function Build()
             return
         end
         if event == "LFG_LIST_SEARCH_RESULT_UPDATED" then
-            -- (a listing's details arriving, such as a member's name: its
-            -- row, if it's on screen and still missing something, redone)
-            if self:IsShown() then UI.FillPartialCards(id) end
+            -- (a listing's details arriving, such as a member's name: rows
+            -- still missing something redone, once a frame for however
+            -- many arrived: they come by the hundred after a search)
+            if self:IsShown() then self.namesSoon = true end
             return
         end
         self.searching = false
@@ -1630,6 +1631,7 @@ local function Build()
     local tick, fill = 0, 0
     f:SetScript("OnUpdate", function(self, elapsed)
         tick, fill = tick + (elapsed or 0), fill + (elapsed or 0)
+        if self.namesSoon then self.namesSoon = nil; UI.FillPartialCards() end
         if self.relayoutWait then
             self.relayoutWait = nil
         elseif self.relayoutSoon then
@@ -1658,8 +1660,10 @@ local function Build()
     f:SetScript("OnShow", function(self)
         self.limit, self.listings, self.mark = PAGE, nil, MS:GroupResultsMark()
         self:Raise()
+        MS:QuietGameGroupFinder(true, self)          -- (the game's window: not rebuilding behind ours)
         UI.ShowGroupPage(self.page or "find")
     end)
+    f:HookScript("OnHide", function() MS:QuietGameGroupFinder(false) end)
     tinsert(UISpecialFrames, f:GetName())
     f:Hide()
     return f

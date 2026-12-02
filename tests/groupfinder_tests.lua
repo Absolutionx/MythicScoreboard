@@ -398,7 +398,8 @@ late:GetScript("OnClick")(late); late = rowOf(19)
 check("name not here yet: a question mark", late and late.members[2].name._text == "?", late and late.members[2].name._text)
 RES[19].members[2].name = "Later"
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULT_UPDATED", 19)
-check("name arrives: shown at once", late.members[2].name._text == "Later", late.members[2].name._text)
+f:GetScript("OnUpdate")(f, 0.01)
+check("name arrives: shown the next frame", late.members[2].name._text == "Later", late.members[2].name._text)
 -- A burst of them (as a search's results fill in): the list laid out again
 -- once, on the next frame, not once each.
 do
@@ -757,6 +758,30 @@ do
     check("Hide My armor: no one in your armor left", wear and before > 0 and count() == 0, tostring(wear) .. " " .. before)
     MS:SetGroupFilter("noMyArmor", false)
     UnitClass, UnitLevel = uc0, ul0
+end
+
+-- The game's own window kept quiet while ours is open (it rebuilds its list
+-- on every search even hidden), and hearing again once ours closes or it opens.
+do
+    local parent = rawget(_G, "LFGParentFrame") or CreateFrame("Frame", "LFGParentFrame", UIParent)
+    parent:Hide()
+    local browse = CreateFrame("Frame", "LFGBrowseFrameTest", parent)
+    browse:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED"); browse:RegisterEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
+    local other = CreateFrame("Frame", "SomeOtherAddonFrame", UIParent)
+    other:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    f:Hide(); f:Show()
+    check("the game's window: quiet while ours is open", not browse:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+        and not browse:IsEventRegistered("LFG_LIST_SEARCH_RESULT_UPDATED"))
+    check("another addon's frame: left alone", other:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED"))
+    check("ours: still hears them", f:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED"))
+    f:Hide()
+    check("ours closed: the game's hears them again", browse:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+        and browse:IsEventRegistered("LFG_LIST_SEARCH_RESULT_UPDATED"))
+    f:Show()
+    parent:Show()
+    check("the game's opened: hears them again", browse:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED"))
+    parent:Hide(); f:Hide(); f:Show()
+    browse:UnregisterAllEvents(); other:UnregisterAllEvents()
 end
 
 -- /sb groups trace: says each step in chat.

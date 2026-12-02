@@ -631,7 +631,62 @@ local function Browse()
 end
 
 -- Opens the game's window (on its group listing tab, if asked).
+-- ── The game's own window, kept quiet while ours is open ──────────────────
+-- Hidden, it still rebuilds its whole list of results on every search (on
+-- WoW Forever about 20 MB of the game's memory, most of a hitch). While our
+-- window is open and the game's closed, its frames don't hear the results;
+-- they hear them again as soon as it opens or ours closes (it reads the
+-- results afresh when it opens).
+local LFG_HEARD = { "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_SEARCH_FAILED" }
+local quieted
+local function IsGameLFG(f)
+    local okN, name = pcall(f.GetName, f)
+    if okN and type(name) == "string" and name:find("^LFG") then return true end
+    local parent = G("LFGParentFrame")
+    local p, depth = f, 0
+    while parent and p and depth < 8 do
+        if p == parent then return true end
+        local ok, up = pcall(p.GetParent, p)
+        p, depth = ok and up or nil, depth + 1
+    end
+    return false
+end
+function MS:QuietGameGroupFinder(on, own)
+    if not on then
+        for f, evs in pairs(quieted or {}) do
+            for _, ev in ipairs(evs) do pcall(f.RegisterEvent, f, ev) end
+        end
+        quieted = nil
+        return
+    end
+    local parent = G("LFGParentFrame")
+    if quieted or (parent and parent:IsShown()) then return end
+    local enum = G("EnumerateFrames")
+    if not enum then return end
+    quieted = {}
+    local f, n = enum(), 0
+    while f and n < 20000 do
+        n = n + 1
+        if f ~= own and f.IsEventRegistered and IsGameLFG(f) then
+            for _, ev in ipairs(LFG_HEARD) do
+                local okR, was = pcall(f.IsEventRegistered, f, ev)
+                if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(f.UnregisterEvent, f, ev) then
+                    quieted[f] = quieted[f] or {}
+                    _ins(quieted[f], ev)
+                end
+            end
+        end
+        f = enum(f)
+    end
+    -- (opened some other way: it hears them again first)
+    if parent and parent.HookScript and not parent._msQuietHook then
+        parent._msQuietHook = true
+        parent:HookScript("OnShow", function() MS:QuietGameGroupFinder(false) end)
+    end
+end
+
 function MS:OpenGameGroupFinder(listing)
+    self:QuietGameGroupFinder(false)
     Browse()
     local parent = G("LFGParentFrame")
     if not parent then return false end
