@@ -641,7 +641,8 @@ local LFG_HEARD = { "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_
 local quieted
 local function IsGameLFG(f)
     local okN, name = pcall(f.GetName, f)
-    if okN and type(name) == "string" and name:find("^LFG") then return true end
+    -- (the queue status panel too: it rebuilds on every one of a search's updates)
+    if okN and type(name) == "string" and (name:find("^LFG") or name:find("^QueueStatusFrame")) then return true end
     local parent = G("LFGParentFrame")
     local p, depth = f, 0
     while parent and p and depth < 8 do
@@ -655,6 +656,10 @@ function MS:QuietGameGroupFinder(on, own)
     if not on then
         for f, evs in pairs(quieted or {}) do
             for _, ev in ipairs(evs) do pcall(f.RegisterEvent, f, ev) end
+            -- (one catch-up for anything on screen, so it isn't left stale)
+            local okS, shown = pcall(f.IsShown, f)
+            local okH, h = pcall(f.GetScript, f, "OnEvent")
+            if okS and shown and okH and h then pcall(h, f, "LFG_LIST_SEARCH_RESULTS_RECEIVED") end
         end
         quieted = nil
         return
