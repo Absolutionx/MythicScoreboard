@@ -1444,7 +1444,7 @@ end
 -- own window (on WoW Forever, the Looking For Group window's people tab):
 -- the windows that do are kept from hearing this one, and put back after.
 local whoFor, watchFrame
-local WHO_WINDOWS = { "LFGParentFrame", "LFGBrowseFrame", "FriendsFrame", "WhoFrame" }
+local WHO_WINDOWS = { "LFGParentFrame", "LFGBrowseFrame", "LFGWhoListFrame", "FriendsFrame", "WhoFrame" }
 -- Every frame of the game's listening for /who answers (found by looking
 -- through them all: which ones do differs by client) is kept from hearing
 -- them from a lookup until a while after the last one
@@ -1465,26 +1465,22 @@ local function Muffle()
     muffled = muffled or {}
     local enum = G("EnumerateFrames")
     local own = { [watchFrame or false] = true }
+    -- (the known ones by name first, then the rest: no limit, there can be 25,000+)
+    for _, name in ipairs(WHO_WINDOWS) do
+        local w = G(name)
+        if w and not own[w] and w.IsEventRegistered then
+            local okR, was = pcall(w.IsEventRegistered, w, "WHO_LIST_UPDATE")
+            if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = w end
+        end
+    end
     local f = enum and enum()
-    local n = 0
-    while f and n < 20000 do
-        n = n + 1
+    while f do
         if not own[f] and f.IsEventRegistered then
             -- (some of the game's own frames answer with a hidden value: left alone)
             local okR, was = pcall(f.IsEventRegistered, f, "WHO_LIST_UPDATE")
             if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(f.UnregisterEvent, f, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = f end
         end
         f = enum(f)
-    end
-    -- (and those by name, if the look-through isn't to be had)
-    if not enum then
-        for _, name in ipairs(WHO_WINDOWS) do
-            local w = G(name)
-            if w and w.IsEventRegistered then
-                local okR, was = pcall(w.IsEventRegistered, w, "WHO_LIST_UPDATE")
-                if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = w end
-            end
-        end
     end
 end
 MS._GroupWhoUnmuffle = Unmuffle                    -- for tests
