@@ -1011,7 +1011,7 @@ local function BuildListing(f)
     pg.me:SetPoint("RIGHT", -16, 0); pg.me:SetWordWrap(false)
     pg.edit:SetScript("OnClick", function() pg.ShowEdit(true) end)
     pg.remove:SetScript("OnClick", function()
-        if MS:RemoveMyListing() then MS.Say(L["Your listing is taken down."]) end
+        MS:RemoveMyListing()                     -- (the page shows it: nothing in chat)
         C_Timer.After(0.5, function() if pg:IsShown() then pg.Refresh() end end)
     end)
     local wh = Heading(sum, L["Who wants in"]); wh:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -20)
@@ -1228,10 +1228,9 @@ local function BuildListing(f)
         if #ids == 0 then MS.Say(L["Tick at least one dungeon."]) return end
         if not (roles.TANK or roles.HEALER or roles.DAMAGER) then MS.Say(L["Pick at least one role."]) return end
         if pg.gameBox and pg.borrowed and pg.borrowed:GetParent() == ed then pg.st.comment = pg.gameBox:GetText() or "" end
-        local ok, how = MS:PostListing({ ids = ids, playstyle = pg.st.playstyle, comment = pg.st.comment,
+        local ok = MS:PostListing({ ids = ids, playstyle = pg.st.playstyle, comment = pg.st.comment,
                                          newFriendly = pg.st.newFriendly })
         if not ok then MS.Say(L["The game didn't take the listing. Try again, or list in its own window."]) return end
-        MS.Say(how == "updated" and L["Your listing is updated."] or L["You're listed."])
         -- (the comment: checked, in case the game didn't take it)
         local sent = pg.st.comment or ""
         C_Timer.After(1.5, function()

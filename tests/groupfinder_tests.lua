@@ -490,7 +490,9 @@ check("play style picked", pg.style.value == 3)
 check("the game's comment box, borrowed into the page", holder:GetParent() == pg.editor and pg.comment._shown)
 typeComment("chill")
 pg.newFriendly:GetScript("OnClick")(pg.newFriendly)
+local printedBefore = #M.printed
 pg.post:GetScript("OnClick")(pg.post)
+check("listed: nothing said in chat (the page shows it)", #M.printed == printedBefore, M.printed[#M.printed])
 check("listed as the game lists", created and created.activityIDs[1] == 1 and #created.activityIDs == 1
     and created.generalPlaystyle == 3 and created.newPlayerFriendly == true and created.voiceMode == 0)
 check("the comment: through the game's own box", entry.comment == "chill", entry.comment)
