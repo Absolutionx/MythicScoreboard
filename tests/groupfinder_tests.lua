@@ -773,6 +773,7 @@ do
     queue:RegisterEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
     local caught = 0
     queue:SetScript("OnEvent", function() caught = caught + 1 end)
+    M.Fire("ADDON_LOADED", "Blizzard_QueueStatus")
     f:Hide(); f:Show()
     check("the queue status panel: quiet while ours is open", not queue:IsEventRegistered("LFG_LIST_SEARCH_RESULT_UPDATED"))
     check("the game's window: quiet while ours is open", not browse:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED")
@@ -788,6 +789,16 @@ do
     f:Show()
     parent:Show()
     check("the game's opened: hears them again", browse:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED"))
+    -- Opened again: no look through every frame (done once, until an addon loads).
+    local enum0, walks = EnumerateFrames, 0
+    EnumerateFrames = function(x) if x == nil then walks = walks + 1 end; return enum0(x) end
+    parent:Hide(); f:Hide(); f:Show(); f:Hide(); f:Show()
+    check("opened again: no look through every frame", walks == 0, walks)
+    M.Fire("ADDON_LOADED", "Blizzard_Another")
+    f:Hide(); f:Show()
+    check("an addon loaded since: looked through once more", walks == 1, walks)
+    EnumerateFrames = enum0
+    parent:Show()
     local np0 = #M.printed
     MS:GroupsCommand("listeners")
     local said = table.concat({ unpack(M.printed, np0 + 1) }, "\n")
@@ -830,6 +841,7 @@ local row = f.pages.requests.rows[1]
 check("row: friend tag and what's known", row.tags._text:find("Friend") and row.about._text:find("Rogue"), row.about._text)
 local gameLFG = CreateFrame("Frame", "SomePeopleTab", UIParent); gameLFG:Hide()
 gameLFG:RegisterEvent("WHO_LIST_UPDATE")
+M.Fire("ADDON_LOADED", "Blizzard_SomeWindow")        -- (the game's windows come with an addon loading)
 gameLFG:SetScript("OnEvent", function(self) self.heard = true; self:Show() end)
 -- (a frame of the game's that answers with a hidden value: left alone, no error)
 local hush = CreateFrame("Frame", "HiddenAnswerFrame", UIParent)

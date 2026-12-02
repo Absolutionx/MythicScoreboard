@@ -639,6 +639,30 @@ end
 -- results afresh when it opens).
 local LFG_HEARD = { "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_SEARCH_FAILED" }
 local quieted
+
+-- Looking through every frame (25,000+ on WoW Forever) is done once, and
+-- again only after an addon has loaded since (the game's own windows come
+-- in addons of their own): the frames found are kept (weakly) and checked
+-- each time instead.
+local addonsLoaded = 0
+MS:On("ADDON_LOADED", function() addonsLoaded = addonsLoaded + 1 end)
+local function Scanned(cache, keep)
+    if cache.at == addonsLoaded and cache.found then return cache.found end
+    local found = setmetatable({}, { __mode = "k" })
+    local enum = G("EnumerateFrames")
+    local f = enum and enum()
+    while f do
+        if keep(f) then found[f] = true end
+        f = enum(f)
+    end
+    cache.found, cache.at = found, addonsLoaded
+    return found
+end
+local function Hears(f, ev)
+    if not (f and f.IsEventRegistered) then return false end
+    local okR, was = pcall(f.IsEventRegistered, f, ev)
+    return okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true
+end
 local function IsGameLFG(f)
     local okN, name = pcall(f.GetName, f)
     -- (the queue status panel too: it rebuilds on every one of a search's updates)
@@ -652,6 +676,7 @@ local function IsGameLFG(f)
     end
     return false
 end
+MS._lfgScan = {}
 function MS:QuietGameGroupFinder(on, own)
     if not on then
         for f, evs in pairs(quieted or {}) do
@@ -666,8 +691,6 @@ function MS:QuietGameGroupFinder(on, own)
     end
     local parent = G("LFGParentFrame")
     if quieted or (parent and parent:IsShown()) then return end
-    local enum = G("EnumerateFrames")
-    if not enum then return end
     quieted = {}
     local function Quiet(f)
         if not f or f == own or quieted[f] or not f.IsEventRegistered then return end
@@ -681,11 +704,15 @@ function MS:QuietGameGroupFinder(on, own)
     end
     -- (the known ones by name first: there can be more frames than a scan reaches)
     Quiet(G("LFGBrowseFrame")); Quiet(G("QueueStatusFrame"))
-    local f = enum()
-    while f do
-        if IsGameLFG(f) then Quiet(f) end
-        f = enum(f)
+    -- (the game's window and what's in it, each time: a short walk)
+    local function Walk(f, depth)
+        Quiet(f)
+        if depth >= 8 or not f.GetChildren then return end
+        local ok, kids = pcall(function() return { f:GetChildren() } end)
+        for _, k in ipairs(ok and kids or {}) do Walk(k, depth + 1) end
     end
+    if parent then Walk(parent, 0) end
+    for f in pairs(Scanned(MS._lfgScan, IsGameLFG)) do Quiet(f) end
     -- (opened some other way: it hears them again first)
     if parent and parent.HookScript and not parent._msQuietHook then
         parent._msQuietHook = true
@@ -1461,28 +1488,21 @@ local function Muffle()
     if C_Timer then
         C_Timer.After(GUARD + 0.1, function() if GetTime() >= guardUntil then Unmuffle() end end)
     end
-    -- (looked through each time: anything that's started listening since is caught too)
     muffled = muffled or {}
     local enum = G("EnumerateFrames")
     local own = { [watchFrame or false] = true }
-    -- (the known ones by name first, then the rest: no limit, there can be 25,000+)
-    for _, name in ipairs(WHO_WINDOWS) do
-        local w = G(name)
-        if w and not own[w] and w.IsEventRegistered then
-            local okR, was = pcall(w.IsEventRegistered, w, "WHO_LIST_UPDATE")
-            if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = w end
+    -- (the known ones by name, then those a look through every frame found
+    -- listening: done once, see Scanned)
+    local function Muf(w)
+        if w and not own[w] and Hears(w, "WHO_LIST_UPDATE") and pcall(w.UnregisterEvent, w, "WHO_LIST_UPDATE") then
+            muffled[#muffled + 1] = w
         end
     end
-    local f = enum and enum()
-    while f do
-        if not own[f] and f.IsEventRegistered then
-            -- (some of the game's own frames answer with a hidden value: left alone)
-            local okR, was = pcall(f.IsEventRegistered, f, "WHO_LIST_UPDATE")
-            if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(f.UnregisterEvent, f, "WHO_LIST_UPDATE") then muffled[#muffled + 1] = f end
-        end
-        f = enum(f)
-    end
+    for _, name in ipairs(WHO_WINDOWS) do Muf(G(name)) end
+    if not enum then return end
+    for w in pairs(Scanned(MS._whoScan, function(f) return Hears(f, "WHO_LIST_UPDATE") end)) do Muf(w) end
 end
+MS._whoScan = {}
 MS._GroupWhoUnmuffle = Unmuffle                    -- for tests
 
 -- One /who at a time, for anyone (a request, or a member of a group): the
