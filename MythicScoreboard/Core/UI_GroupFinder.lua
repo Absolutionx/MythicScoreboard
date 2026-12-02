@@ -1775,6 +1775,7 @@ function MS:GroupsCommand(arg)
     local place = arg and arg:match("^where%s+(.+)$")
     if place then MS:GroupWhereCheck(place) return end
     if arg == "trace" then MS:GroupTrace() return end
+    if arg == "listeners" then MS:GroupListeners() return end
     if arg == "test" then
         MS:GroupRequestTests()
         MS:ShowGroupFinder(); UI.ShowGroupPage("requests")

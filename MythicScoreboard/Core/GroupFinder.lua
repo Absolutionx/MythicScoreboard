@@ -685,6 +685,48 @@ function MS:QuietGameGroupFinder(on, own)
     end
 end
 
+-- /sb groups listeners: every frame that hears a search's results, and
+-- whether it's kept quiet now (to find what's busy when results arrive).
+function MS:GroupListeners()
+    local enum = G("EnumerateFrames")
+    local out = {}
+    local parent = G("LFGParentFrame")
+    out[#out + 1] = _fmt("game's window: %s; kept quiet: %s", parent and (parent:IsShown() and "shown" or "hidden") or "none",
+        quieted and "yes" or "no")
+    local f, n = enum and enum(), 0
+    while f and n < 30000 do
+        n = n + 1
+        local hears = {}
+        for _, ev in ipairs(LFG_HEARD) do
+            local okR, was = pcall(f.IsEventRegistered, f, ev)
+            if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true then hears[#hears + 1] = ev:gsub("LFG_LIST_SEARCH_", "") end
+        end
+        if #hears > 0 or (quieted and quieted[f]) then
+            local okD, dn = pcall(f.GetDebugName, f)
+            local okN, nm = pcall(f.GetName, f)
+            local name = (okD and type(dn) == "string" and dn ~= "" and dn) or (okN and nm) or "(no name)"
+            out[#out + 1] = _fmt("  %s: %s%s", name, #hears > 0 and table.concat(hears, ", ") or "-",
+                quieted and quieted[f] and " (kept quiet)" or "")
+        end
+        f = enum(f)
+    end
+    local ER = G("EventRegistry")
+    local tables = ER and ER.callbackTables
+    if type(tables) == "table" then
+        for _, kind in pairs(tables) do
+            for _, ev in ipairs(LFG_HEARD) do
+                local cbs = type(kind) == "table" and kind[ev]
+                if type(cbs) == "table" then
+                    local c = 0
+                    for _ in pairs(cbs) do c = c + 1 end
+                    if c > 0 then out[#out + 1] = _fmt("  EventRegistry: %s x%d", ev, c) end
+                end
+            end
+        end
+    end
+    for _, line in ipairs(out) do print("|cffd4a85aMS|r " .. line) end
+end
+
 function MS:OpenGameGroupFinder(listing)
     self:QuietGameGroupFinder(false)
     Browse()

@@ -780,6 +780,10 @@ do
     f:Show()
     parent:Show()
     check("the game's opened: hears them again", browse:IsEventRegistered("LFG_LIST_SEARCH_RESULTS_RECEIVED"))
+    local np0 = #M.printed
+    MS:GroupsCommand("listeners")
+    local said = table.concat({ unpack(M.printed, np0 + 1) }, "\n")
+    check("/sb groups listeners: who hears search results", said:find("SomeOtherAddonFrame", 1, true) and said:find("game's window", 1, true), said)
     parent:Hide(); f:Hide(); f:Show()
     browse:UnregisterAllEvents(); other:UnregisterAllEvents()
 end
