@@ -255,5 +255,18 @@ arc.runs[1].bosses[1].d = nil
 MS:RunMigrations()
 check("backfill runs once", arc.runs[1].bosses[1].d == nil)
 
+-- A kill is said at once (the in-run frame shows it a moment later, not at
+-- the clock's next second).
+do
+    local r = fresh()
+    local heard = 0
+    MS:OnChanged(function(what) if what == "run" then heard = heard + 1 end end)
+    M.Fire("ENCOUNTER_START", 100, "Taragaman the Hungerer")
+    M.now = M.now + 20
+    heard = 0
+    M.Fire("ENCOUNTER_END", 100, "Taragaman the Hungerer", 1, 5, 1)
+    check("a kill: said at once", heard >= 1 and r.bosses[#r.bosses].killTime, heard)
+end
+
 io.stdout:write(("%s: %d passed, %d failed\n"):format(MS.FLAVOR or "retail", passes, fails))
 os.exit(fails == 0 and 0 or 1)

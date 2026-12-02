@@ -124,5 +124,26 @@ check("a step for three hours: 10 minutes or more", UI._TickStep(DUR, FRAME_W - 
 check("short runs keep their steps", UI._TickStep(150, 1100) == 30 and UI._TickStep(400, 1100) == 60
     and UI._TickStep(800, 1100) == 120 and UI._TickStep(40 * 60, 1100) == 300)
 
+-- ── Fight times under the bar: clear of the death diamonds below ──────────
+local TL = UI.TL
+local marks, under = {}, {}
+for _, w in ipairs(M.allFrames) do
+    if w._shown ~= false and w._at and inTimeline(w) then
+        if w._kind == "Button" and w._at[1] == "CENTER" and w._at[5] == TL.DEATH_Y then marks[#marks + 1] = w._at[4] end
+        if w._kind == "FontString" and w._shown and w._text and w._at[5] == TL.TRACK_Y - 8 then
+            under[#under + 1] = { x = w._at[4], half = w:GetStringWidth() / 2, t = w._text }
+        end
+    end
+end
+local onTop = 0
+for _, l in ipairs(under) do
+    for _, mx in ipairs(marks) do
+        if math.abs(l.x - mx) < l.half + 6.5 then onTop = onTop + 1; io.write("  on a diamond: ", l.t, " at ", math.floor(l.x), "\n") end
+    end
+end
+check("death diamonds drawn", #marks >= 10, #marks)
+check("fight times under the bar", #under >= 3, #under)
+check("no fight time on a death diamond", onTop == 0, onTop)
+
 io.stdout:write("long_run_tests: ", passes, " passed, ", fails, " failed\n")
 os.exit(fails == 0 and 0 or 1)

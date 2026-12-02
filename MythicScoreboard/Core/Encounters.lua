@@ -147,6 +147,7 @@ function MS:BossPull(bossName, dungeonEncounterId)
     if self.ResolveBossIcon then self:ResolveBossIcon(boss) end
     FightChanged(run, boss)
     self:SaveCurrentRun()
+    self:Changed("run")
 end
 
 -- The fight with this boss that hasn't ended yet.
@@ -180,6 +181,7 @@ local function LateEnd(self, run, bossName, dungeonEncounterId, field)
             if self.NoteFightEnd then self:NoteFightEnd(b) end
             FightChanged(run, b)
             self:SaveCurrentRun()
+            self:Changed("run")
             return b
         end
     end
@@ -204,6 +206,9 @@ local function EndFight(self, bossName, dungeonEncounterId, field, at)
     if self.NoteFightEnd then self:NoteFightEnd(boss) end
     FightChanged(run, boss)
     self:SaveCurrentRun()
+    -- (said at once: the in-run frame redraws a moment later, everything
+    -- the kill sets off recorded by then, not at the clock's next second)
+    self:Changed("run")
     return boss
 end
 

@@ -487,6 +487,27 @@ local function AddDrawHelpers(c)
         local cx, half = (X(t1) + X(t2)) / 2, small:GetStringWidth() / 2
         -- Kept clear of the completion line just past the last boss.
         if endLineL and cx + half > endLineL - 3 and X(t2) <= endLineL then cx = endLineL - 3 - half end
+        -- And of the death diamonds' tips and stems just below: moved beside
+        -- one in the way (the nearer side), or left out if that's no good either.
+        local marks = TL.DeathMarks and TL.DeathMarks(c) or {}
+        local CLEAR = 7
+        local function Blocked(x)
+            for _, g in ipairs(marks) do
+                if math.abs(x - g.mx) < half + CLEAR then return g end
+            end
+        end
+        local g = Blocked(cx)
+        if g then
+            local home = cx
+            local left, right = g.mx - CLEAR - half, g.mx + CLEAR + half
+            local first, second = left, right
+            if math.abs(right - home) < math.abs(left - home) then first, second = right, left end
+            cx = nil
+            for _, x in ipairs({ first, second }) do
+                if math.abs(x - home) <= half + 24 and not Blocked(x) and x - half >= belowRight + 4 then cx = x; break end
+            end
+            if not cx then small:Hide(); return end
+        end
         if cx - half < belowRight + 4 then small:Hide(); return end
         belowRight = cx + half
         At(small, "CENTER", cx, TRACK_Y - 8)

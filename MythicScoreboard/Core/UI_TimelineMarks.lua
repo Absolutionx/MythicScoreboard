@@ -231,9 +231,12 @@ end
 -- ── Deaths: a red cut through the track and a blood diamond below it.
 -- ── The rim takes the class colour; deaths close together merge into
 -- ── one diamond with a count.
-local function DrawDeaths(c)
-    local cv, run, W, X, At, Solid = c.cv, c.run, c.W, c.X, c.At, c.Solid
-    local Art, Text, Btn, clampT = c.Art, c.Text, c.Btn, c.clampT
+-- Where the diamonds go: deaths close together in one group, each group's
+-- diamond at mx. Worked out once a draw (the fight times under the bar keep
+-- clear of them too).
+local function DeathMarks(c)
+    if c.deathMarks then return c.deathMarks end
+    local run, W, X, clampT = c.run, c.W, c.X, c.clampT
     local allDeaths = {}
     for _, p in pairs(run.players or {}) do
         for _, de in ipairs(p.deathEvents or {}) do
@@ -256,6 +259,21 @@ local function DrawDeaths(c)
             _ins(groups, { x1 = x, x2 = x, list = { d } })
         end
     end
+    local lastMarkX = -_huge
+    for _, g in ipairs(groups) do
+        local mx = _max((g.x1 + g.x2) / 2, lastMarkX + 20)
+        mx = _min(mx, TL_L + W + 6)
+        lastMarkX, g.mx = mx, mx
+    end
+    c.deathMarks = groups
+    return groups
+end
+TL.DeathMarks = DeathMarks
+
+local function DrawDeaths(c)
+    local cv, run, X, At, Solid = c.cv, c.run, c.X, c.At, c.Solid
+    local Art, Text, Btn = c.Art, c.Text, c.Btn
+    local groups = DeathMarks(c)
 
     -- The killing blow and the hits before it, copied when the death happened.
     local function AddRecap(d)
@@ -282,7 +300,6 @@ local function DrawDeaths(c)
         end
     end
 
-    local lastMarkX = -_huge
     for _, g in ipairs(groups) do
         -- Cuts through the track at each exact death time.
         for _, d in ipairs(g.list) do
@@ -290,9 +307,7 @@ local function DrawDeaths(c)
             cut:SetSize(2, TRACK_H + 4)
             At(cut, "BOTTOMLEFT", _floor(X(d.time)) - 1, TRACK_Y - 2)
         end
-        local mx = _max((g.x1 + g.x2) / 2, lastMarkX + 20)
-        mx = _min(mx, TL_L + W + 6)
-        lastMarkX = mx
+        local mx = g.mx
 
         local stem = Solid(cv, "ARTWORK", 0, P.blood[1], P.blood[2], P.blood[3], 0.7)
         stem:SetSize(1, (TRACK_Y - 2) - (DEATH_Y + 9))
