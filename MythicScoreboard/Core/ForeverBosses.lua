@@ -167,15 +167,26 @@ function MS:ForeverEncounterName(id, name)
 end
 
 -- This dungeon's boss with this NPC ID (ForeverBossNpcs.lua), by name.
+-- (an NPC ID's boss names, worked out once: almost every kill is trash,
+-- whose ID isn't among them)
+local npcNames
 function MS:ForeverBossByNpc(run, npc)
     if not npc then return nil end
+    if not npcNames then
+        npcNames = {}
+        for name, info in pairs(MS.ForeverData.BOSSES or {}) do
+            if info.npc then
+                npcNames[info.npc] = npcNames[info.npc] or {}
+                npcNames[info.npc][Norm(name)] = true
+            end
+        end
+    end
+    local mine = npcNames[npc]
+    if not mine then return nil end
     local def = MS:ForeverDungeon(run)
-    local npcs = MS.ForeverData.BOSSES or {}
     for _, e in ipairs(def and def.bosses or {}) do
         for n in pairs(Names(e)) do
-            for name, info in pairs(npcs) do
-                if info.npc == npc and Norm(name) == n then return e.name end
-            end
+            if mine[n] then return e.name end
         end
     end
 end

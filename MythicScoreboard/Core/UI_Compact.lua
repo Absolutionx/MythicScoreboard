@@ -115,9 +115,16 @@ end
 -- ── What's shown ───────────────────────────────────────────────────────────
 -- A key's bosses, from the scenario's objectives (names and done), so the
 -- ones still to come are listed too.
+-- (kept until the scenario says something changed: the frame redraws
+-- every second)
+local objCache, objRev = {}, 0
+MS:On("SCENARIO_CRITERIA_UPDATE", function() objRev = objRev + 1 end)
+MS:On("SCENARIO_UPDATE", function() objRev = objRev + 1 end)
 local function KeyObjectives(run)
     if run._demoObjectives then return run._demoObjectives end
+    if objCache.run == run and objCache.rev == objRev and objCache.out then return objCache.out end
     local out = {}
+    objCache.run, objCache.rev, objCache.out = run, objRev, out
     if not (C_Scenario and C_Scenario.GetStepInfo and C_ScenarioInfo and C_ScenarioInfo.GetCriteriaInfo) then
         return out
     end
@@ -467,12 +474,30 @@ local function Candidates()
     end
     return list
 end
+-- The unit found last time is kept while it's still the same mob (by its
+-- GUID); a search finding nothing waits a second before the next (the bar
+-- asks five times a second).
+local found = {}
+local function GUIDOf(u)
+    local ok, g = pcall(G("UnitGUID") or error, u)
+    if ok and g ~= nil and not IsSecret(g) then return g end
+end
+local Search
 local function BossUnit(name)
     for i = 1, 5 do
         local u = "boss" .. i
         if UnitExists(u) then return u end
     end
     if not name then return nil end
+    if found.name == name then
+        if found.u and UnitExists(found.u) and found.guid and GUIDOf(found.u) == found.guid then return found.u end
+        if found.missAt and GetTime() - found.missAt < 1 then return nil end
+    end
+    local u = Search(name)
+    found = { name = name, u = u, guid = u and GUIDOf(u), missAt = not u and GetTime() or nil }
+    return u
+end
+Search = function(name)
     local npc = MS.BossNpcID and MS:BossNpcID(name)
     local best, bestL, hidden = nil, -1, false
     for _, u in ipairs(Candidates()) do
@@ -489,6 +514,10 @@ local function BossUnit(name)
     return hidden and best or nil
 end
 UI._BossUnit = BossUnit                      -- for tests
+UI._BossUnitForget = function() found = {} end
+-- (a new target or nameplate: looked for again at once)
+MS:On("PLAYER_TARGET_CHANGED", function() found = {} end)
+MS:On("NAME_PLATE_UNIT_ADDED", function() if not found.u then found = {} end end)
 
 -- Fills the bar and the percent; false when there's no health to show.
 local function ShowBossHealth(bar, pct)
@@ -838,8 +867,15 @@ end
 -- "This dungeon this hour  3 of 5" (or, counted all together, "Instances
 -- this hour"), a pip for each, when the next frees. The preview shows yours,
 -- or a sample (3 of 5) when you've used none.
+local limitCache = { at = 0 }
 local function LimitRow(y, run)
-    local info = MS.InstanceLimit and MS:InstanceLimit()
+    -- (worked out every few seconds, not every second: when the next frees is
+    -- a time of day, so the line still counts down)
+    local now = GetTime()
+    if not limitCache.info or now - limitCache.at >= 5 then
+        limitCache.info, limitCache.at = MS.InstanceLimit and MS:InstanceLimit(), now
+    end
+    local info = limitCache.info
     if run._demoElapsed and info and info.used == 0 then
         info = { scope = info.scope, used = math.max(1, info.limit - 2), limit = info.limit,
                  nextFree = time() + 12 * 60, entries = {} }

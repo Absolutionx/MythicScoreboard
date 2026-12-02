@@ -659,6 +659,12 @@ UI.SetFont = SetFont
 -- font steps down a size at a time (to minSize) until it fits, rather than
 -- ending in "...". Back to full size for the next, shorter text.
 function UI.FitText(fs, text, kind, size, minSize)
+    -- (the same text in the same width as last time: already fitted, the
+    -- font left as it is rather than set back to full size and stepped down
+    -- again on every redraw)
+    local w = fs.GetWidth and fs:GetWidth() or 0
+    if fs._fitText == text and fs._fitKind == kind and fs._fitBase == size and fs._fitW == w then return end
+    fs._fitText, fs._fitKind, fs._fitBase, fs._fitW = text, kind, size, w
     if fs._msFitSize ~= size then SetFont(fs, kind, size); fs._msFitSize = size end
     fs:SetText(text)
     if not fs.IsTruncated then return end

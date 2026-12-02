@@ -170,7 +170,13 @@ end
 
 -- Your fastest in-time run of a dungeon at a key level, from the archive
 -- (its boss kill times are the splits to beat), or nil.
+local bestCache = {}
 function MS:BestKeyRun(dungeon, level)
+    -- (kept until the archive changes: the in-run frame asks every second)
+    local rev = MS.StatsRevision and MS:StatsRevision() or 0
+    if bestCache.rev ~= rev then bestCache = { rev = rev } end
+    local k = tostring(dungeon) .. "#" .. tostring(level)
+    if bestCache[k] ~= nil then return bestCache[k] or nil end
     local best
     for _, e in ipairs(self.ArchiveRuns and self:ArchiveRuns() or {}) do
         if e.dungeon == dungeon and e.key == level and e.cleared and e.inTime
@@ -178,6 +184,7 @@ function MS:BestKeyRun(dungeon, level)
             best = e
         end
     end
+    bestCache[k] = best or false
     return best
 end
 

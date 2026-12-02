@@ -79,10 +79,10 @@ local un = UnitName
 UnitExists = function(u) return u == "target" or ue(u) end
 UnitName = function(u) if u == "target" then return "Warder Stilgiss" end return un(u) end
 rawset(_G, "UnitHealth", function() return 410 end)
-bar:Fire("OnUpdate", 0.25)
+M.now = M.now + 1.1; M.Fire("PLAYER_TARGET_CHANGED"); bar:Fire("OnUpdate", 0.25)
 check("fighting: the boss as your target", shown("^41%%$"), shown("%%"))
 UnitName = function(u) if u == "target" then return "Some Trash Mob" end return un(u) end
-bar:Fire("OnUpdate", 0.25)
+M.now = M.now + 1.1; M.Fire("PLAYER_TARGET_CHANGED"); bar:Fire("OnUpdate", 0.25)
 check("fighting: not a target that isn't the boss", not shown("^41%%$"))
 -- The name hidden in a fight: the boss found by which creature it is.
 local ug = UnitGUID
@@ -92,10 +92,10 @@ UnitGUID = function(u) if u == "target" then return "Creature-0-1-2-3-9999-0001"
 local bossNpc = MS.BossNpcID
 MS.BossNpcID = function(_, name) if name == "Warder Stilgiss" then return 9999 end return bossNpc(MS, name) end
 rawset(_G, "UnitHealth", function() return 330 end)
-bar:Fire("OnUpdate", 0.25)
+M.now = M.now + 1.1; M.Fire("PLAYER_TARGET_CHANGED"); bar:Fire("OnUpdate", 0.25)
 check("fighting: a hidden name, found by creature", shown("^33%%$"), shown("%%"))
 UnitGUID = function(u) if u == "target" then return "Creature-0-1-2-3-1234-0001" end return ug(u) end
-bar:Fire("OnUpdate", 0.25)
+M.now = M.now + 1.1; M.Fire("PLAYER_TARGET_CHANGED"); bar:Fire("OnUpdate", 0.25)
 check("fighting: another creature isn't the boss", not shown("^33%%$"))
 -- In instances the game hides who a unit is (name and creature): then the
 -- boss is the elite in the fight with the highest level.
@@ -110,12 +110,34 @@ rawset(_G, "UnitAffectingCombat", function() return true end)
 rawset(_G, "UnitEffectiveLevel", function(u) return lv[u] end)
 rawset(_G, "C_NamePlate", { GetNamePlates = function() return { { namePlateUnitToken = "nameplate3" } } end })
 UnitExists = function(u) return u == "target" or u == "nameplate3" or ue(u) end
+M.now = M.now + 1.1; M.Fire("PLAYER_TARGET_CHANGED")
 check("hidden: the highest elite is the boss (a trash mob targeted)", MS.UI._BossUnit("Warder Stilgiss") == "nameplate3",
     MS.UI._BossUnit("Warder Stilgiss"))
-lv.target = 16; lv.nameplate3 = 14
+lv.target = 16; lv.nameplate3 = 14; M.Fire("PLAYER_TARGET_CHANGED")
 check("hidden: the boss targeted", MS.UI._BossUnit("Warder Stilgiss") == "target")
-lv.nameplate3 = -1
+lv.nameplate3 = -1; M.Fire("PLAYER_TARGET_CHANGED")
 check("hidden: a skull outranks", MS.UI._BossUnit("Warder Stilgiss") == "nameplate3")
+-- Found once: the same mob kept (by its GUID) without looking again; nothing
+-- found: looked for again a second later, not five times a second.
+do
+    local plates = 0
+    rawset(_G, "C_NamePlate", { GetNamePlates = function() plates = plates + 1; return {} end })
+    UnitGUID = function(u) if u == "target" then return "Creature-0-1-2-3-9999-0001" end return ug(u) end
+    UnitName = function(u) if u == "target" then return "Warder Stilgiss" end return un(u) end
+    MS.UI._BossUnitForget()
+    MS.UI._BossUnit("Warder Stilgiss"); plates = 0
+    for _ = 1, 5 do MS.UI._BossUnit("Warder Stilgiss") end
+    check("the same boss: not looked for again", plates == 0 and MS.UI._BossUnit("Warder Stilgiss") == "target", plates)
+    UnitExists = function(u) return ue(u) and u ~= "target" end
+    MS.UI._BossUnitForget()
+    MS.UI._BossUnit("Warder Stilgiss"); plates = 0
+    for _ = 1, 5 do MS.UI._BossUnit("Warder Stilgiss") end
+    check("nothing found: not looked for five times a second", plates == 0, plates)
+    M.now = M.now + 1.1
+    MS.UI._BossUnit("Warder Stilgiss")
+    check("a second later: looked for again", plates == 1, plates)
+    UnitExists = function(u) return u == "target" or u == "nameplate3" or ue(u) end
+end
 for k, v in pairs(keepG) do rawset(_G, k, v) end
 MS.BossNpcID, UnitGUID = bossNpc, ug
 UnitExists = ue; UnitName = un; rawset(_G, "UnitHealth", uh); rawset(_G, "UnitHealthMax", um)

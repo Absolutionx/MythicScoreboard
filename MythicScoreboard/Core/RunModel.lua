@@ -262,8 +262,23 @@ MS.Tenth = Tenth
 -- A function from the game's timer to the result's clock for this run (each
 -- death so far costs what the key's deaths cost), or nil when no death has
 -- cost anything. cap: nothing past it (the key's own time).
+-- (kept per run until its deaths change: the in-run frame asks every second)
+local resultFns = setmetatable({}, { __mode = "k" })
+local ResultTimeFnNow
 function MS.ResultTimeFn(run, cap)
     if (run.keystoneLevel or 0) <= 0 then return nil end
+    local n, count = 0, 0
+    for _, p in pairs(run.players or {}) do
+        n = n + #(p.deathEvents or {}); count = count + (p.deaths or 0)
+    end
+    local key = n .. "|" .. count .. "|" .. tostring(run.deathPenaltySeconds) .. "|" .. tostring(cap)
+    local c = resultFns[run]
+    if c and c.key == key then return c.fn end
+    local fn = ResultTimeFnNow(run, cap)
+    resultFns[run] = { key = key, fn = fn }
+    return fn
+end
+ResultTimeFnNow = function(run, cap)
     local deaths, count = {}, 0
     for _, p in pairs(run.players or {}) do
         count = count + (p.deaths or 0)
