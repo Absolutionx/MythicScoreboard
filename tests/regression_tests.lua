@@ -396,6 +396,20 @@ if forever then
     M.subzone = "Chapel Gardens"; M.Fire("ZONE_CHANGED_INDOORS"); M.RunTimers(5)
     check("wing: known on walking in", MS:RunTitle(MS.currentRun) == "Scarlet Monastery: Cathedral", MS:RunTitle(MS.currentRun))
     MS:AbandonRun(); zone(WORLD)
+    -- Blackrock Spire's two halves share a door: the room says which, the
+    -- first one you walk into, whatever capitals the game writes it in.
+    local BRS = { "Blackrock Spire", "party", 1 }
+    M.subzone = "Hall of Blackhand"; zone(BRS)
+    check("wing: Blackrock Spire, the shared hall: not known", MS.currentRun.wingName == nil, MS.currentRun.wingName)
+    M.subzone = "Hordemar City"; M.Fire("ZONE_CHANGED_INDOORS"); M.RunTimers(5)
+    check("wing: Lower Blackrock Spire, from its rooms", MS:RunTitle(MS.currentRun) == "Lower Blackrock Spire", MS:RunTitle(MS.currentRun))
+    MS:AbandonRun(); zone(WORLD)
+    M.subzone = "Dragonspire hall"; zone(BRS)
+    check("wing: Upper Blackrock Spire, from its rooms", MS:RunTitle(MS.currentRun) == "Upper Blackrock Spire", MS:RunTitle(MS.currentRun))
+    MS:AbandonRun(); zone(WORLD)
+    M.subzone = "Elders' Square"; zone({ "Stratholme", "party", 1 })
+    check("wing: Stratholme's Undead side, from its rooms", MS:RunTitle(MS.currentRun) == "Stratholme: Undead", MS:RunTitle(MS.currentRun))
+    MS:AbandonRun(); zone(WORLD)
     -- A part of a wing the table doesn't name (another language): learned
     -- from the boss fought there.
     M.subzone = "Salle des Chasseurs"; zone(SM)

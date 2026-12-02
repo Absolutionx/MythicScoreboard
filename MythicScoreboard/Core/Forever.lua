@@ -222,6 +222,11 @@ local function WingFromZone(name)
     if w and DUNGEONS[w] and IsWingOf(w, name) then return w end
     w = (MS.ForeverData.WING_ZONES or {})[z]
     if w and DUNGEONS[w] and IsWingOf(w, name) then return w end
+    -- (the room's name as the game writes it may differ in capitals)
+    local lz = z:lower()
+    for room, wing in pairs(MS.ForeverData.WING_ZONES or {}) do
+        if room:lower() == lz and DUNGEONS[wing] and IsWingOf(wing, name) then return wing end
+    end
 end
 
 -- ── Which wing, from the door you came in by ──────────────────────────────
