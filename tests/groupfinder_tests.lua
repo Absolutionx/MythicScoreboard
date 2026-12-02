@@ -63,6 +63,16 @@ check("open slots by role", table.concat(by[11].open, ",") == "HEALER,DAMAGER", 
 check("full group", by[12].full and #by[12].open == 0)
 check("a player on their own", by[15].solo and not by[11].solo)
 check("leader first", by[11].members[1].name == "Corvan")
+-- A member's name the game never gives: read again a few times, then not.
+do
+    RES[18] = { info = { activityIDs = { 1 }, leaderName = "Lead", numMembers = 2, age = 5 },
+                members = { { name = "Lead", classFilename = "MAGE", level = 25 }, { classFilename = "ROGUE", level = 25 } } }
+    local g = { id = 18, numMembers = 2, leader = "Lead", size = 5 }
+    local reads = 0
+    for _ = 1, 40 do if not g.members or g.partial then reads = reads + 1 end; MS:GroupDetails(g) end
+    check("a name never given: given up on", not g.partial and reads <= 16, reads)
+    RES[18] = nil
+end
 -- A ten-player dungeon (the game says so): five isn't full.
 do
     ACT[5] = { fullName = "Upper Blackrock Spire", maxNumPlayers = 10 }
@@ -222,8 +232,30 @@ check("a click again: closed", not rowOf(11).opened)
 local function typed(text)
     f.searchBox:SetText(text)
     f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+    M.now = M.now + 0.2; f:GetScript("OnUpdate")(f, 0.01)      -- (drawn once typing stops)
 end
 MS:SetGroupFilter("fitsMe", false)
+do  -- several letters quickly: drawn once, after
+    local real, draws = UI.RefreshGroupFinder, 0
+    UI.RefreshGroupFinder = function(...) draws = draws + 1; return real(...) end
+    for _, t in ipairs({ "s", "sh", "sha", "shad" }) do
+        f.searchBox:SetText(t); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+        M.now = M.now + 0.05; f:GetScript("OnUpdate")(f, 0.01)
+    end
+    check("typing: nothing drawn mid-word", draws == 0, draws)
+    M.now = M.now + 0.2; f:GetScript("OnUpdate")(f, 0.01)
+    check("typing stopped: drawn once", draws == 1, draws)
+    UI.RefreshGroupFinder = real
+end
+do  -- a card showing a listing just as it was isn't painted again
+    typed("")
+    local c = f.rows[1]
+    c.title:SetText("untouched")
+    UI.RefreshGroupFinder()
+    check("unchanged card: not painted again", c.title._text == "untouched", c.title._text)
+    typed("a")
+    check("search changed: painted", c.title._text ~= "untouched", c.title._text)
+end
 typed("shadow")
 check("search: a dungeon by part of its name", #f.shown >= 1 and f.shown[1].dungeon == "Shadowfang Keep", #f.shown)
 local onlySfk = true
@@ -621,12 +653,12 @@ RES[21] = nil; f.opened = nil; MS:SetGroupFilter("fitsMe", true); f.listings = n
 f.nav.find:GetScript("OnClick")(f.nav.find)
 local sent
 C_LFGList.Search = function(...) sent = { ... } end
-f.searchBox:SetText("shadowfang"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+typed("shadowfang")
 check("names a dungeon: Enter to search for it", f.filtersLine._text:find("Enter"), f.filtersLine._text)
 f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
 check("Enter: the game asked for that dungeon alone", sent and #sent[7] == 1 and sent[7][1] == 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
-f.searchBox:SetText("scholo"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+typed("scholo")
 check("another dungeon typed: none in the last search, the band to search it",
     #f.shown == 0 and f.band._shown and f.band.t._text:find("None") and not f.empty._shown, f.band.t._text)
 sent = nil
@@ -634,14 +666,14 @@ f.band.go:GetScript("OnClick")(f.band.go)
 check("the band's button: searches that dungeon", sent and #sent[7] == 1 and sent[7][1] == 4, sent and sent[7] and sent[7][1])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); UI.RefreshGroupFinder()
 check("searched for it: no band", not f.band._shown)
-f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+typed("")
 check("cleared: Refresh for every dungeon", f.filtersLine._text:find("every dungeon"), f.filtersLine._text)
-f.searchBox:SetText("Corvan"); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+typed("Corvan")
 sent = nil
 f.refresh:GetScript("OnClick")(f.refresh)
 check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
-f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+typed("")
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
 do
@@ -1018,11 +1050,11 @@ do
     local quest
     for _, g in ipairs(f.shown or {}) do if g.id == 40 then quest = g end end
     check("a category: its groups listed, by their own title", quest and quest.name == "Barrens quests: Kolkar", quest and quest.name)
-    f.searchBox:SetText("centaur"); f.searchBox:GetScript("OnTextChanged")(f.searchBox); UI.RefreshGroupFinder()
+    typed("centaur"); UI.RefreshGroupFinder()
     local stillQuest
     for _, g in ipairs(f.shown or {}) do if g.id == 40 then stillQuest = true end end
     check("a category: found by what's in its comment", stillQuest)
-    f.searchBox:SetText(""); f.searchBox:GetScript("OnTextChanged")(f.searchBox)
+    typed("")
     f.pick:GetScript("OnClick")(f.pick)
     local dungRow
     for _, r in ipairs(pk.rows) do if r._shown and r.t._text == "Dungeons" then dungRow = r end end

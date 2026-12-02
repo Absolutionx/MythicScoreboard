@@ -36,7 +36,17 @@ function MS:RolesICanPlay()
 end
 
 -- ── Which dungeon ──────────────────────────────────────────────────────────
-local function Flat(s) return (tostring(s or "")):lower():gsub("\226\128\153", "'"):gsub("[^%w]", "") end
+-- (kept: the same names are flattened over and over, as the search is typed)
+local flatCache, flatN = {}, 0
+local function Flat(s)
+    s = tostring(s or "")
+    local f = flatCache[s]
+    if f then return f end
+    f = s:lower():gsub("\226\128\153", "'"):gsub("[^%w]", "")
+    if flatN > 4000 then flatCache, flatN = {}, 0 end
+    flatCache[s], flatN = f, flatN + 1
+    return f
+end
 local byFlat
 local function Entrance(name)
     if not byFlat then
@@ -221,7 +231,7 @@ local function Members(C, id, info)
                             zone = R(a.areaName), spec = R(a.specName), leaver = a.isLeaver == true or nil })
             elseif ok and a ~= nil then
                 -- (older shape: role, class, classLocalized, ...)
-                _ins(out, { role = ROLE_OF[tostring(a):upper()], class = R(b) })
+                _ins(out, { role = ROLE_OF[tostring(a):upper()], class = R(b), nameless = true })
             end
         end
     end
@@ -390,14 +400,20 @@ end
 -- Who's in a listing (for a card on screen): members, open slots, people
 -- you've played with, anyone from your blacklist. Read once per listing.
 -- (A member's name can come from the server a moment after the rest: a
--- listing still missing one is "partial", and read again until it's whole.)
+-- listing still missing one is "partial", and read again until it's whole,
+-- for a few seconds at most: a name the game never gives (an older client
+-- gives members' roles and classes only) isn't waited for.)
+local PARTIAL_TRIES = 15
 function MS:GroupDetails(g)
     if g.members and not g.partial then return g end
     local C = LFG()
     local okI, info = pcall(C.GetSearchResultInfo, g.id)
     g.members = Members(C, g.id, okI and type(info) == "table" and info or { numMembers = g.numMembers, leaderName = g.leader })
     g.partial = nil
-    for _, m in ipairs(g.members) do if not m.name then g.partial = true end end
+    g._tries = (g._tries or 0) + 1
+    if g._tries < PARTIAL_TRIES then
+        for _, m in ipairs(g.members) do if not m.name and not m.nameless then g.partial = true end end
+    end
     if not g.counts then
         g.open = Open(g.members, g.size)
         local t, h = false, false
@@ -585,20 +601,24 @@ function MS:GroupFinderList(all, query)
     local noBlack = self:GetBlacklistHide() and MS.BlacklistHasAnyone and MS.BlacklistHasAnyone()
     local myClass = noMine and select(2, UnitClass("player"))
     local myArmor = self:GetGroupFilter("noMyArmor") and ArmorOf(select(2, UnitClass("player")), UnitLevel("player"))
+    local F = {}                                  -- (the filters, read once, not per group)
+    for _, k in ipairs({ "fitsMe", "needsMe", "hideFull", "hideLimit", "hideSolo", "hasTank", "hasHealer" }) do
+        F[k] = self:GetGroupFilter(k)
+    end
     for _, g in ipairs(all) do
         local keep = true
         local listed = g.dungeon or g.other
         local skip = noBlack and listed and ((g.leader and self:BlacklistEntry(g.leader))
             or (self:GroupDetails(g) and #(g.blacklisted or {}) > 0))
         if skip then keep = nil end
-        if self:GetGroupFilter("fitsMe") and (g.fit == "high" or g.fit == "low") then keep = false end
-        if self:GetGroupFilter("needsMe") and not g.needsMe and not g.solo then keep = false end
-        if self:GetGroupFilter("hideFull") and (g.full or g.noRoom) then keep = false end
-        if self:GetGroupFilter("hideLimit") and g.atLimit then keep = false end
-        if self:GetGroupFilter("hideSolo") and g.solo then keep = false end
+        if F.fitsMe and (g.fit == "high" or g.fit == "low") then keep = false end
+        if F.needsMe and not g.needsMe and not g.solo then keep = false end
+        if F.hideFull and (g.full or g.noRoom) then keep = false end
+        if F.hideLimit and g.atLimit then keep = false end
+        if F.hideSolo and g.solo then keep = false end
         -- (a player on their own has no tank or healer: those filters are for groups)
-        if self:GetGroupFilter("hasTank") and not g.hasTank then keep = false end
-        if self:GetGroupFilter("hasHealer") and not g.hasHealer then keep = false end
+        if F.hasTank and not g.hasTank then keep = false end
+        if F.hasHealer and not g.hasHealer then keep = false end
         if keep and listed and (noMine or noDupes or myArmor)
             and ClassClash(g, noMine and myClass, noDupes, myArmor) then keep = false end
         if listed and keep ~= nil and (MS.GroupMatches(g, query) or (g.other and OtherMatches(g, query))) then

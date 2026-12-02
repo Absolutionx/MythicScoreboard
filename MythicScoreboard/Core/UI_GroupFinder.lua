@@ -936,7 +936,8 @@ local function BuildFind(f)
             elseif not narrowed and f.narrowedTo then f.status = L["Refresh to search every dungeon"]
             else f.status = nil end
         end
-        UI.RefreshGroupFinder()
+        -- (drawn a moment after typing stops, not once for each letter)
+        f.typedAt = GetTime()
     end)
     sbx:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
     sbx:SetScript("OnEnterPressed", function(self)
@@ -1357,14 +1358,35 @@ local function BuildListing(f)
     end
 
     -- The summary: what you're listed for and since when, and who wants in.
+    -- Each second: the time you've been listed; the rest only when the
+    -- listing (or your roles) changed. Requests fill it as they come.
+    local function Sig(mine)
+        local have, s = MS:MyRoles(), { tostring(mine.comment), tostring(mine.playstyle), tostring(mine.newFriendly) }
+        for _, id in ipairs(mine.ids or {}) do s[#s + 1] = id end
+        for _, role in ipairs(ROLES) do s[#s + 1] = have[role] and role or "" end
+        return table.concat(s, "|")
+    end
+    function pg.TickSummary()
+        local mine = MS:MyListing()
+        if not mine then return end
+        local left = mine.duration and mine.duration > 0 and ("  ·  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""
+        pg.listedTime:SetText(Clock(MS:ListedFor() or 0) .. left)
+        if Sig(mine) ~= pg.sig then pg.FillSummary() end
+    end
+    local namesFor, namesLevel                   -- (dungeon names by id, for your level)
     function pg.FillSummary()
         local mine = MS:MyListing()
         if not mine then return end
+        pg.sig = Sig(mine)
         pg.listed:SetText(L["You're listed"])
         local left = mine.duration and mine.duration > 0 and ("  ·  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""
         pg.listedTime:SetText(Clock(MS:ListedFor() or 0) .. left)
-        local byID = {}
-        for _, d in ipairs(MS:ListableDungeons()) do byID[d.id] = d.name end
+        local level = UnitLevel("player")
+        if namesLevel ~= level or not namesFor then
+            namesFor, namesLevel = {}, level
+            for _, d in ipairs(MS:ListableDungeons()) do namesFor[d.id] = d.name end
+        end
+        local byID = namesFor
         local names = {}
         for _, id in ipairs(mine.ids) do names[#names + 1] = byID[id] or MS:ActivityName(id) end
         pg.tags:SetText(table.concat(names, "   ·   "))
@@ -1632,6 +1654,7 @@ local function Build()
     f:SetScript("OnUpdate", function(self, elapsed)
         tick, fill = tick + (elapsed or 0), fill + (elapsed or 0)
         if self.namesSoon then self.namesSoon = nil; UI.FillPartialCards() end
+        if self.typedAt and GetTime() - self.typedAt >= 0.15 then self.typedAt = nil; UI.RefreshGroupFinder() end
         if self.relayoutWait then
             self.relayoutWait = nil
         elseif self.relayoutSoon then
@@ -1646,7 +1669,7 @@ local function Build()
         if tick < 1 then return end
         tick = 0
         UI.PaintHeaderLine()
-        if self.page == "listing" and self.listPage.summary:IsShown() then self.listPage.FillSummary() end
+        if self.page == "listing" and self.listPage.summary:IsShown() then self.listPage.TickSummary() end
         local mark = MS:GroupResultsMark()
         if mark ~= self.mark then
             local first = self.mark == nil
@@ -1739,7 +1762,25 @@ function UI.RefreshGroupFinder()
         f.rows[i] = c
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", f.content, "TOPLEFT", 4, -y)
-        y = y + Paint(c, g, f.opened == g.id)
+        -- (a card showing this listing just as it was: not painted again;
+        -- an opened one always is, for its members' Who answers)
+        local open = f.opened == g.id
+        local sig
+        if not open then
+            MS:GroupDetails(g)
+            local named = 0
+            for _, m in ipairs(g.members or {}) do if m.name then named = named + 1 end end
+            local travel = MS:GroupTravel(g)
+            sig = table.concat({ tostring(g), text, named, #(g.blacklisted or {}), tostring(g.atLimit), tostring(g.noRoom),
+                tostring(g.full), _floor(((g.age or 0) + GetTime() - (g.seenAt or GetTime())) / 60),
+                travel and _floor(travel / 30) or "-" }, "|")
+        end
+        if sig and c.sig == sig and c.group == g and c.paintedH then
+            y = y + c.paintedH
+        else
+            y = y + Paint(c, g, open)
+            c.sig = sig
+        end
         c:Show()
     end
     for i = n + 1, #f.rows do f.rows[i]:Hide() end
