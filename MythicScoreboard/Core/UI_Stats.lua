@@ -1,4 +1,4 @@
-local _floor, _max = math.floor, math.max
+local _floor, _max, _min = math.floor, math.max, math.min
 local _fmt = string.format
 
 local MS = _G["MythicScoreboard"]
@@ -381,6 +381,13 @@ local function BuildOverview(parent)
     o.msf:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", RIGHT_X, 8)
     o.msf:SetWidth(RIGHT_W + 10)
     o.mateAt, o.matesHideFrom = Pool(function() return MakeMateRow(o.msf.scrollContent) end)
+    -- (scrolled: the rows now in view drawn; everyone you've played with can
+    -- be hundreds of names)
+    local onScroll = o.msf.scrollBar:GetScript("OnValueChanged")
+    o.msf.scrollBar:SetScript("OnValueChanged", function(self, val)
+        if onScroll then onScroll(self, val) end
+        if o.mates then UI._DrawMates(o) end
+    end)
 
     o.empty = Text(o, "regular", 15, P.ash, "CENTER")
     o.empty:SetPoint("CENTER", o, "LEFT", X0 + LEFT_W / 2, -20)
@@ -428,19 +435,34 @@ local function FillOverview(o, stats)
     o.sf.UpdateRange()
     o.empty:SetShown(#stats.dungeons == 0)
 
-    local my = 0
-    for i, m in ipairs(stats.mates) do
-        local row = o.mateAt(i)
-        row:SetPoint("TOPLEFT", o.msf.scrollContent, "TOPLEFT", 0, -my)
+    o.mates = stats.mates
+    o.msf.scrollContent:SetHeight(_max(1, #stats.mates * MATE_ROW))
+    o.msf.UpdateRange()
+    UI._DrawMates(o)
+    o.noMates:SetShown(#stats.mates == 0)
+end
+
+-- Everyone you've played with: only the rows in view drawn (as the loot list).
+function UI._DrawMates(o)
+    local mates = o.mates or {}
+    local h, top = o.msf:GetHeight() or 0, o.msf:GetVerticalScroll() or 0
+    local first, last = 1, #mates
+    if h > 0 then
+        first = _max(1, _floor(top / MATE_ROW) + 1)
+        last = _min(#mates, first + math.ceil(h / MATE_ROW))
+    end
+    local shown = 0
+    for i = first, last do
+        local m = mates[i]
+        shown = shown + 1
+        local row = o.mateAt(shown)
+        row:SetPoint("TOPLEFT", o.msf.scrollContent, "TOPLEFT", 0, -(i - 1) * MATE_ROW)
         row.data = m
         UI.SetNameText(row.name, "|cff" .. ClassHex(m.class or "UNKNOWN") .. DN(m.name) .. "|r")
         row.count:SetText(MS.Plural(m.runs, "%d run", "%d runs"))
-        my = my + MATE_ROW
     end
-    o.matesHideFrom(#stats.mates + 1)
-    o.msf.scrollContent:SetHeight(_max(1, my))
-    o.msf.UpdateRange()
-    o.noMates:SetShown(#stats.mates == 0)
+    o.matesHideFrom(shown + 1)
+    o.matesFrom = first
 end
 
 -- ── Detail, compare and loot: UI_StatsDungeon.lua and UI_StatsLoot.lua ─────

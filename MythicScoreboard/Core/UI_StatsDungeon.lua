@@ -468,6 +468,12 @@ local function BuildRunList(d)
     d.sf:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", X0, 8)
     d.sf:SetWidth(LEFT_W + 10)
     d.rowAt, d.rowsHideFrom = Pool(function() return MakeRunRow(d.sf.scrollContent) end)
+    -- (scrolled: the rows now in view drawn; a dungeon farmed can have hundreds)
+    local onScroll = d.sf.scrollBar:GetScript("OnValueChanged")
+    d.sf.scrollBar:SetScript("OnValueChanged", function(self, val)
+        if onScroll then onScroll(self, val) end
+        if d.runList then UI._DrawRunRows(d) end
+    end)
 
 end
 
@@ -836,15 +842,29 @@ local function FillChart(d, s, runs, sel, all)
 
 end
 
--- Every run, newest first, the picked one marked.
+-- Every run, newest first, the picked one marked. Only the rows in view are
+-- drawn, and drawn again as the list scrolls.
 local function FillRunList(d, s, runs, sel)
-    -- Every run.
-    local y, k = 0, 0
-    for i = #runs, 1, -1 do
-        local e = runs[i]
+    d.runList, d.runStats, d.runSel = runs, s, sel
+    d.sf.scrollContent:SetHeight(_max(1, #runs * LIST_ROW))
+    d.sf.UpdateRange()
+    UI._DrawRunRows(d)
+end
+function UI._DrawRunRows(d)
+    local runs, s, sel = d.runList or {}, d.runStats, d.runSel
+    local n = #runs
+    local h, top = d.sf:GetHeight() or 0, d.sf:GetVerticalScroll() or 0
+    local first, last = 1, n
+    if h > 0 then
+        first = _max(1, math.floor(top / LIST_ROW) + 1)
+        last = _min(n, first + math.ceil(h / LIST_ROW))
+    end
+    local k = 0
+    for j = first, last do
+        local e = runs[n - j + 1]
         k = k + 1
         local row = d.rowAt(k)
-        row:SetPoint("TOPLEFT", d.sf.scrollContent, "TOPLEFT", 0, -y)
+        row:SetPoint("TOPLEFT", d.sf.scrollContent, "TOPLEFT", 0, -(j - 1) * LIST_ROW)
         if row.entry ~= e then row.del.Disarm() end
         row.entry = e
         row.del:SetShown(MS:IsOwnRun(e))       -- other characters' runs are changed on them
@@ -869,12 +889,9 @@ local function FillRunList(d, s, runs, sel)
             for _, bo in ipairs(e.bosses or {}) do names[#names + 1] = bo.n end
             c.bosses:SetText(#names > 0 and CT(P.ash, table.concat(names, ", ")) or CT(P.ash2, L["None"]))
         end
-        y = y + LIST_ROW
     end
     d.rowsHideFrom(k + 1)
-    d.sf.scrollContent:SetHeight(_max(1, y))
-    d.sf.UpdateRange()
-
+    d.drawnFrom = first
 end
 
 -- The right side: bosses, by level, your numbers, where it came from.

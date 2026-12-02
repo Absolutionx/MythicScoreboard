@@ -78,6 +78,8 @@ check("recent bars", shownBars == 5, shownBars)
 -- Open the dungeon.
 rfcRow:Fire("OnEnter"); rfcRow:Fire("OnLeave")
 rfcRow:Fire("OnClick"); M.RunTimers(2)
+-- (the list draws only the rows in view: given the height it has in game)
+for _, w in ipairs(M.allFrames) do if w.runList and w.sf then w.sf._h = 400; MS.UI._DrawRunRows(w) end end
 local runRows, chartBars = 0, 0
 for _, w in ipairs(M.allFrames) do
     if w.entry and w._shown then
@@ -85,6 +87,22 @@ for _, w in ipairs(M.allFrames) do
     end
 end
 check("detail run list", runRows == 5, runRows)
+do  -- a dungeon farmed 300 times: only the rows in view drawn
+    local d
+    for _, w in ipairs(M.allFrames) do if w.runList and w.sf then d = w end end
+    local many = {}
+    for i = 1, 300 do many[i] = { at = 1700000000 + i, dur = 600 + i, cleared = true, dungeon = "Ragefire Chasm" } end
+    d.runList = many
+    MS.UI._DrawRunRows(d)
+    local drawn = 0
+    for _, w in ipairs(d.sf.scrollContent._children) do if w._shown and w.entry then drawn = drawn + 1 end end
+    check("300 runs: only those in view drawn", drawn > 0 and drawn < 20, drawn)
+    d.sf.GetVerticalScroll = function() return 100 * MS.UI.StatsKit.LIST_ROW end
+    d.sf.scrollBar:GetScript("OnValueChanged")(d.sf.scrollBar, 100 * MS.UI.StatsKit.LIST_ROW)
+    check("300 runs: scrolled, the next ones (newest first)", d.drawnFrom == 101, d.drawnFrom)
+    d.sf.GetVerticalScroll = nil
+    d.runList = nil; MS.UI.RefreshStats(true)
+end
 check("detail chart bars", chartBars == 5, chartBars)
 check("no detail errors", not errorsPrinted(), errorsPrinted())
 for _, w in ipairs(M.allFrames) do

@@ -457,13 +457,30 @@ end
 
 -- The cache key for what the Stats page shows right now.
 local _memo, _memoKey = {}, nil
+-- (asked for on every stats lookup, some per row: the same key handed back,
+-- without building it again, while nothing it's made of has changed)
+local kc = {}
 local function StatsKey(self)
-    local parts = { _rev, tostring(MS:CharKey()), self:GetStatsChar() }
+    local ck, sc = tostring(MS:CharKey()), self:GetStatsChar()
+    local same = kc.key ~= nil and kc.rev == _rev and kc.ck == ck and kc.sc == sc
+    local n = 0
+    for key, c in pairs(Account().chars) do
+        n = n + 1
+        if same then
+            local runs = CharRuns(c)
+            if kc.runs[key] ~= runs or kc.len[key] ~= #runs then same = false end
+        end
+    end
+    if same and n == kc.n then return kc.key end
+    local parts = { _rev, ck, sc }
+    kc = { rev = _rev, ck = ck, sc = sc, runs = {}, len = {}, n = n }
     for key, c in pairs(Account().chars) do
         local runs = CharRuns(c)
         parts[#parts + 1] = key .. tostring(runs) .. #runs
+        kc.runs[key], kc.len[key] = runs, #runs
     end
-    return table.concat(parts, "|")
+    kc.key = table.concat(parts, "|")
+    return kc.key
 end
 -- fn's answer for this key, worked out once.
 local function Memo(self, name, fn, ...)
@@ -498,9 +515,15 @@ end
 
 -- The runs the Stats page shows, oldest first.
 local StatsRunsNow
+local synced = {}
 function MS:StatsRuns()
     self:ArchiveRuns()
-    self:SyncAccountStats()
+    -- (your name, realm and class noted account-wide: once, and again only
+    -- when the archive or who you are has changed)
+    if synced.rev ~= _rev or synced.ck ~= MS:CharKey() then
+        self:SyncAccountStats()
+        synced.rev, synced.ck = _rev, MS:CharKey()
+    end
     return Memo(self, "runs", StatsRunsNow)
 end
 function StatsRunsNow(self)
