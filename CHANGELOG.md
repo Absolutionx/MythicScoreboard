@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.21.0
+
+### WoW Forever
+- **Smoother group finder.** The short stutter when a search's results arrive is gone: the game's own Looking For Group windows no longer rebuild behind ours while it's open. Opening the window, typing a search and clicking Who are quicker too.
+- **Signing up from a group.** Already in a group? Sign up tells the leader how many of you there are and your roles, and only your group's leader can ask to join. Groups without room for all of you are marked **No room**, and Hide full groups hides them.
+- **Hide My armor**, a new filter: leaves out groups with someone in your armor type (cloth, leather, mail or plate).
+- **More than dungeons.** Quests, zones and the game's other group finder categories can be searched and listed for, picked at the top of the Dungeons list and in Your listing.
+- **Listing no longer prints to chat:** the window already shows what happened.
+- **Your loot in raids** is now kept: the raid, the boss and the date (see the Loot list below).
+- **Wings found sooner** in Blackrock Spire, Dire Maul and Stratholme, from the rooms you pass through and more of their trash.
+- **Blacklisting someone in your group** marks their row on the scoreboard straight away.
+
+### Everyone
+- **The Loot list:**
+  - Shows 50 items at a time, with **Show more** for the next.
+  - A **search box**: item, dungeon or raid, boss, or character.
+  - **All / Dungeons / Raids** buttons, and the column is now Dungeon / Raid.
+- **Boss kills show at once** in the in-run frame, not up to a second later.
+- **Fight times under the timeline** no longer sit on top of the death markers.
+- **Faster all round:** the in-run frame, the boss health bar, kill tracking and the Stats page all do much less work, and long lists (people you've played with, a dungeon's runs) draw only what's on screen.
+
 ## 2.20.1
 
 ### WoW Forever
