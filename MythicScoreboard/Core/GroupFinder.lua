@@ -669,18 +669,21 @@ function MS:QuietGameGroupFinder(on, own)
     local enum = G("EnumerateFrames")
     if not enum then return end
     quieted = {}
-    local f, n = enum(), 0
-    while f and n < 20000 do
-        n = n + 1
-        if f ~= own and f.IsEventRegistered and IsGameLFG(f) then
-            for _, ev in ipairs(LFG_HEARD) do
-                local okR, was = pcall(f.IsEventRegistered, f, ev)
-                if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(f.UnregisterEvent, f, ev) then
-                    quieted[f] = quieted[f] or {}
-                    _ins(quieted[f], ev)
-                end
+    local function Quiet(f)
+        if not f or f == own or quieted[f] or not f.IsEventRegistered then return end
+        for _, ev in ipairs(LFG_HEARD) do
+            local okR, was = pcall(f.IsEventRegistered, f, ev)
+            if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true and pcall(f.UnregisterEvent, f, ev) then
+                quieted[f] = quieted[f] or {}
+                _ins(quieted[f], ev)
             end
         end
+    end
+    -- (the known ones by name first: there can be more frames than a scan reaches)
+    Quiet(G("LFGBrowseFrame")); Quiet(G("QueueStatusFrame"))
+    local f = enum()
+    while f do
+        if IsGameLFG(f) then Quiet(f) end
         f = enum(f)
     end
     -- (opened some other way: it hears them again first)
@@ -699,7 +702,7 @@ function MS:GroupListeners()
     out[#out + 1] = _fmt("game's window: %s; kept quiet: %s", parent and (parent:IsShown() and "shown" or "hidden") or "none",
         quieted and "yes" or "no")
     local f, n = enum and enum(), 0
-    while f and n < 30000 do
+    while f do
         n = n + 1
         local hears = {}
         for _, ev in ipairs(LFG_HEARD) do
@@ -715,6 +718,7 @@ function MS:GroupListeners()
         end
         f = enum(f)
     end
+    out[#out + 1] = _fmt("  (%d frames looked at)", n)
     local ER = G("EventRegistry")
     local tables = ER and ER.callbackTables
     if type(tables) == "table" then
