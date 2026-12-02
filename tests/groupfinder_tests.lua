@@ -791,6 +791,11 @@ do
     local np0 = #M.printed
     MS:GroupsCommand("listeners")
     local said = table.concat({ unpack(M.printed, np0 + 1) }, "\n")
+    local np1 = #M.printed
+    MS:GroupsCommand("listeners all")
+    local all = table.concat({ unpack(M.printed, np1 + 1) }, "\n")
+    check("/sb groups listeners all: every event we cause", all:find("GET_ITEM_INFO_RECEIVED", 1, true)
+        and all:find("SomeOtherAddonFrame", 1, true), all)
     check("/sb groups listeners: who hears search results", said:find("SomeOtherAddonFrame", 1, true) and said:find("game's window", 1, true), said)
     parent:Hide(); f:Hide(); f:Show()
     browse:UnregisterAllEvents(); other:UnregisterAllEvents()

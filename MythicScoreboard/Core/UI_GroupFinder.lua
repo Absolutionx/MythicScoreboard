@@ -1776,6 +1776,7 @@ function MS:GroupsCommand(arg)
     if place then MS:GroupWhereCheck(place) return end
     if arg == "trace" then MS:GroupTrace() return end
     if arg == "listeners" then MS:GroupListeners() return end
+    if arg == "listeners all" then MS:AllListeners() return end
     if arg == "test" then
         MS:GroupRequestTests()
         MS:ShowGroupFinder(); UI.ShowGroupPage("requests")

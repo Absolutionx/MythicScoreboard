@@ -736,6 +736,45 @@ function MS:GroupListeners()
     for _, line in ipairs(out) do print("|cffd4a85aMS|r " .. line) end
 end
 
+-- /sb groups listeners all: for every event the addon itself sets off, who
+-- else hears it (a frame that rebuilds on each one, hidden or not, is a stutter).
+local WE_CAUSE = {
+    "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_SEARCH_FAILED",
+    "LFG_LIST_ACTIVE_ENTRY_UPDATE", "LFG_LIST_APPLICANT_LIST_UPDATED", "LFG_LIST_APPLICANT_UPDATED",
+    "LFG_LIST_APPLICATION_STATUS_UPDATED", "GET_ITEM_INFO_RECEIVED", "WHO_LIST_UPDATE", "INSPECT_READY",
+}
+function MS:AllListeners()
+    local enum = G("EnumerateFrames")
+    if not enum then return end
+    local by = {}
+    for _, ev in ipairs(WE_CAUSE) do by[ev] = {} end
+    local f, n = enum(), 0
+    while f do
+        n = n + 1
+        if f.IsEventRegistered then
+            local name
+            for _, ev in ipairs(WE_CAUSE) do
+                local okR, was = pcall(f.IsEventRegistered, f, ev)
+                if okR and not (MS.IsSecret and MS.IsSecret(was)) and was == true then
+                    if not name then
+                        local okD, dn = pcall(f.GetDebugName, f)
+                        local okN, nm = pcall(f.GetName, f)
+                        name = (okD and type(dn) == "string" and dn ~= "" and dn) or (okN and nm) or "(no name)"
+                        local okS, shown = pcall(f.IsShown, f)
+                        if okS and shown == false then name = name .. " (hidden)" end
+                    end
+                    _ins(by[ev], name)
+                end
+            end
+        end
+        f = enum(f)
+    end
+    print(_fmt("|cffd4a85aMS|r %d frames; quiet now: %s", n, quieted and "yes" or "no"))
+    for _, ev in ipairs(WE_CAUSE) do
+        print(_fmt("|cffd4a85aMS|r %s (%d): %s", ev, #by[ev], table.concat(by[ev], ", ")))
+    end
+end
+
 function MS:OpenGameGroupFinder(listing)
     self:QuietGameGroupFinder(false)
     Browse()
