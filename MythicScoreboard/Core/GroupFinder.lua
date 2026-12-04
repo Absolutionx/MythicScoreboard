@@ -707,11 +707,10 @@ MS._lfgScan = {}
 function MS:QuietGameGroupFinder(on, own)
     if not on then
         for f, evs in pairs(quieted or {}) do
+            -- (heard again from the next search on. Their own handlers aren't
+            -- called from here: game code run by an addon "taints" what it
+            -- touches, and the game then blocks its own actions in combat)
             for _, ev in ipairs(evs) do pcall(f.RegisterEvent, f, ev) end
-            -- (one catch-up for anything on screen, so it isn't left stale)
-            local okS, shown = pcall(f.IsShown, f)
-            local okH, h = pcall(f.GetScript, f, "OnEvent")
-            if okS and shown and okH and h then pcall(h, f, "LFG_LIST_SEARCH_RESULTS_RECEIVED") end
         end
         quieted = nil
         return
@@ -835,8 +834,14 @@ function MS:OpenGameGroupFinder(listing)
     local parent = G("LFGParentFrame")
     if not parent then return false end
     if not parent:IsShown() then
-        local show = G("ShowUIPanel")
-        if not (show and pcall(show, parent)) then parent:Show() end
+        -- Shown as it is, not through the game's window manager: called from
+        -- an addon, that leaves the manager "tainted", and the game then
+        -- blocks its own windows in combat (the world map's quest markers,
+        -- say). Where it hasn't a place yet, where the game puts such windows.
+        if parent.GetNumPoints and parent:GetNumPoints() == 0 then
+            parent:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+        end
+        parent:Show()
     end
     if listing then
         local tab = G("LFGParentFrameTab1")
@@ -1631,13 +1636,12 @@ local function WhoArrived()
             r.info.level = r.info.level or who.level
         end
     end
-    -- (and if one opened anyway, put away again if it wasn't open before)
-    local hide = G("HideUIPanel")
+    -- (and if one opened anyway, put away again if it wasn't open before:
+    -- hidden as it is, not through the game's window manager, see
+    -- OpenGameGroupFinder)
     for _, wn in ipairs(WHO_WINDOWS) do
         local w = G(wn)
-        if w and w.IsShown and w:IsShown() and not job.shown[wn] then
-            if not (hide and pcall(hide, w)) then pcall(w.Hide, w) end
-        end
+        if w and w.IsShown and w:IsShown() and not job.shown[wn] then pcall(w.Hide, w) end
     end
     Changed()
     if MS.OnWhoResult then MS.OnWhoResult(job.name) end
