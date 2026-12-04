@@ -205,11 +205,21 @@ MS:On("PARTY_INVITE_REQUEST", function(_, inviter)
     if not ok then MS:ReportError("Blacklist", err) end
 end)
 
-local function Check()
+local function CheckNow()
     MS:InvalidateGroupUnits()
     local ok, err = pcall(MS.CheckGroupForBlacklist, MS)
     if not ok then MS:ReportError("Blacklist", err) end
 end
+-- (Once a burst has settled: someone joining a 40-player raid or
+-- battleground sets off a roster change and a name for every member, and
+-- each would look through the whole group again.)
+local checkSoon = false
+local function Check()
+    if checkSoon then return end
+    checkSoon = true
+    C_Timer.After(0.3, function() checkSoon = false; CheckNow() end)
+end
+MS._BlacklistCheckNow = CheckNow              -- for tests
 MS:On("GROUP_ROSTER_UPDATE", Check)
 MS:On("PLAYER_ENTERING_WORLD", Check)
 -- (Names can come in a moment after the roster.)

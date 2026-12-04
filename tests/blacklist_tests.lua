@@ -69,7 +69,7 @@ check("never a pet", MS:BlacklistEntryForUnit("party4pet") == nil)
 
 -- ── In your group: a warning, once ─────────────────────────────────────────
 -- (Akasha is party1: added while in the group, said straight away.)
-M.Fire("GROUP_ROSTER_UPDATE")
+M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 local function said(text)
     local n = 0
     for _, line in ipairs(M.printed) do if line:find(text, 1, true) then n = n + 1 end end
@@ -80,19 +80,31 @@ check("in your group: said in chat", said(shown .. " from your blacklist is in y
 check("in your group: the note too", said("Left after the first wipe") == 1)
 check("in your group: on screen", #warnings == 1 and warnings[1]:find(shown, 1, true))
 check("in your group: a sound", sounds == 1, sounds)
-M.Fire("GROUP_ROSTER_UPDATE"); M.Fire("GROUP_ROSTER_UPDATE")
+M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1); M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 check("still there: not said again", said("from your blacklist") == 1 and #warnings == 1)
 -- They leave, then come back: said again.
 local saved = M.roster.party1
 M.roster.party1 = nil; M.groupSize = 4
-M.Fire("GROUP_ROSTER_UPDATE")
+M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 M.roster.party1 = saved; M.groupSize = 5
-M.Fire("GROUP_ROSTER_UPDATE")
+M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 check("back again: said again", said("from your blacklist") == 2 and #warnings == 2)
+-- A burst (someone joining a 40-player battleground: the roster, then a
+-- name for each member): one look through the group, not one per event.
+do
+    local real, looks = MS.CheckGroupForBlacklist, 0
+    MS.CheckGroupForBlacklist = function(...) looks = looks + 1; return real(...) end
+    M.Fire("GROUP_ROSTER_UPDATE")
+    for i = 1, 40 do M.Fire("UNIT_NAME_UPDATE", "raid" .. i) end
+    check("a burst: nothing looked at yet", looks == 0, looks)
+    M.RunTimers(1)
+    check("a burst: one look once it's settled", looks == 1, looks)
+    MS.CheckGroupForBlacklist = real
+end
 -- The warning turned off: nothing.
 MS:SetBlacklistWarn(false)
-M.roster.party1 = nil; M.groupSize = 4; M.Fire("GROUP_ROSTER_UPDATE")
-M.roster.party1 = saved; M.groupSize = 5; M.Fire("GROUP_ROSTER_UPDATE")
+M.roster.party1 = nil; M.groupSize = 4; M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
+M.roster.party1 = saved; M.groupSize = 5; M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 check("warning off: nothing", said("from your blacklist") == 2 and #warnings == 2)
 MS:SetBlacklistWarn(true)
 -- Added while they're already with you: said straight away.
@@ -104,14 +116,14 @@ check("added while in the group: said", said(("Girthy Stone") .. " from your bla
 local before = said("from your blacklist")
 MS.currentRun = nil
 M.Fire("ADDON_LOADED", "MythicScoreboard"); M.Fire("PLAYER_ENTERING_WORLD", false, true)
-M.Fire("GROUP_ROSTER_UPDATE")
+M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 check("after a /reload, still with you: not said again", said("from your blacklist") == before, said("from your blacklist") - before)
 -- Names not known yet just after a login: nobody's forgotten (nor warned twice).
 local realName = UnitName
 UnitName = function(u) if u == "party1" then return nil end return realName(u) end
-M.Fire("GROUP_ROSTER_UPDATE")
+M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 UnitName = realName
-M.Fire("GROUP_ROSTER_UPDATE")
+M.Fire("GROUP_ROSTER_UPDATE"); M.RunTimers(1)
 check("names coming in late: not said again", said("from your blacklist") == before)
 
 -- ── The scoreboard: marked as soon as they're added ───────────────────────
