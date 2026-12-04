@@ -115,7 +115,7 @@ local ticks = labelsAt(8, "^%d+:%d%d$")
 local tight = 0
 for i = 2, #ticks do
     if ticks[i].point ~= "BOTTOMLEFT" and ticks[i].x - ticks[i - 1].x < 50 then
-        tight = tight + 1; io.write("  close: ", ticks[i - 1].t, " / ", ticks[i].t, "\n")
+        tight = tight + 1; io.write("  close: ", ticks[i - 1].t, " / ", ticks[i].t, " ", ticks[i-1].x, " ", ticks[i].x, " ", tostring(ticks[i].point), "\n")
     end
 end
 check("minute labels shown", #ticks >= 8, #ticks)

@@ -403,8 +403,8 @@ local function DrawInterrupts(c)
             At(hb, "BOTTOMLEFT", x, INT_BASE - 3)
             hb:SetFrameLevel(cv:GetFrameLevel() + 4)
             local hl = Solid(hb, "HIGHLIGHT", 0, 1, 1, 1, 0.12); hl:SetAllPoints()
-            local t1 = (x - TL_L) / W * totalDur
-            local t2 = (x + BUCKET_PX - TL_L) / W * totalDur
+            local t1 = c.T and c.T(x) or (x - TL_L) / W * totalDur
+            local t2 = c.T and c.T(x + BUCKET_PX) or (x + BUCKET_PX - TL_L) / W * totalDur
             hb:SetScript("OnEnter", function(self2)
                 GameTooltip:SetOwner(self2, "ANCHOR_TOP")
                 GameTooltip:SetText(_fmt(L["Interrupts: %d"], b.n), P.kick[1], P.kick[2], P.kick[3])

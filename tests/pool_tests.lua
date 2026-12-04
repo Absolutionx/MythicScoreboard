@@ -52,6 +52,8 @@ local function Labels()
 end
 
 MS:ShowScoreboard(); M.RunTimers(4)
+-- (to scale, not spread out: crowded runs then lose names, which is what this checks)
+MS.UI.TL.SPREAD_PAIRS = math.huge
 local runs = MythicScoreboardDB.runs
 local orders = { { 1, 2, 3, 4, 5 }, { 5, 4, 3, 2, 1 }, { 1, 2, 1, 3, 1, 4, 1, 5 } }
 local steps, hidden = 0, 0

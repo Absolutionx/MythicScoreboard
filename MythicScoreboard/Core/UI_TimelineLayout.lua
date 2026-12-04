@@ -43,6 +43,61 @@ local TL = {
     COMPACT_W = 88,             -- width of a compact (two-line) name
 }
 UI.TL = TL
+
+-- ── A crowded run, spread out ─────────────────────────────────────────────
+-- Each boss's fight needs room for its medallion and name. Where bosses come
+-- close together (BRD's Grim Guzzler, say), long trash stretches elsewhere
+-- are drawn shorter and the room given to them, so each sits right over its
+-- own fight. Only for runs where several pairs are crowded; the rest stay to
+-- scale. Returns the knots { t, u } (time, place on the track) or nil.
+TL.SPREAD_GAP   = 78     -- px between two bosses' fights, at least, once spread
+TL.SPREAD_PAIRS = 3      -- crowded pairs before a run is spread
+function TL.Spread(run, totalDur, W)
+    if not (totalDur and totalDur > 0 and W and W > 0) then return nil end
+    local mids = {}
+    for _, b in ipairs(run.bosses or {}) do
+        local pull, kill = b.pullTime, MS.FightEnd and MS.FightEnd(b) or b.killTime
+        if pull and kill and kill <= totalDur then mids[#mids + 1] = (pull + kill) / 2 end
+    end
+    table.sort(mids)
+    -- (as much as there's room for: many bosses share the track)
+    local G = _min(TL.SPREAD_GAP, W * 0.92 / _max(1, #mids))
+    local crowded = 0
+    for i = 2, #mids do
+        if (mids[i] - mids[i - 1]) / totalDur * W < G then crowded = crowded + 1 end
+    end
+    if crowded < TL.SPREAD_PAIRS then return nil end
+    -- The gaps: start to first boss, boss to boss, last boss to the end.
+    local ts = { 0 }
+    for _, m in ipairs(mids) do if m > ts[#ts] then ts[#ts + 1] = m end end
+    if totalDur > ts[#ts] then ts[#ts + 1] = totalDur end
+    local n = #ts - 1
+    local gap, least = {}, {}
+    local sum, minSum = 0, 0
+    for k = 1, n do
+        local d = (ts[k + 1] - ts[k]) / totalDur * W
+        local edge = (k == 1 or k == n)
+        least[k] = edge and _min(d, G / 2) or G
+        gap[k] = _max(d, least[k])
+        sum, minSum = sum + gap[k], minSum + least[k]
+    end
+    if minSum > W then return nil end                 -- no room even so: to scale
+    -- Too long now: the room taken back from the stretches with room to spare.
+    local over = sum - W
+    if over > 0 then
+        local spare = sum - minSum
+        for k = 1, n do gap[k] = gap[k] - over * (gap[k] - least[k]) / spare end
+    end
+    local knots, u = { { t = 0, u = 0 } }, 0
+    for k = 1, n do
+        u = u + gap[k]
+        knots[#knots + 1] = { t = ts[k + 1], u = _min(W, u) }
+        -- (squeezed to under half its true length: marked on the axis)
+        local true_ = (ts[k + 1] - ts[k]) / totalDur * W
+        knots[#knots].squeezed = gap[k] < true_ * 0.5
+    end
+    return knots
+end
 local TRACK_Y, TRACK_H, MED_R, MED_ROWS = TL.TRACK_Y, TL.TRACK_H, TL.MED_R, TL.MED_ROWS
 
 -- medInfo[id] = { mx = track x, lblW = full label width, compW = compact width }

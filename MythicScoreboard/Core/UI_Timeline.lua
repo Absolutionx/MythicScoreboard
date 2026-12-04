@@ -582,8 +582,35 @@ local function NewContext(strip, run, totalDur)
     local live = not run.completed and run == MS.currentRun
 
     -- Whole screen pixels from the track's start, so block edges are crisp
-    -- and gaps come out exact.
-    local function X(t) return TL_L + _floor(_max(0, _min(1, t / totalDur)) * W / px + 0.5) * px end
+    -- and gaps come out exact. A crowded finished run (many bosses close
+    -- together, BRD) is spread out: long trash stretches drawn shorter, the
+    -- room given to the bosses (TL.Spread); otherwise to scale.
+    local knots = (not live) and TL.Spread and TL.Spread(run, totalDur, W)
+    local function Pos(t)
+        local f = _max(0, _min(1, t / totalDur))
+        if not knots then return f * W end
+        t = f * totalDur
+        for i = 2, #knots do
+            local a, b = knots[i - 1], knots[i]
+            if t <= b.t then
+                return a.u + (b.u - a.u) * ((b.t > a.t) and (t - a.t) / (b.t - a.t) or 0)
+            end
+        end
+        return W
+    end
+    local function X(t) return TL_L + _floor(Pos(t) / px + 0.5) * px end
+    -- And back: the time at a place on the track.
+    local function T(x)
+        local u = _max(0, _min(W, x - TL_L))
+        if not knots then return u / W * totalDur end
+        for i = 2, #knots do
+            local a, b = knots[i - 1], knots[i]
+            if u <= b.u then
+                return a.t + (b.t - a.t) * ((b.u > a.u) and (u - a.u) / (b.u - a.u) or 0)
+            end
+        end
+        return totalDur
+    end
     local keyLimit, compSec, visualEnd, clampT, endLineL = WhereRunEnds(run, isMPlus, live, X, W, px)
 
     local function At(region, point, x, y)
@@ -591,7 +618,8 @@ local function NewContext(strip, run, totalDur)
     end
 
     local c = {
-        cv = cv, run = run, totalDur = totalDur, W = W, isMPlus = isMPlus, live = live, X = X, At = At,
+        cv = cv, run = run, totalDur = totalDur, W = W, isMPlus = isMPlus, live = live, X = X, T = T, At = At,
+        knots = knots,
         Solid = Solid, Art = Art, Tex = Tex, Mask = Mask, Text = Text, Btn = Btn,
         keyLimit = keyLimit, compSec = compSec, visualEnd = visualEnd, clampT = clampT, endLineL = endLineL,
         px = px, endLineW = END_LINE_W,
@@ -649,15 +677,29 @@ local function DrawAxis(c)
     local function clear(x) return not skipX or _abs(x - skipX) > 38 end
     local tickInterval = TickStep(totalDur, W)
     local t = 0
+    -- (spread out, the labels aren't evenly apart: one too close to the last
+    -- is left out, its tick kept)
+    local lastLbl = TL_L                         -- (the "0:00" at the start)
     while t <= totalDur + 0.5 do
         local x = X(t)
         local tk = Solid(cv, "ARTWORK", 0, P.ash2[1], P.ash2[2], P.ash2[3], 1)
         tk:SetSize(1, 5); At(tk, "BOTTOMLEFT", _floor(x), 25)
-        if x > TL_L + 30 and x < TL_L + W - 40 and clear(x) then
+        if x > TL_L + 30 and x < TL_L + W - 40 and clear(x) and x - lastLbl >= TICK_GAP * 0.8
+                and (TL_L + W) - x >= TICK_GAP then
             local lbl = Text(cv, "regular", 12, P.ash, "CENTER")
             At(lbl, "BOTTOM", x, 8); lbl:SetText(MS:FormatTime(t))
+            lastLbl = x
         end
         t = t + tickInterval
+    end
+    -- A stretch drawn much shorter than it was: a break mark on the axis.
+    for i = 2, #(c.knots or {}) do
+        local k = c.knots[i]
+        if k.squeezed then
+            local mx = (X(c.knots[i - 1].t) + X(k.t)) / 2
+            local br = Text(cv, "regular", 11, P.ash2, "CENTER")
+            At(br, "CENTER", mx, 27); br:SetText("//")
+        end
     end
     if clear(TL_L + 12) then
         local t0 = Text(cv, "regular", 12, P.ash, "LEFT"); At(t0, "BOTTOMLEFT", TL_L, 8); t0:SetText("0:00")
