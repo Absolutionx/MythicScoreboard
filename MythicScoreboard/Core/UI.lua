@@ -592,11 +592,12 @@ local function BuildBody()
     tlc:SetHeight(TL_H)
     -- A crowded run's third row of medallions: the timeline, and the window,
     -- that much taller while it's shown (the player list keeps its room).
-    local tallNow = false
+    local tallNow = 0
     function UI.SetTimelineTall(strip, tall)
+        tall = (tall == true and 1) or (tonumber(tall) or 0)      -- (rows above the second)
         if strip ~= tlc or tall == tallNow then return end
         tallNow = tall
-        local extra = tall and UI.TL.TALL_EXTRA or 0
+        local extra = tall * UI.TL.TALL_EXTRA
         tlc:SetHeight(TL_H + extra)
         overviewSF:SetPoint("BOTTOMRIGHT", sbFrame, "BOTTOMRIGHT", -1, TL_H + 1 + extra)
         sbFrame:SetHeight(FRAME_H + extra)

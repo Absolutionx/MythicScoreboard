@@ -172,7 +172,7 @@ local function PlaceMedallions(c)
     end
     local bestPlan = UI.PlaceMedallions(medInfo, order, tostring(run))
     UI._medLayout = {}     -- for tests: what was placed where
-    local tall = false
+    local tall = 0                               -- (rows above the second used)
     -- Where the names are: a line passing one is drawn with a gap there.
     c.labelBoxes = {}
     for _, bi in ipairs(order) do
@@ -182,7 +182,7 @@ local function PlaceMedallions(c)
                               bare = p.mode.bare, compact = p.mode.compact, left = p.mode.left, elbow = p.elbow,
                               sub = info.sub:GetText(), l1 = p.l1, l2 = p.l2 })
         info.row, info.cx, info.elbow = p.row, p.cx, p.elbow
-        if p.row == 3 then tall = true end
+        if p.row >= 3 then tall = _max(tall, p.row - 2) end
         if p.l1 and not p.mode.bare then
             _ins(c.labelBoxes, { x1 = p.l1 - 3, x2 = p.l2 + 3, y1 = MED_ROWS[p.row] - 17, y2 = MED_ROWS[p.row] + 17, bi = bi })
         end

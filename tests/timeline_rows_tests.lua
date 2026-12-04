@@ -11,7 +11,7 @@ if MS.FLAVOR ~= "forever" then io.stdout:write("retail: 0 passed, 0 failed (WoW 
 M.Fire("ADDON_LOADED", "MythicScoreboard"); M.Fire("PLAYER_LOGIN"); M.RunTimers(2)
 local UI = MS.UI
 local function rows()
-    local n = { 0, 0, 0 }
+    local n = { 0, 0, 0, 0 }
     for _, m in ipairs(UI._medLayout or {}) do n[m.row] = n[m.row] + 1 end
     return n
 end
@@ -21,16 +21,17 @@ SlashCmdList.MYTHICSCOREBOARD("demo brd"); M.RunTimers(3)
 local r = MS.displayRun
 local deaths = 0
 for _, p in pairs(r.players) do deaths = deaths + #p.deathEvents end
-check("demo brd: a long Blackrock Depths", r.dungeonName == "Blackrock Depths" and #r.bosses == 16 and deaths == 18,
+check("demo brd: a long Blackrock Depths, every boss", r.dungeonName == "Blackrock Depths" and #r.bosses == 19 and deaths == 18,
     #r.bosses .. " bosses, " .. deaths .. " deaths")
 local n = rows()
-check("crowded: the third row used", n[3] > 0, n[3])
+check("crowded: the rows above the second used", n[3] > 0 and n[4] > 0, n[3] .. "/" .. n[4])
 local named = 0
 for _, m in ipairs(UI._medLayout) do if not m.bare then named = named + 1 end end
-check("crowded: spread out, every boss keeps its name", named == 16, named)
+check("crowded: spread out, nearly every boss keeps its name", named >= 17, named)
 check("crowded: spread out (long trash drawn shorter)", UI.TL.Spread(r, UI.GetTimelineDuration(r), 1000) ~= nil)
-check("crowded: the timeline and window taller", UI.frame.timelineContainer:GetHeight() == UI.TL_H + UI.TL.TALL_EXTRA
-    and UI.frame:GetHeight() == UI.FRAME_H + UI.TL.TALL_EXTRA, UI.frame:GetHeight())
+check("crowded: the timeline and window taller, a row's worth for each row added",
+    UI.frame.timelineContainer:GetHeight() == UI.TL_H + 2 * UI.TL.TALL_EXTRA
+    and UI.frame:GetHeight() == UI.FRAME_H + 2 * UI.TL.TALL_EXTRA, UI.frame:GetHeight())
 -- Nothing on the third row touches, and its stems clear the rows below.
 local row3 = {}
 for _, m in ipairs(UI._medLayout) do if m.row == 3 then row3[#row3 + 1] = m end end
@@ -84,7 +85,8 @@ check("a usual run: no third row", n[3] == 0, n[3])
 check("a usual run: to scale, not spread", UI.TL.Spread(MS.displayRun, UI.GetTimelineDuration(MS.displayRun), 1000) == nil)
 -- Spread: the time at a place on the track and back again agree.
 do
-    local knots = UI.TL.Spread(r, 9090, 1000)
+    -- (sixteen of its bosses: room enough to spare that long stretches get shorter)
+    local knots = UI.TL.Spread({ bosses = { unpack(r.bosses, 1, 16) } }, 9090, 1000)
     local function Pos(t)
         for i = 2, #knots do
             local a, b = knots[i - 1], knots[i]

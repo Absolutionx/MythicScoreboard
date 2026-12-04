@@ -34,9 +34,9 @@ local TL = {
     TRACK_Y   = 76,
     TRACK_H   = 14,
     MED_R     = 17,
-    MED_ROWS  = { 162, 122, 202 },   -- medallion centres: top row, bottom row, the crowded runs' third
-    ROW3_COST = 60,             -- (dearer than moving a medallion aside, cheaper than losing a name)
-    TALL_EXTRA = 40,            -- how much taller the timeline is with the third row
+    MED_ROWS  = { 162, 122, 202, 242 },   -- medallion centres: top row, bottom row, then for crowded runs a third and a fourth
+    ROW3_COST = 60,             -- per row above the second (dearer than moving aside, cheaper than losing a name)
+    TALL_EXTRA = 40,            -- how much taller the timeline is for each row above the second
     DEATH_Y   = 58,             -- centre of death diamonds
     INT_BASE  = 34,             -- baseline of the interrupt bar chart
     INT_MAXH  = 11,
@@ -139,7 +139,7 @@ local ELBOWS = { TOP + 4, TOP + 8, TOP + 12 }
 -- A spot's keys, made once (not a new string for every spot of every boss:
 -- a long run made megabytes of them).
 local KEYS, KEYSHIFT = {}, {}
-for row = 1, 3 do
+for row = 1, 4 do
     for mi, mode in ipairs(MODES) do
         local key = row .. tostring(mode.left) .. tostring(mode.compact) .. tostring(mode.bare)
         KEYS[row * 10 + mi] = key
@@ -174,7 +174,7 @@ local function Shapes(info)
     local mx = info.mx
     for pass = 1, 2 do
         for si, shift in ipairs(SHIFTS) do
-            for row = 1, 3 do
+            for row = 1, 4 do
                 for mi = (pass == 1 and 1 or 3), (pass == 1 and 2 or 5) do
                     local mode = MODES[mi]
                     for ei, elbow in ipairs(ELBOWS) do
@@ -196,7 +196,7 @@ local function Shapes(info)
                                 elbow = elbow, far = _max(x2, cx, mx),
                                 cost = (mode.bare and 300 or mode.compact and 150 or 0)
                                      + (shift ~= 0 and (20 + math.abs(shift) * 0.3) or 0)
-                                     + (row == 3 and TL.ROW3_COST or (row - 1) * 0.5)
+                                     + (row >= 3 and TL.ROW3_COST * (row - 2) or (row - 1) * 0.5)
                                      + (mode.left and 0.25 or 0) + ei * 0.01,
                             }
                         end
@@ -263,14 +263,14 @@ local function CrowdedFallback(states, info, bi)
     -- The spots, the same for every state: made once.
     local spots = {}
     for k = -10, 10 do
-        for row = 1, 3 do
+        for row = 1, 4 do
             -- Inside the window, as every other spot is (a crowded long
             -- run pushed medallions past its edges).
             local cx = _min(_max(info.mx + k * CIRCLE, 4 + MED_R), FRAME_W - 6 - MED_R)
             spots[#spots + 1] = { row = row, mode = MODES[5], x1 = cx - MED_R, x2 = cx + MED_R, cx = cx, mx = info.mx,
                                   elbow = ELBOWS[2],
                                   far = _max(cx + MED_R, info.mx),
-                                  cost = 300 + math.abs(k) * 20 + (row == 3 and TL.ROW3_COST or 0) }
+                                  cost = 300 + math.abs(k) * 20 + (row >= 3 and TL.ROW3_COST * (row - 2) or 0) }
         end
     end
     for _, st in ipairs(states) do

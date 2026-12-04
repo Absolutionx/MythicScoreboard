@@ -85,12 +85,13 @@ UI.DemoRun = DemoRun          -- (the in-run frame's sample, UI_Compact.lua)
 -- group of the classes it has, numbers to suit the level, and the XP, kills
 -- and gold a run gives. ten: a ten-player run instead (Upper Blackrock
 -- Spire, the ten-player dungeon), with ten in the group.
--- long: a long, crowded Blackrock Depths instead (16 bosses over two and a
+-- long: a long, crowded Blackrock Depths instead (all 19 bosses over two and a
 -- half hours, many close together, 18 deaths): to see the timeline at its
 -- busiest. Kill times (minutes) and fight lengths as in a real run.
 local LONG_KILLS = { { 12.7, 0.77 }, { 19.1, 0.47 }, { 33.6, 0.48 }, { 41.5, 0.25 }, { 44.5, 0.25 }, { 54.8, 0.5 },
                      { 58.2, 0.58 }, { 63.9, 0.8 }, { 66.3, 0.4 }, { 68.9, 0.57 }, { 72.1, 0.6 }, { 93.6, 0.83 },
-                     { 100.5, 0.42 }, { 113.2, 0.82 }, { 125.4, 1.3 }, { 131.2, 0.4 } }
+                     { 100.5, 0.42 }, { 113.2, 0.82 }, { 125.4, 1.3 }, { 131.2, 0.4 }, { 138.6, 0.7 },
+                     { 144.9, 0.55 }, { 151.3, 1.1 } }
 local LONG_DEATHS = { 40.5, 40.6, 40.8, 52.6, 52.7, 63.2, 71.2, 71.3, 71.4, 75.4, 75.5, 75.6, 89, 89.2, 110.6, 110.7,
                       125.8, 130.4 }
 local function ForeverDemoRun(ten, long)
