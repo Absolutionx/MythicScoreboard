@@ -39,6 +39,32 @@ local touching = 0
 for i = 2, #row3 do if row3[i].x1 < row3[i - 1].x2 + 10 then touching = touching + 1 end end
 check("third row: nothing touches", touching == 0, touching)
 
+-- Lines: straight up to their medallions; one passing another boss's name
+-- is broken there, never drawn through it.
+local bent = 0
+for _, m in ipairs(UI._medLayout) do if math.abs(m.cx - m.mx) >= 1 then bent = bent + 1 end end
+check("crowded: no line bent aside", bent == 0, bent)
+local through, crossings = 0, 0
+local TL = UI.TL
+for _, m in ipairs(UI._medLayout) do
+    for _, o in ipairs(UI._medLayout) do
+        if o ~= m and o.l1 and not o.bare and TL.MED_ROWS[m.row] > TL.MED_ROWS[o.row]
+                and m.cx > o.l1 - 4 and m.cx < o.l2 + 4 then crossings = crossings + 1 end
+    end
+end
+for _, w in ipairs(M.allFrames) do
+    if w._kind == "Texture" and w._shown ~= false and w._w == 1 and w._at and w._at[1] == "BOTTOMLEFT"
+            and w._at[5] and w._at[4] and w._at[5] >= TL.TRACK_Y + TL.TRACK_H then
+        local x, y1, y2 = w._at[4], w._at[5], w._at[5] + (w._h or 0)
+        for _, o in ipairs(UI._medLayout) do
+            local cy = TL.MED_ROWS[o.row]
+            if o.l1 and not o.bare and x > o.l1 and x < o.l2 and y2 > cy - 12 and y1 < cy + 12 then through = through + 1 end
+        end
+    end
+end
+check("crowded: some lines pass behind a name (else this proves nothing)", crossings > 0, crossings)
+check("crowded: no line drawn through a name", through == 0, through)
+
 -- A usual run: two rows, the usual height.
 SlashCmdList.MYTHICSCOREBOARD("demo"); M.RunTimers(3)
 n = rows()

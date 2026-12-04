@@ -169,14 +169,20 @@ local function PlaceMedallions(c)
     local bestPlan = UI.PlaceMedallions(medInfo, order, tostring(run))
     UI._medLayout = {}     -- for tests: what was placed where
     local tall = false
+    -- Where the names are: a line passing one is drawn with a gap there.
+    c.labelBoxes = {}
     for _, bi in ipairs(order) do
         local p = bestPlan[bi]
         local info = medInfo[bi]
         _ins(UI._medLayout, { name = info.name:GetText(), row = p.row, cx = p.cx, x1 = p.x1, x2 = p.x2, mx = info.mx,
                               bare = p.mode.bare, compact = p.mode.compact, left = p.mode.left, elbow = p.elbow,
-                              sub = info.sub:GetText() })
+                              sub = info.sub:GetText(), l1 = p.l1, l2 = p.l2 })
         info.row, info.cx, info.elbow = p.row, p.cx, p.elbow
         if p.row == 3 then tall = true end
+        if p.l1 and not p.mode.bare then
+            _ins(c.labelBoxes, { x1 = p.l1 - 3, x2 = p.l2 + 3, y1 = MED_ROWS[p.row] - 17, y2 = MED_ROWS[p.row] + 17, bi = bi })
+        end
+        info.bi = bi
         info.bare = p.mode.bare
         info.labelLeft = p.mode.left and true or false
         info.compact = p.mode.compact
@@ -202,9 +208,28 @@ local function DrawMedallion(c, boss, info, pullT, endT, isWipe)
     local cx = info.cx or mx
     local stemC = isWipe and P.blood or P.bronze
     local top = TRACK_Y + TRACK_H
-    local function StemPiece(w, h, x, y)
+    local function Piece(w, h, x, y)
+        if h <= 0 or w <= 0 then return end
         local t = Solid(cv, "ARTWORK", 0, stemC[1], stemC[2], stemC[3], 0.55)
         t:SetSize(w, h); At(t, "BOTTOMLEFT", x, y)
+    end
+    -- An upright piece passing behind another boss's name: drawn in parts,
+    -- broken where the name is (so it reads as going under it).
+    local function StemPiece(w, h, x, y)
+        if w ~= 1 then return Piece(w, h, x, y) end
+        local cuts = {}
+        for _, b in ipairs(c.labelBoxes or {}) do
+            if b.bi ~= info.bi and x >= b.x1 and x <= b.x2 and b.y2 > y and b.y1 < y + h then
+                cuts[#cuts + 1] = b
+            end
+        end
+        table.sort(cuts, function(a, b2) return a.y1 < b2.y1 end)
+        local from = y
+        for _, b in ipairs(cuts) do
+            Piece(1, _max(0, b.y1 - from), x, from)
+            from = _max(from, b.y2)
+        end
+        Piece(1, y + h - from, x, from)
     end
     if _abs(cx - mx) < 1 then
         StemPiece(1, cy - MED_R - top, _floor(mx), top)

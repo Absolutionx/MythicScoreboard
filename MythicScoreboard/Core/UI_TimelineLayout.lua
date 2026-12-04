@@ -222,18 +222,23 @@ end
 -- Whether a spot is free, given what's placed nearby. The second result
 -- says whether only the stem's bend was in the way (another elbow
 -- height might do).
+-- A line may pass behind a lower row's name (drawn with a gap there, so it
+-- reads as going under it): allowed, at a price well under a bend's (32), so
+-- a crossing or two beats a bent line or a shortened name.
+TL.CROSS_COST = 12
 local function Fits(near, c)
     local row, x1, x2, cx, l1, l2 = c.row, c.x1, c.x2, c.cx, c.l1, c.l2
+    local extra = 0
     for _, o in ipairs(near) do
         if o.row == row then
             if _min(x2, o.x2 + 10) - _max(x1, o.x1 - 10) > 0 then return false, false end
         elseif MED_ROWS[row] > MED_ROWS[o.row] then
             -- (this one higher: its stem passes the other's row)
-            if o.l1 and cx > o.l1 - 4 and cx < o.l2 + 4 then return false, false end
+            if o.l1 and cx > o.l1 - 4 and cx < o.l2 + 4 then extra = extra + TL.CROSS_COST end
             -- nor hidden behind a lower-row medallion
             if HIDE_RULE and math.abs(cx - o.cx) < MED_R + 4 then return false, false end
         else
-            if l1 and o.cx > l1 - 4 and o.cx < l2 + 4 then return false, false end
+            if l1 and o.cx > l1 - 4 and o.cx < l2 + 4 then extra = extra + TL.CROSS_COST end
             if HIDE_RULE and math.abs(o.cx - cx) < MED_R + 4 then return false, false end
         end
     end
@@ -243,7 +248,7 @@ local function Fits(near, c)
         if c.hi >= o.lo and o.hi >= c.lo
                 and (BendHits(c, o) or BendHits(o, c)) then return false, true end
     end
-    return true
+    return true, false, extra
 end
 
 -- Nowhere clean at all (very crowded): every state's least-bad bare medallion.
@@ -342,7 +347,11 @@ local function Search(seq, medInfo, shapeCache, BEAM, bound, sliced)
             -- when the boss's own spot is taken.
             local ownFits = {}
             for _, c in ipairs(shapes.own) do
-                if c.cost < room and Fits(st.near, c) then ownFits[c.key] = true end
+                if c.cost < room then
+                    local ok, _, extra = Fits(st.near, c)
+                    -- (its own spot only by crossing a name: moving may still be better)
+                    if ok and extra == 0 then ownFits[c.key] = true end
+                end
             end
             for _, c in ipairs(shapes) do
                 if c.restMin >= room then break end       -- nothing left is cheap enough
@@ -354,9 +363,9 @@ local function Search(seq, medInfo, shapeCache, BEAM, bound, sliced)
                     -- a bend takes the lowest elbow that fits
                     local key = c.keyShift
                     if key ~= lastKey or c.ei == 1 then
-                        local ok, bendOnly = Fits(st.near, c)
+                        local ok, bendOnly, extra = Fits(st.near, c)
                         if ok then
-                            nextStates[#nextStates + 1] = { parent = st, bi = bi, c = c, score = st.score + c.cost,
+                            nextStates[#nextStates + 1] = { parent = st, bi = bi, c = c, score = st.score + c.cost + extra,
                                                             ord = #nextStates + 1 }
                             if c.full then fullFits = true end
                             lastKey = key
