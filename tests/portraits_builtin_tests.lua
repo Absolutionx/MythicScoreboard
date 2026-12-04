@@ -16,13 +16,16 @@ if MS.FLAVOR ~= "forever" then
 end
 M.Fire("ADDON_LOADED", "MythicScoreboard")
 
--- Every entry: a name, an npc ID and a model.
+-- Every entry: a name, an npc ID and a model (a few: the npc alone, their
+-- model asked of the game).
+local ASKED = { ["Mopes"] = true, ["King Op"] = true }
 local n, bad = 0, {}
 for name, ids in pairs(MS.ForeverData.BOSSES) do
     n = n + 1
-    if type(name) ~= "string" or type(ids.npc) ~= "number" or type(ids.display) ~= "number" then bad[#bad + 1] = tostring(name) end
+    if type(name) ~= "string" or type(ids.npc) ~= "number"
+            or (type(ids.display) ~= "number" and not ASKED[name]) then bad[#bad + 1] = tostring(name) end
 end
-check("the list: every boss has an npc and a model", #bad == 0, table.concat(bad, ", "))
+check("the list: every boss has an npc and a model (or its model asked of the game)", #bad == 0, table.concat(bad, ", "))
 check("the list: not empty", n > 250, n)
 
 -- Every boss of every dungeon is in the list, but the two not known yet.
@@ -35,8 +38,9 @@ for _, d in pairs(MS.ForeverData.DUNGEONS) do
     end
 end
 table.sort(missing)
-check("every dungeon boss has a model, but the two unknown",
-    table.concat(missing, ", ") == "Lordaeron Captain, Magmatus", table.concat(missing, ", "))
+check("every dungeon boss has a model, but the two unknown and those asked of the game",
+    table.concat(missing, ", ") == "King Op, Lordaeron Captain, Magmatus, Mopes", table.concat(missing, ", "))
+check("those asked of the game: their creature known", MS:BossNpcID("Mopes") == 247412 and MS:BossNpcID("King Op") == 261993)
 
 -- Drawn straight away, before anyone's met it.
 local dm = MS.ForeverData.BOSSES["Deathless Marrow"]

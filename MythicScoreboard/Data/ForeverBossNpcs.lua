@@ -40,6 +40,7 @@ MS.ForeverData.BOSSES = {
     ["Izha'Rel"]           = { npc = 253218, display = 143040 },
     ["Tor'Rel"]            = { npc = 261811, display = 143039 },
     ["Nanaya"]             = { npc = 261809, display = 143832 },
+    ["King Op"]            = { npc = 261993 },     -- (its model: asked of the game)
 
     -- Blackmaw Hold
     ["Withermaw"]              = { npc = 247195, display = 140708 },
@@ -53,6 +54,7 @@ MS.ForeverData.BOSSES = {
     ["Gortek the Apprentice"]  = { npc = 269111, display = 145808 },
     ["Tunnelweb Matriarch"]    = { npc = 250034, display = 2424 },
     ["Sabella No-Eyes"]        = { npc = 269151, display = 6829 },
+    ["Mopes"]                  = { npc = 247412 },     -- (its model: asked of the game)
 
     -- Alcaz Prison
     ["Overseer Wrex"]        = { npc = 255391, display = 7914 },

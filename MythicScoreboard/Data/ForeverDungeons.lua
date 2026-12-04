@@ -202,6 +202,7 @@ D.DUNGEONS = {
         { "Blackmaw Behemoth", aka = { "Clawbert" } },
         { "Moontouched Wanderer", rare = true }, { "Gortek the Apprentice", rare = true, aka = { "Gortek" } },
         { "Tunnelweb Matriarch", rare = true }, { "Sabella No-Eyes", rare = true, aka = { "Sabella" } },
+        { "Mopes", rare = true },
         { "Varrox Bleakhoof", aka = { "Varrox" } },
     }},
     -- (The four crystal bosses open the way to Nanaya; Vitrix can be skipped
@@ -211,6 +212,7 @@ D.DUNGEONS = {
         { "Titanosaur", rare = true }, { "Direhorn Matriarch", rare = true },
         { "Thunderhoof", rare = true }, { "Venomridge", rare = true },
         { "Izha'Rel and Tor'Rel", rare = true, aka = { "Izha'Rel", "Tor'Rel" } },
+        { "King Op", rare = true },
         "Nanaya",
     }},
 }
