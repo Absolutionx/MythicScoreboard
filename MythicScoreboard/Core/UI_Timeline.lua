@@ -675,22 +675,37 @@ local function DrawAxis(c)
     local Text, compSec = c.Text, c.compSec
     local skipX = compSec and X(compSec)
     local function clear(x) return not skipX or _abs(x - skipX) > 38 end
-    local tickInterval = TickStep(totalDur, W)
+    -- Spread out (a crowded run), the minutes aren't evenly apart: a tick
+    -- every 5 minutes, labelled where there's room, the round 10s first, then
+    -- the 5s between them (wide in the spread-out stretches, none in the
+    -- squeezed ones). To scale: evenly, every TickStep.
+    local spread = c.knots ~= nil and c.knots ~= false
+    local tickInterval = spread and 300 or TickStep(totalDur, W)
+    local GAP = TICK_GAP * 0.8
+    local ticks = {}
     local t = 0
-    -- (spread out, the labels aren't evenly apart: one too close to the last
-    -- is left out, its tick kept)
-    local lastLbl = TL_L                         -- (the "0:00" at the start)
     while t <= totalDur + 0.5 do
         local x = X(t)
         local tk = Solid(cv, "ARTWORK", 0, P.ash2[1], P.ash2[2], P.ash2[3], 1)
-        tk:SetSize(1, 5); At(tk, "BOTTOMLEFT", _floor(x), 25)
-        if x > TL_L + 30 and x < TL_L + W - 40 and clear(x) and x - lastLbl >= TICK_GAP * 0.8
-                and (TL_L + W) - x >= TICK_GAP then
-            local lbl = Text(cv, "regular", 12, P.ash, "CENTER")
-            At(lbl, "BOTTOM", x, 8); lbl:SetText(MS:FormatTime(t))
-            lastLbl = x
-        end
+        tk:SetSize(1, (spread and t % 600 ~= 0) and 3 or 5); At(tk, "BOTTOMLEFT", _floor(x), 25)
+        ticks[#ticks + 1] = { t = t, x = x }
         t = t + tickInterval
+    end
+    local placed = { TL_L }                      -- (the "0:00" at the start)
+    local function Room(x)
+        if not (x > TL_L + 30 and x < TL_L + W - 40 and clear(x) and (TL_L + W) - x >= TICK_GAP) then return false end
+        for _, px2 in ipairs(placed) do if _abs(px2 - x) < GAP then return false end end
+        return true
+    end
+    for pass = 1, spread and 2 or 1 do
+        for _, tk in ipairs(ticks) do
+            local first = not spread or tk.t % 600 == 0
+            if (pass == 1) == first and Room(tk.x) then
+                local lbl = Text(cv, "regular", 12, P.ash, "CENTER")
+                At(lbl, "BOTTOM", tk.x, 8); lbl:SetText(MS:FormatTime(tk.t))
+                placed[#placed + 1] = tk.x
+            end
+        end
     end
     -- A stretch drawn much shorter than it was: a break mark on the axis.
     for i = 2, #(c.knots or {}) do
