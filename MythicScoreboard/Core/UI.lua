@@ -590,6 +590,17 @@ local function BuildBody()
     tlc:SetPoint("BOTTOMLEFT",  sbFrame, "BOTTOMLEFT",  1, 1)
     tlc:SetPoint("BOTTOMRIGHT", sbFrame, "BOTTOMRIGHT", -1, 1)
     tlc:SetHeight(TL_H)
+    -- A crowded run's third row of medallions: the timeline, and the window,
+    -- that much taller while it's shown (the player list keeps its room).
+    local tallNow = false
+    function UI.SetTimelineTall(strip, tall)
+        if strip ~= tlc or tall == tallNow then return end
+        tallNow = tall
+        local extra = tall and UI.TL.TALL_EXTRA or 0
+        tlc:SetHeight(TL_H + extra)
+        overviewSF:SetPoint("BOTTOMRIGHT", sbFrame, "BOTTOMRIGHT", -1, TL_H + 1 + extra)
+        sbFrame:SetHeight(FRAME_H + extra)
+    end
     BuildTimelineChrome(tlc)
     tlc:Hide()
     sbFrame.timelineContainer = tlc

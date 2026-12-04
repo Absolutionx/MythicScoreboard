@@ -85,7 +85,15 @@ UI.DemoRun = DemoRun          -- (the in-run frame's sample, UI_Compact.lua)
 -- group of the classes it has, numbers to suit the level, and the XP, kills
 -- and gold a run gives. ten: a ten-player run instead (Upper Blackrock
 -- Spire, the ten-player dungeon), with ten in the group.
-local function ForeverDemoRun(ten)
+-- long: a long, crowded Blackrock Depths instead (16 bosses over two and a
+-- half hours, many close together, 18 deaths): to see the timeline at its
+-- busiest. Kill times (minutes) and fight lengths as in a real run.
+local LONG_KILLS = { { 12.7, 0.77 }, { 19.1, 0.47 }, { 33.6, 0.48 }, { 41.5, 0.25 }, { 44.5, 0.25 }, { 54.8, 0.5 },
+                     { 58.2, 0.58 }, { 63.9, 0.8 }, { 66.3, 0.4 }, { 68.9, 0.57 }, { 72.1, 0.6 }, { 93.6, 0.83 },
+                     { 100.5, 0.42 }, { 113.2, 0.82 }, { 125.4, 1.3 }, { 131.2, 0.4 } }
+local LONG_DEATHS = { 40.5, 40.6, 40.8, 52.6, 52.7, 63.2, 71.2, 71.3, 71.4, 75.4, 75.5, 75.6, 89, 89.2, 110.6, 110.7,
+                      125.8, 130.4 }
+local function ForeverDemoRun(ten, long)
     local D = MS.ForeverData and MS.ForeverData.DUNGEONS or {}
     local lvl = UnitLevel and UnitLevel("player")
     if MS.IsSecret(lvl) or type(lvl) ~= "number" then lvl = 30 end
@@ -100,6 +108,7 @@ local function ForeverDemoRun(ten)
     table.sort(pool)
     local name = pool[math.random(math.max(1, #pool))] or "Zul'Farrak"
     if ten and D["Upper Blackrock Spire"] then name = "Upper Blackrock Spire" end
+    if long and D["Blackrock Depths"] then name = "Blackrock Depths" end
     local d = D[name] or { levels = { lvl, lvl }, bosses = {} }
 
     local run = MS.NewRunData()
@@ -107,7 +116,7 @@ local function ForeverDemoRun(ten)
     run.dungeonName = d.instance or wing or name
     if d.instance or wing then run.wingName = name end
     run.difficultyLabel = "Normal"
-    local dur = math.random(28, 46) * 60
+    local dur = long and math.floor(151.5 * 60) or math.random(28, 46) * 60
     run.completed, run.duration = true, dur
     run._wallClockStart, run._demo = time() - dur, true
     run.affixes = {}
@@ -122,6 +131,11 @@ local function ForeverDemoRun(ten)
     for i, b in ipairs(names) do
         local kill = math.floor(dur * i / #names) - (i == #names and 0 or 40)
         local fight = math.random(35, 110)
+        if long then
+            local k = LONG_KILLS[i]
+            if not k then break end
+            kill, fight = math.floor(k[1] * 60), math.floor(k[2] * 60)
+        end
         run.bosses[i] = { name = b, pullTime = kill - fight, killTime = kill, progressPct = math.floor(100 * i / #names) }
     end
     -- What it did for you.
@@ -166,7 +180,16 @@ local function ForeverDemoRun(ten)
         p.damageTaken = (g[3] == "TANK" and 900 or 280) * p.level
         p.interrupts = g[3] == "HEALER" and 0 or math.random(1, 6)
         for k = 1, p.interrupts do p.interruptEvents[k] = math.floor(dur * k / (p.interrupts + 1)) end
-        if i == 4 then
+        if long then
+            -- (each death someone's: shared out over the group)
+            p.deathEvents = {}
+            for k, t in ipairs(LONG_DEATHS) do
+                if (k * 3) % #group + 1 == i then
+                    p.deathEvents[#p.deathEvents + 1] = { time = math.floor(t * 60), events = {} }
+                end
+            end
+            p.deaths = #p.deathEvents
+        elseif i == 4 then
             p.deaths = 1
             local b = run.bosses[math.min(2, #run.bosses)]
             p.deathEvents = { { time = b and b.killTime - 10 or math.floor(dur / 2), events = {} } }

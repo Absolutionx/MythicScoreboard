@@ -48,7 +48,8 @@ end
 -- running one. Shown only; never saved to history or stats. The number is
 -- the upgrade it got (0 = over time; 2 if left out). On WoW Forever: a
 -- made-up run of one of its own dungeons near your level instead (ForeverDemoRun);
--- /sb demo 10 there: a ten-player one.
+-- /sb demo 10 there: a ten-player one; /sb demo brd: a long, crowded
+-- Blackrock Depths (the timeline at its busiest).
 
 local function DemoCommand(arg)
     local up = tonumber(arg)
@@ -56,7 +57,7 @@ local function DemoCommand(arg)
     MS:ShowScoreboard()
     if UI.statsOpen then UI.CloseStats() end
     -- (/sb demo 10 on WoW Forever: a ten-player run)
-    MS.displayRun = MS.Flavor.progressStats and ForeverDemoRun(arg == "10") or DemoRun(up)
+    MS.displayRun = MS.Flavor.progressStats and ForeverDemoRun(arg == "10", arg == "brd") or DemoRun(up)
     MS:RefreshOverview()
     MS.Say(MS.Flavor.progressStats and L["A sample run, not saved. Pick a run from history to go back."]
         or L["A sample key, not saved. Pick a run from history to go back."])

@@ -476,8 +476,34 @@ local function AddDrawHelpers(c)
         local w = X(t2) - X(t1)
         local fs = Text(cv, "semibold", 11, col, "CENTER")
         fs:SetText(text)
-        if fs:GetStringWidth() + 8 <= w then
-            At(fs, "CENTER", (X(t1) + X(t2)) / 2, TRACK_Y + TRACK_H / 2)
+        local tw = fs:GetStringWidth()
+        if tw + 8 <= w then
+            -- Clear of the red cuts deaths make through the bar: in the
+            -- widest stretch between them, or left out if none holds it.
+            if not c.deathXs then
+                local xs = {}
+                for _, p in pairs(run.players or {}) do
+                    for _, de in ipairs(p.deathEvents or {}) do
+                        if de.time then xs[#xs + 1] = X(de.time) end
+                    end
+                end
+                table.sort(xs)
+                c.deathXs = xs
+            end
+            local lo, hi = X(t1), X(t2)
+            local bestA, bestB, prev = nil, nil, lo
+            for _, dx in ipairs(c.deathXs) do
+                if dx > lo and dx < hi then
+                    if not bestA or dx - prev > bestB - bestA then bestA, bestB = prev, dx end
+                    prev = dx
+                end
+            end
+            if not bestA or hi - prev > bestB - bestA then bestA, bestB = prev, hi end
+            if tw + 8 <= bestB - bestA then
+                At(fs, "CENTER", (bestA + bestB) / 2, TRACK_Y + TRACK_H / 2)
+                return
+            end
+            fs:Hide()
             return
         end
         fs:Hide()

@@ -92,10 +92,12 @@ local function DrawKeyTimer(c)
         local inTime = run.completed and run.inTime or (not run.completed and runDur <= keyLimit)
         local kc = inTime and P.ash2 or P.blood
         local kl = Solid(cv, "OVERLAY", 0, kc[1], kc[2], kc[3], 1)
-        kl:SetSize(2, TL_H - 30 - TRACK_Y + 6)
+        local tallH = (cv.GetParent and cv:GetParent() and cv:GetParent():GetHeight()) or TL_H
+        if not tallH or tallH <= 0 then tallH = TL_H end
+        kl:SetSize(2, tallH - 30 - TRACK_Y + 6)
         At(kl, "BOTTOMLEFT", _floor(kx) - 1, TRACK_Y - 6)
         local kb = Btn(cv)
-        kb:SetSize(12, TL_H - 30 - TRACK_Y + 6)
+        kb:SetSize(12, tallH - 30 - TRACK_Y + 6)
         At(kb, "BOTTOMLEFT", kx - 6, TRACK_Y - 6)
         kb:SetFrameLevel(cv:GetFrameLevel() + 5)
         kb:SetScript("OnEnter", function(self2)

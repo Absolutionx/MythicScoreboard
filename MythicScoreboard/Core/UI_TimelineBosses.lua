@@ -168,6 +168,7 @@ local function PlaceMedallions(c)
     end
     local bestPlan = UI.PlaceMedallions(medInfo, order, tostring(run))
     UI._medLayout = {}     -- for tests: what was placed where
+    local tall = false
     for _, bi in ipairs(order) do
         local p = bestPlan[bi]
         local info = medInfo[bi]
@@ -175,10 +176,13 @@ local function PlaceMedallions(c)
                               bare = p.mode.bare, compact = p.mode.compact, left = p.mode.left, elbow = p.elbow,
                               sub = info.sub:GetText() })
         info.row, info.cx, info.elbow = p.row, p.cx, p.elbow
+        if p.row == 3 then tall = true end
         info.bare = p.mode.bare
         info.labelLeft = p.mode.left and true or false
         info.compact = p.mode.compact
     end
+    -- (the third row: the timeline grows to hold it, before the rest is drawn)
+    if UI.SetTimelineTall then UI.SetTimelineTall(c.cv:GetParent(), tall) end
     return superseded, medInfo
 end
 

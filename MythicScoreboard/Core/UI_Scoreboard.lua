@@ -528,6 +528,7 @@ local function RebuildTimeline(force)
         end
     else
         tlc:Hide()
+        if UI.SetTimelineTall then UI.SetTimelineTall(tlc, false) end
     end
     tl.busy = false
 end

@@ -4,6 +4,10 @@
 -- label is (full and compact), it returns where its medallion sits. Nothing
 -- here draws or measures, so it can be tested on its own.
 --
+-- Rows: the top and bottom ones, and when a run is too crowded for a full
+-- name on either (a long dungeon with many bosses close together), a third
+-- above them: the timeline then grows to hold it (UI.SetTimelineTall).
+--
 -- Hard rules: nothing on a row touches (labels and medallions 10px apart), no
 -- stem runs through a label, a top-row stem never hides behind a bottom-row
 -- medallion, and no bent stem crosses another stem. Within those, in order of
@@ -30,7 +34,9 @@ local TL = {
     TRACK_Y   = 76,
     TRACK_H   = 14,
     MED_R     = 17,
-    MED_ROWS  = { 162, 122 },   -- medallion centres: top row, bottom row
+    MED_ROWS  = { 162, 122, 202 },   -- medallion centres: top row, bottom row, the crowded runs' third
+    ROW3_COST = 60,             -- (dearer than moving a medallion aside, cheaper than losing a name)
+    TALL_EXTRA = 40,            -- how much taller the timeline is with the third row
     DEATH_Y   = 58,             -- centre of death diamonds
     INT_BASE  = 34,             -- baseline of the interrupt bar chart
     INT_MAXH  = 11,
@@ -78,7 +84,7 @@ local ELBOWS = { TOP + 4, TOP + 8, TOP + 12 }
 -- A spot's keys, made once (not a new string for every spot of every boss:
 -- a long run made megabytes of them).
 local KEYS, KEYSHIFT = {}, {}
-for row = 1, 2 do
+for row = 1, 3 do
     for mi, mode in ipairs(MODES) do
         local key = row .. tostring(mode.left) .. tostring(mode.compact) .. tostring(mode.bare)
         KEYS[row * 10 + mi] = key
@@ -113,7 +119,7 @@ local function Shapes(info)
     local mx = info.mx
     for pass = 1, 2 do
         for si, shift in ipairs(SHIFTS) do
-            for row = 1, 2 do
+            for row = 1, 3 do
                 for mi = (pass == 1 and 1 or 3), (pass == 1 and 2 or 5) do
                     local mode = MODES[mi]
                     for ei, elbow in ipairs(ELBOWS) do
@@ -135,7 +141,8 @@ local function Shapes(info)
                                 elbow = elbow, far = _max(x2, cx, mx),
                                 cost = (mode.bare and 300 or mode.compact and 150 or 0)
                                      + (shift ~= 0 and (20 + math.abs(shift) * 0.3) or 0)
-                                     + (row - 1) * 0.5 + (mode.left and 0.25 or 0) + ei * 0.01,
+                                     + (row == 3 and TL.ROW3_COST or (row - 1) * 0.5)
+                                     + (mode.left and 0.25 or 0) + ei * 0.01,
                             }
                         end
                     end
@@ -165,7 +172,8 @@ local function Fits(near, c)
     for _, o in ipairs(near) do
         if o.row == row then
             if _min(x2, o.x2 + 10) - _max(x1, o.x1 - 10) > 0 then return false, false end
-        elseif row == 1 then
+        elseif MED_ROWS[row] > MED_ROWS[o.row] then
+            -- (this one higher: its stem passes the other's row)
             if o.l1 and cx > o.l1 - 4 and cx < o.l2 + 4 then return false, false end
             -- nor hidden behind a lower-row medallion
             if HIDE_RULE and math.abs(cx - o.cx) < MED_R + 4 then return false, false end
@@ -189,13 +197,14 @@ local function CrowdedFallback(states, info, bi)
     -- The spots, the same for every state: made once.
     local spots = {}
     for k = -10, 10 do
-        for row = 1, 2 do
+        for row = 1, 3 do
             -- Inside the window, as every other spot is (a crowded long
             -- run pushed medallions past its edges).
             local cx = _min(_max(info.mx + k * CIRCLE, 4 + MED_R), FRAME_W - 6 - MED_R)
             spots[#spots + 1] = { row = row, mode = MODES[5], x1 = cx - MED_R, x2 = cx + MED_R, cx = cx, mx = info.mx,
                                   elbow = ELBOWS[2],
-                                  far = _max(cx + MED_R, info.mx), cost = 300 + math.abs(k) * 20 }
+                                  far = _max(cx + MED_R, info.mx),
+                                  cost = 300 + math.abs(k) * 20 + (row == 3 and TL.ROW3_COST or 0) }
         end
     end
     for _, st in ipairs(states) do
@@ -207,7 +216,7 @@ local function CrowdedFallback(states, info, bi)
                     if o.row == row and _min(c.x2, o.x2 + 6) - _max(c.x1, o.x1 - 6) > 0 then
                         clashes = clashes + 1
                     end
-                    if row == 1 and o.row == 2 and o.l1 and cx > o.l1 - 2 and cx < o.l2 + 2 then
+                    if MED_ROWS[row] > MED_ROWS[o.row] and o.l1 and cx > o.l1 - 2 and cx < o.l2 + 2 then
                         clashes = clashes + 1
                     end
                 end
