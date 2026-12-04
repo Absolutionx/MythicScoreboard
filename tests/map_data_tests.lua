@@ -31,12 +31,17 @@ local function check(name, cond, detail)
 end
 if MS.FLAVOR ~= "forever" then io.stdout:write("retail: 0 passed, 0 failed (WoW Forever only)\n"); os.exit(0) end
 
--- A world map that keeps what's put on it.
+-- A world map: anything put into its own pin system is counted (it must
+-- stay at none: that taints the map).
 local map = CreateFrame("Frame", "WorldMapFrame", UIParent)
 map:SetFrameStrata("HIGH")
 local providers, acquired, mapID = {}, {}, 1414
+local canvas = CreateFrame("Frame", nil, map); canvas:SetSize(1000, 700)
 function map:AddDataProvider(p) p._map = map; providers[#providers + 1] = p end
 function map:GetMapID() return mapID end
+function map:GetCanvas() return canvas end
+function map:GetCanvasScale() return 1 end
+function map:GetCanvasZoomPercent() return 0 end
 function map:AcquirePin(template, data) acquired[#acquired + 1] = { template = template, data = data } end
 function map:RemoveAllPinsByTemplate(template)
     for i = #acquired, 1, -1 do if acquired[i].template == template then table.remove(acquired, i) end end
@@ -108,55 +113,57 @@ MS.OnContinent = function() return nil end
 check("not on a continent: nowhere", MS:ZoneDestination({ name = "?", map = 1 }) == nil)
 MS.OnContinent, MS.FlightMasters, MS.ZoneAt = realOn, realFM, realZoneAt
 
--- ── Entrance markers: hooked into the map ──────────────────────────────────
-local entranceProvider
-for _, p in ipairs(providers) do if p == MS._entranceProvider then entranceProvider = p end end
-check("entrance markers hooked into the map", entranceProvider ~= nil)
+-- ── Entrance markers: our own frames over the map ─────────────────────────
+check("nothing put into the map's own pin system", #providers == 0 and #acquired == 0, #providers .. "/" .. #acquired)
+local layer = MS._entranceLayer
+check("a layer of our own over the map", layer ~= nil and layer:GetParent() == canvas)
+local function shown() return #MS:EntranceButtons() end
 local withEntrances
 for _, e in ipairs(MS.ForeverData.ENTRANCES) do withEntrances = withEntrances or e.map end
 mapID = withEntrances
-entranceProvider:RefreshAllData()
+MS._EntranceLayout(true)
 local here = 0
 for _, e in ipairs(MS.ForeverData.ENTRANCES) do if e.map == withEntrances then here = here + 1 end end
-check("one marker per entrance on the map", #pins("MythicScoreboardEntrancePinTemplate") >= 1
-    and #pins("MythicScoreboardEntrancePinTemplate") <= here, #pins("MythicScoreboardEntrancePinTemplate") .. " of " .. here)
-entranceProvider:RefreshAllData()
-check("drawn again: not twice", #pins("MythicScoreboardEntrancePinTemplate") <= here)
+check("one marker per entrance on the map", shown() >= 1 and shown() <= here, shown() .. " of " .. here)
+local b = MS:EntranceButtons()[1]
+local _, _, _, bx, by = b:GetPoint()
+check("placed where the entrance is", math.abs(bx - b.pin.x * 1000) < 0.01 and math.abs(by + b.pin.y * 700) < 0.01, bx .. "," .. by)
+MS._EntranceLayout(true)
+check("drawn again: not twice", shown() <= here)
 mapID = nil
-entranceProvider:RefreshAllData()
-check("no map: no markers", #pins("MythicScoreboardEntrancePinTemplate") == 0)
+MS._EntranceLayout(true)
+check("no map: no markers", shown() == 0)
 
 -- The marker's icon: the game's dungeon icon, or the old texture without it.
-local mix = rawget(_G, "MythicScoreboardEntrancePinMixin")
-local function newPin()
-    local f = CreateFrame("Button", nil, map)
-    f.Icon = f:CreateTexture()
-    local set = {}
-    f.Icon.SetAtlas = function(_, a) set.atlas = a end
-    f.Icon.SetTexture = function(_, t) set.texture = t end
-    for k, v in pairs(mix) do if type(v) == "function" then f[k] = v end end
-    return f, set
+local function icon()
+    local set, t = {}, {}
+    t.SetAtlas = function(_, a) set.atlas = a end
+    t.SetTexture = function(_, x) set.texture = x end
+    MS._EntranceIcon(t)
+    return set
 end
-local p1, s1 = newPin(); p1:OnLoad()
-check("icon: the dungeon atlas", s1.atlas == "Dungeon")
+check("icon: the dungeon atlas", icon().atlas == "Dungeon")
 atlasKnown = false
-local p2, s2 = newPin(); p2:OnLoad()
+local s2 = icon()
 check("icon: the old texture when there's no atlas", s2.texture == "Interface\\Minimap\\Dungeon" and not s2.atlas)
 
--- ── The route: hooked into the map, drawn only with a route ────────────────
-local routeProvider = MS._routeProvider
-check("route hooked into the map", routeProvider ~= nil)
+-- ── The route: our own frame over the map, drawn only with a route ────────
+local rf = MS._routeFrame
+check("route: a frame of our own over the map", rf ~= nil and rf:GetParent() == canvas)
+local function lines() local n = 0; for _, l in ipairs(rf.lines) do if l._shown ~= false then n = n + 1 end end; return n end
 mapID = 1414
-routeProvider:RefreshAllData()
-check("no route: nothing drawn", #pins("MythicScoreboardRoutePinTemplate") == 0)
+map:Show()
+MS:RefreshRouteMap()
+check("no route: nothing drawn", lines() == 0)
 local realRoute = MS.RouteOnMap
 MS.RouteOnMap = function() return { lines = { { 0.1, 0.1, 0.2, 0.2 } }, dots = {} } end
-routeProvider:RefreshAllData()
-check("a route: drawn once", #pins("MythicScoreboardRoutePinTemplate") == 1)
+MS:RefreshRouteMap()
+check("a route: drawn (its line and edge)", lines() == 2, lines())
 MS.RouteOnMap = function() return { lines = {}, dots = {} } end
-routeProvider:RefreshAllData()
-check("an empty route: nothing", #pins("MythicScoreboardRoutePinTemplate") == 0)
+MS:RefreshRouteMap()
+check("an empty route: nothing", lines() == 0)
 MS.RouteOnMap = realRoute
+check("still nothing in the map's own pin system", #providers == 0 and #acquired == 0)
 
 local function errorsPrinted() for _, p in ipairs(M.printed) do if p:find("rror") then return p end end end
 check("no errors", not errorsPrinted(), errorsPrinted())

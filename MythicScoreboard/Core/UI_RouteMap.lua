@@ -83,8 +83,6 @@ end
 
 -- ── On the map ─────────────────────────────────────────────────────────────
 
-local CreateFromMixins = rawget(_G, "CreateFromMixins")
-local PinBase = rawget(_G, "MapCanvasPinMixin")
 -- A thin, light line with a soft shadow, like other guides' routes.
 local LINE = { 0.96, 0.96, 0.96, 0.9 }
 local DARK = { 0, 0, 0, 0.35 }
@@ -92,61 +90,24 @@ local DOT = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"   -- a white circ
 local WIDTH, EDGE, DOT_SIZE, END_SIZE = 2, 1, 6, 9                -- on screen
 local FOLLOW = 0.1                                                -- seconds between redraws
 
--- Global: the XML template (Core/MapPins.xml) names it.
-local RoutePin = CreateFromMixins and PinBase and CreateFromMixins(PinBase) or {}
-rawset(_G, "MythicScoreboardRoutePinMixin", RoutePin)
-RoutePin.SetPassThroughButtons = MS.SafePassThrough            -- not in combat (Core/MapPins.lua)
-
--- Never in the way of the map's clicks, or its markers'.
-local function NoMouse(self)
-    self:EnableMouse(false)
-    if self.SetMouseClickEnabled then self:SetMouseClickEnabled(false) end
-    if self.SetMouseMotionEnabled then self:SetMouseMotionEnabled(false) end
-end
-
-function RoutePin:OnLoad()
-    if self.UseFrameLevelType then pcall(self.UseFrameLevelType, self, "PIN_FRAME_LEVEL_MAP_HIGHLIGHT") end
-    NoMouse(self)
-    self.lines, self.dots = {}, {}
-    -- While the map's open: the line from you follows you (on foot, mounted
-    -- or in the air), a few times a second.
-    local wait = 0
-    self:SetScript("OnUpdate", function(pin, elapsed)
-        wait = wait - (elapsed or 0)
-        if wait > 0 then return end
-        wait = FOLLOW
-        local ok, err = pcall(pin.Follow, pin)
-        if not ok then MS:ReportError("Route", err) end
-    end)
-end
-
--- Always its own size: the map's.
-function RoutePin:ApplyCurrentScale()
-    self:SetScale(1)
-    if self.ApplyCurrentPosition then self:ApplyCurrentPosition() end
-end
-
-function RoutePin:OnAcquired(route)
-    self.route = route
-    NoMouse(self)
-    self:SetPosition(0.5, 0.5)
-    self:Draw()
-end
+-- Drawn on a frame of our own over the map's canvas, not as one of the
+-- map's pins (that taints the map: see Core/MapPins.lua). It never takes
+-- the mouse: the map's clicks and markers are under it.
+local RoutePin = {}
+local routeFrame
+local function Map() return rawget(_G, "WorldMapFrame") end
 
 function RoutePin:Follow()
-    local map = self:GetMap()
+    local map = Map()
     local route = map and MS:RouteOnMap(map:GetMapID())
-    if route then
-        self.route = route
+    self.route = route
+    if route and (route.lines[1] or route.dots[1]) then
         self:Draw()
+    else
+        for _, l in ipairs(self.lines) do l:Hide() end
+        for _, d in ipairs(self.dots) do d:Hide() end
     end
 end
-
-function RoutePin:OnCanvasScaleChanged()
-    self:ApplyCurrentScale()
-    self:Draw()
-end
-RoutePin.OnCanvasSizeChanged = RoutePin.OnCanvasScaleChanged
 
 local function Line(self, i, layer)
     local l = self.lines[i]
@@ -170,12 +131,11 @@ local function Dot(self, i, layer)
 end
 
 function RoutePin:Draw()
-    local map, route = self:GetMap(), self.route
+    local map, route = Map(), self.route
     if not (map and route) then return end
     local canvas = map:GetCanvas()
     local W, H = canvas:GetWidth(), canvas:GetHeight()
     if not (W and H and W > 0 and H > 0) then return end
-    self:SetSize(W, H)
     -- One pixel on screen, in the map's own units.
     local px = 1 / ((map.GetCanvasScale and map:GetCanvasScale()) or 1)
     local nl, nd = 0, 0
@@ -212,29 +172,35 @@ function RoutePin:Draw()
     for i = nd + 1, #self.dots do self.dots[i]:Hide() end
 end
 
-local function AddProvider()
-    if MS._routeProvider then return end
-    local map = rawget(_G, "WorldMapFrame")
-    local ProviderBase = rawget(_G, "MapCanvasDataProviderMixin")
-    if not (map and map.AddDataProvider and ProviderBase and CreateFromMixins) then return end
-    local provider = CreateFromMixins(ProviderBase)
-    function provider:RemoveAllData()
-        self:GetMap():RemoveAllPinsByTemplate("MythicScoreboardRoutePinTemplate")
-    end
-    function provider:RefreshAllData()
-        self:RemoveAllData()
-        local route = MS:RouteOnMap(self:GetMap():GetMapID())
-        if route and (route.lines[1] or route.dots[1]) then
-            self:GetMap():AcquirePin("MythicScoreboardRoutePinTemplate", route)
-        end
-    end
-    map:AddDataProvider(provider)
-    MS._routeProvider = provider
+local function AddRoute()
+    if routeFrame then return end
+    local map = Map()
+    local canvas = map and map.GetCanvas and map:GetCanvas()
+    if not canvas then return end
+    local f = CreateFrame("Frame", nil, canvas)
+    f:SetAllPoints(canvas)
+    f:EnableMouse(false)
+    -- (over the map's own layers, its tiles included; it takes no clicks)
+    f:SetFrameLevel(math.min(9000, (canvas:GetFrameLevel() or 0) + 2000))
+    for k, v in pairs(RoutePin) do f[k] = v end
+    f.lines, f.dots = {}, {}
+    -- While the map's open: the line from you follows you (on foot, mounted
+    -- or in the air), a few times a second.
+    local wait = 0
+    f:SetScript("OnUpdate", function(self, elapsed)
+        wait = wait - (elapsed or 0)
+        if wait > 0 then return end
+        wait = FOLLOW
+        local ok, err = pcall(self.Follow, self)
+        if not ok then MS:ReportError("Route", err) end
+    end)
+    routeFrame = f
+    MS._routeFrame = f
 end
 
-MS:On("PLAYER_LOGIN", function() pcall(AddProvider) end)
+MS:On("PLAYER_LOGIN", function() pcall(AddRoute) end)
 MS:On("ADDON_LOADED", function(_, name)
-    if name == "Blizzard_WorldMap" then pcall(AddProvider) end
+    if name == "Blizzard_WorldMap" then pcall(AddRoute) end
 end)
 
 -- ── Hovering the route: that step ─────────────────────────────────────────
@@ -299,10 +265,9 @@ end)
 
 -- A new route (or none): drawn again if the map's open.
 function MS:RefreshRouteMap()
-    local p = MS._routeProvider
-    local map = p and p.GetMap and p:GetMap()
-    if map and map:IsShown() then
-        local ok, err = pcall(p.RefreshAllData, p)
+    local map = Map()
+    if routeFrame and map and map:IsShown() then
+        local ok, err = pcall(routeFrame.Follow, routeFrame)
         if not ok then MS:ReportError("Route", err) end
     end
 end

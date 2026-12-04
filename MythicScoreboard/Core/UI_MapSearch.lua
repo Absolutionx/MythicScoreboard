@@ -22,13 +22,9 @@ local function Map() return rawget(_G, "WorldMapFrame") end
 
 -- The entrance marker for a dungeon on the map now open, or nil.
 local function PinFor(name)
-    local map = Map()
-    if not (map and map.EnumeratePinsByTemplate) then return nil end
-    local ok, iter, state, first = pcall(map.EnumeratePinsByTemplate, map, "MythicScoreboardEntrancePinTemplate")
-    if not ok or not iter then return nil end
-    for pin in iter, state, first do
-        for _, d in ipairs(pin.pin and pin.pin.dungeons or {}) do
-            if d.name == name then return pin end
+    for _, b in ipairs(MS.EntranceButtons and MS:EntranceButtons() or {}) do
+        for _, d in ipairs(b.pin.dungeons or {}) do
+            if d.name == name then return b end
         end
     end
 end
@@ -86,6 +82,7 @@ local function ShowMap(hit, directions)
     if hit.kind == "dungeon" and not directions then
         -- The map adds its markers as it opens: look once they're there.
         C_Timer.After(0, function()
+            if MS._EntranceLayout then pcall(MS._EntranceLayout) end
             local pin = PinFor(hit.name)
             if pin then Pulse(pin) end
         end)

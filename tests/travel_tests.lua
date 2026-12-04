@@ -323,22 +323,18 @@ check("map: the zone's map too", MS:RouteOnMap(1413) and #MS:RouteOnMap(1413).li
 route = MS:RouteOnMap(EK)
 check("map: nothing on another continent", route and #route.lines == 0 and #route.dots == 0)
 -- Drawn: a dark edge and the line for each, and two circles for each dot.
-local Pin = rawget(_G, "MythicScoreboardRoutePinMixin")
 local canvas = CreateFrame("Frame"); canvas:SetSize(1000, 700)
-local fakeMap = { GetCanvas = function() return canvas end, GetCanvasScale = function() return 2 end,
-                  GetMapID = function() return KALIMDOR end }
-local pinFrame = CreateFrame("Frame")
-for k, v in pairs(Pin) do pinFrame[k] = v end
-pinFrame.GetMap = function() return fakeMap end
-pinFrame.SetPosition = function() end
-local okDraw, errDraw = pcall(function()
-    pinFrame:OnLoad()
-    pinFrame:OnAcquired(MS:RouteOnMap(KALIMDOR))
-    pinFrame:OnCanvasScaleChanged()
-end)
-check("map: drawn", okDraw, errDraw)
-check("map: lines and edges", #pinFrame.lines == 6, #pinFrame.lines)
-check("map: dots and edges", #pinFrame.dots == 6, #pinFrame.dots)
+local fakeMap = CreateFrame("Frame", nil, UIParent)
+fakeMap.GetCanvas = function() return canvas end
+fakeMap.GetCanvasScale = function() return 2 end
+fakeMap.GetMapID = function() return KALIMDOR end
+rawset(_G, "WorldMapFrame", fakeMap)
+M.Fire("ADDON_LOADED", "Blizzard_WorldMap")
+local pinFrame = MS._routeFrame
+local okDraw, errDraw = pcall(function() MS:RefreshRouteMap() end)
+check("map: drawn", okDraw and pinFrame ~= nil, errDraw)
+check("map: lines and edges", pinFrame and #pinFrame.lines == 6, pinFrame and #pinFrame.lines)
+check("map: dots and edges", pinFrame and #pinFrame.dots == 6, pinFrame and #pinFrame.dots)
 -- Moving (in the air, say): the line from you follows, with no new route.
 onTaxi = true; here = { 0.5, 0.5 }
 pinFrame:Fire("OnUpdate", 1)
@@ -350,15 +346,14 @@ check("map: nothing once stopped", MS:RouteOnMap(KALIMDOR) == nil)
 -- In combat: nothing the game blocks. The map's markers skip it; the arrow
 -- lets right-click through once the fight's over.
 check("arrow: right-click goes through", arrow._passThrough and arrow._passThrough[1] == "RightButton")
-local Entrance = rawget(_G, "MythicScoreboardEntrancePinMixin")
 local inFight = true
 InCombatLockdown = function() return inFight end
 local marker = CreateFrame("Frame")
-Entrance.SetPassThroughButtons(marker, "RightButton")
-check("combat: marker pass-through skipped", (M.blocked or 0) == 0 and marker._passThrough == nil, M.blocked)
+MS.SafePassThrough(marker, "RightButton")
+check("combat: pass-through skipped", (M.blocked or 0) == 0 and marker._passThrough == nil, M.blocked)
 inFight = false
-Entrance.SetPassThroughButtons(marker, "RightButton")
-check("out of combat: marker pass-through set", marker._passThrough and marker._passThrough[1] == "RightButton")
+MS.SafePassThrough(marker, "RightButton")
+check("out of combat: pass-through set", marker._passThrough and marker._passThrough[1] == "RightButton")
 InCombatLockdown = function() return false end
 
 -- ── Your hearthstone, Astral Recall, a mage's teleports ───────────────────

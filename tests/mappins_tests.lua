@@ -59,14 +59,18 @@ end
 
 -- Drawn over other addons' map markers: a strata above the map's.
 do
-    local mix = rawget(_G, "MythicScoreboardEntrancePinMixin")
     local mapF = CreateFrame("Frame", nil, UIParent); mapF:SetFrameStrata("HIGH")
-    local pinF = CreateFrame("Frame", nil, mapF)
-    for k, v in pairs(mix) do if type(v) == "function" and not pinF[k] then pinF[k] = v end end
-    pinF.GetMap = function() return mapF end
-    pinF.SetPosition = function() end
-    mix.OnAcquired(pinF, { x = 0.5, y = 0.5, name = "Test" })
-    check("entrance marker drawn a strata above the map", pinF:GetFrameStrata() == "DIALOG", pinF:GetFrameStrata())
+    local canvas = CreateFrame("Frame", nil, mapF); canvas:SetSize(1000, 700)
+    local withEntrances
+    for _, e in ipairs(MS.ForeverData.ENTRANCES) do withEntrances = withEntrances or e.map end
+    mapF.GetCanvas = function() return canvas end
+    mapF.GetMapID = function() return withEntrances end
+    rawset(_G, "WorldMapFrame", mapF)
+    M.Fire("ADDON_LOADED", "Blizzard_WorldMap")
+    MS._EntranceLayout(true)
+    local layer = MS._entranceLayer
+    check("entrance markers drawn a strata above the map", layer and layer:GetFrameStrata() == "DIALOG", layer and layer:GetFrameStrata())
+    check("entrance markers: shown", #MS:EntranceButtons() > 0)
 end
 
 io.stdout:write(("mappins_tests: %d passed, %d failed\n"):format(passes, fails))

@@ -56,38 +56,26 @@ function MS:EntrancePinLines(pin)
 end
 
 -- ── On the map ─────────────────────────────────────────────────────────────
--- A data provider: the map asks for its markers each time it changes, and
--- sizes and places them as it does its own.
+-- Drawn on frames of our own laid over the map's canvas, the way other
+-- guides draw theirs: nothing of ours goes into the map's own pin system.
+-- (Adding a data provider and pins there writes into the map's own tables;
+-- the map's quest markers then run "tainted" and the game blocks them in
+-- combat: "tried to call the protected function SetPassThroughButtons".)
 
-local CreateFromMixins = rawget(_G, "CreateFromMixins")
-local PinBase, ProviderBase = rawget(_G, "MapCanvasPinMixin"), rawget(_G, "MapCanvasDataProviderMixin")
+local SCALE_OUT, SCALE_IN = 1.0, 1.2      -- a marker's size, zoomed out and in
 
--- Which mouse buttons go through a frame to the one under it: the game
--- blocks this for addons in combat (the map sets it on each marker as it
--- adds it, so opening the map in a fight would be blocked). In combat, left
--- as it was.
+-- Which mouse buttons go through one of our frames to what's under it: the
+-- game allows setting it only out of combat. In combat, left as it was.
 function MS.SafePassThrough(frame, ...)
     local InCombat = rawget(_G, "InCombatLockdown")
     if InCombat and InCombat() then return end
-    local mt = getmetatable(frame)
-    local index = mt and mt.__index
-    local fn
-    if type(index) == "table" then fn = index.SetPassThroughButtons
-    elseif type(index) == "function" then fn = index(frame, "SetPassThroughButtons") end
-    if fn then pcall(fn, frame, ...) end
+    if frame and frame.SetPassThroughButtons then pcall(frame.SetPassThroughButtons, frame, ...) end
 end
 
--- Global: the XML template (Core/MapPins.xml) names it.
-local PinMixin = CreateFromMixins and PinBase and CreateFromMixins(PinBase) or {}
-rawset(_G, "MythicScoreboardEntrancePinMixin", PinMixin)
-PinMixin.SetPassThroughButtons = MS.SafePassThrough
-
-function PinMixin:OnLoad()
-    if self.SetScalingLimits then self:SetScalingLimits(1, 1.0, 1.2) end
-    if self.UseFrameLevelType then pcall(self.UseFrameLevelType, self, "PIN_FRAME_LEVEL_DUNGEON_ENTRANCE") end
-    local icon = self.Icon
+-- The game's dungeon icon, or the old texture without it.
+function MS._EntranceIcon(icon)
     local CT = rawget(_G, "C_Texture")
-    if CT and CT.GetAtlasInfo and CT.GetAtlasInfo("Dungeon") then
+    if icon.SetAtlas and CT and CT.GetAtlasInfo and CT.GetAtlasInfo("Dungeon") then
         icon:SetAtlas("Dungeon")
     else
         icon:SetTexture("Interface\\Minimap\\Dungeon")
@@ -104,19 +92,8 @@ local function Above(strata)
     end
     return "DIALOG"
 end
-local function OnTop(self)
-    local map = self.GetMap and self:GetMap()
-    local base = map and map.GetFrameStrata and map:GetFrameStrata()
-    if self.SetFrameStrata then self:SetFrameStrata(Above(base)) end
-end
 
-function PinMixin:OnAcquired(pin)
-    self.pin = pin
-    self:SetPosition(pin.x, pin.y)
-    pcall(OnTop, self)
-end
-
-function PinMixin:OnMouseEnter()
+local function OnEnter(self)
     if not self.pin then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local lines = MS:EntrancePinLines(self.pin)
@@ -134,47 +111,95 @@ function PinMixin:OnMouseEnter()
     GameTooltip:Show()
 end
 
--- (The map calls it on a click: OnMouseUp is its own, for zooming out on right-click.)
-function PinMixin:OnClick(button)
-    if button == "LeftButton" and self.pin and MS.ToggleNavigation then
-        local ok, err = pcall(MS.ToggleNavigation, MS, self.pin)
-        if not ok then MS:ReportError("Arrow", err) end
-    end
-end
-
-function PinMixin:OnMouseLeave()
-    GameTooltip:Hide()
-end
-
-local function AddProvider()
-    if MS._entranceProvider then return end
-    local map = rawget(_G, "WorldMapFrame")
-    ProviderBase = ProviderBase or rawget(_G, "MapCanvasDataProviderMixin")
-    if not (map and map.AddDataProvider and ProviderBase and CreateFromMixins) then return end
-    local provider = CreateFromMixins(ProviderBase)
-    function provider:RemoveAllData()
-        self:GetMap():RemoveAllPinsByTemplate("MythicScoreboardEntrancePinTemplate")
-    end
-    function provider:RefreshAllData()
-        self:RemoveAllData()
-        local mapID = self:GetMap():GetMapID()
-        if not mapID then return end
-        for _, pin in ipairs(MS:EntrancePins(mapID)) do
-            self:GetMap():AcquirePin("MythicScoreboardEntrancePinTemplate", pin)
+local layer, buttons, drawnSig = nil, {}, nil
+local function Button(i)
+    local b = buttons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, layer)
+    b:SetSize(20, 20)
+    b.Icon = b:CreateTexture(nil, "ARTWORK")
+    b.Icon:SetAllPoints()
+    MS._EntranceIcon(b.Icon)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetScript("OnEnter", OnEnter)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self, button)
+        if button == "LeftButton" and self.pin and MS.ToggleNavigation then
+            local ok, err = pcall(MS.ToggleNavigation, MS, self.pin)
+            if not ok then MS:ReportError("Arrow", err) end
         end
+    end)
+    buttons[i] = b
+    return b
+end
+
+-- The markers for the map shown now: placed on the canvas, kept the same
+-- size on screen as it zooms. Redrawn when the map, its zoom or its size
+-- changes (looked at a few times a second while the map's open).
+local function Layout(force)
+    local map = rawget(_G, "WorldMapFrame")
+    local canvas = map and map.GetCanvas and map:GetCanvas()
+    if not canvas then return end
+    local mapID = map:GetMapID()
+    local cs = (map.GetCanvasScale and map:GetCanvasScale()) or 1
+    local zoom = (map.GetCanvasZoomPercent and map:GetCanvasZoomPercent()) or 0
+    local W, H = canvas:GetWidth() or 0, canvas:GetHeight() or 0
+    local on = MS:GetSetting("mapEntrances") ~= false
+    local sig = table.concat({ tostring(mapID), cs, zoom, W, H, tostring(on) }, "|")
+    if sig == drawnSig and not force then return end
+    drawnSig = sig
+    local pins = (on and mapID and W > 0 and H > 0) and MS:EntrancePins(mapID) or {}
+    layer:SetFrameStrata(Above(map.GetFrameStrata and map:GetFrameStrata() or "HIGH"))
+    local s = (SCALE_OUT + (SCALE_IN - SCALE_OUT) * zoom) / (cs > 0 and cs or 1)
+    local InCombat = rawget(_G, "InCombatLockdown")
+    for i, pin in ipairs(pins) do
+        local b = Button(i)
+        b.pin = pin
+        b:SetScale(s)
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", layer, "TOPLEFT", pin.x * W / s, -pin.y * H / s)
+        -- (right-click still zooms the map out: let through, set out of combat)
+        if not b.passSet and b.SetPassThroughButtons and not (InCombat and InCombat()) then
+            b.passSet = pcall(b.SetPassThroughButtons, b, "RightButton")
+        end
+        b:Show()
     end
-    map:AddDataProvider(provider)
-    MS._entranceProvider = provider
+    for i = #pins + 1, #buttons do buttons[i]:Hide(); buttons[i].pin = nil end
+end
+
+-- The markers shown now (for the map search's pulse).
+function MS:EntranceButtons()
+    local out = {}
+    for _, b in ipairs(buttons) do if b:IsShown() and b.pin then out[#out + 1] = b end end
+    return out
+end
+
+local function AddLayer()
+    if layer then return end
+    local map = rawget(_G, "WorldMapFrame")
+    local canvas = map and map.GetCanvas and map:GetCanvas()
+    if not canvas then return end
+    layer = CreateFrame("Frame", nil, canvas)
+    layer:SetAllPoints(canvas)
+    local wait = 0
+    layer:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait - (elapsed or 0)
+        if wait > 0 then return end
+        wait = 0.05
+        local ok, err = pcall(Layout)
+        if not ok then MS:ReportError("Map", err) end
+    end)
+    MS._entranceLayer = layer
+    MS._EntranceLayout = Layout
 end
 
 -- Turned on or off in settings: the map open now redrawn.
 MS:OnSettingChanged("mapEntrances", function()
-    local p = MS._entranceProvider
-    if p then pcall(p.RefreshAllData, p) end
+    if layer then pcall(Layout, true) end
 end)
 
 -- After login, or once Blizzard's map loads if it loads later.
-MS:On("PLAYER_LOGIN", function() pcall(AddProvider) end)
+MS:On("PLAYER_LOGIN", function() pcall(AddLayer) end)
 MS:On("ADDON_LOADED", function(_, name)
-    if name == "Blizzard_WorldMap" then pcall(AddProvider) end
+    if name == "Blizzard_WorldMap" then pcall(AddLayer) end
 end)
