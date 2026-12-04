@@ -222,10 +222,10 @@ end
 -- Whether a spot is free, given what's placed nearby. The second result
 -- says whether only the stem's bend was in the way (another elbow
 -- height might do).
--- A line may pass behind a lower row's name (drawn with a gap there, so it
--- reads as going under it): allowed, at a price well under a bend's (32), so
--- a crossing or two beats a bent line or a shortened name.
-TL.CROSS_COST = 12
+-- A line passing behind a lower row's name (drawn broken there): tried, and
+-- it looked broken. Off: a line never crosses a name (nil = never; a number
+-- = allowed at that price).
+TL.CROSS_COST = nil
 local function Fits(near, c)
     local row, x1, x2, cx, l1, l2 = c.row, c.x1, c.x2, c.cx, c.l1, c.l2
     local extra = 0
@@ -234,11 +234,17 @@ local function Fits(near, c)
             if _min(x2, o.x2 + 10) - _max(x1, o.x1 - 10) > 0 then return false, false end
         elseif MED_ROWS[row] > MED_ROWS[o.row] then
             -- (this one higher: its stem passes the other's row)
-            if o.l1 and cx > o.l1 - 4 and cx < o.l2 + 4 then extra = extra + TL.CROSS_COST end
+            if o.l1 and cx > o.l1 - 4 and cx < o.l2 + 4 then
+                if not TL.CROSS_COST then return false, false end
+                extra = extra + TL.CROSS_COST
+            end
             -- nor hidden behind a lower-row medallion
             if HIDE_RULE and math.abs(cx - o.cx) < MED_R + 4 then return false, false end
         else
-            if l1 and o.cx > l1 - 4 and o.cx < l2 + 4 then extra = extra + TL.CROSS_COST end
+            if l1 and o.cx > l1 - 4 and o.cx < l2 + 4 then
+                if not TL.CROSS_COST then return false, false end
+                extra = extra + TL.CROSS_COST
+            end
             if HIDE_RULE and math.abs(o.cx - cx) < MED_R + 4 then return false, false end
         end
     end

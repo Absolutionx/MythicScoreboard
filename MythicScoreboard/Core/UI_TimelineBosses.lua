@@ -150,8 +150,12 @@ local function PlaceMedallions(c)
                     or _fmt(L["Killed at %s"], MS:FormatTime(endT)))
             elseif c.live then sub:SetText(L["In combat"])
             else sub:SetText(L["No result"]) end                   -- saved before fights were closed
-            medInfo[bi] = { mx = (X(pullT) + X(endT)) / 2, name = name, sub = sub,
-                            lblW = _max(name:GetStringWidth(), sub:GetStringWidth()) }
+            -- A crowded run (spread out): the name alone, on one line; when
+            -- it was killed is in its tooltip.
+            local oneLine = c.knots and true or false
+            if oneLine then sub:SetText(""); sub:Hide() end
+            medInfo[bi] = { mx = (X(pullT) + X(endT)) / 2, name = name, sub = sub, oneLine = oneLine,
+                            lblW = oneLine and name:GetStringWidth() or _max(name:GetStringWidth(), sub:GetStringWidth()) }
             if boss.killTime and boss.killTime > lastKillT then lastKillBi, lastKillT = bi, boss.killTime end
             _ins(order, bi)
         end
@@ -208,10 +212,12 @@ local function DrawMedallion(c, boss, info, pullT, endT, isWipe)
     local cx = info.cx or mx
     local stemC = isWipe and P.blood or P.bronze
     local top = TRACK_Y + TRACK_H
+    local parts = {}                          -- (lit up while its medallion's hovered)
     local function Piece(w, h, x, y)
         if h <= 0 or w <= 0 then return end
         local t = Solid(cv, "ARTWORK", 0, stemC[1], stemC[2], stemC[3], 0.55)
         t:SetSize(w, h); At(t, "BOTTOMLEFT", x, y)
+        parts[#parts + 1] = t
     end
     -- An upright piece passing behind another boss's name: drawn in parts,
     -- broken where the name is (so it reads as going under it).
@@ -297,23 +303,51 @@ local function DrawMedallion(c, boss, info, pullT, endT, isWipe)
         else
             name:SetPoint("LEFT", med, "RIGHT", 5, 0); name:SetJustifyH("LEFT")
         end
+    elseif info.oneLine then
+        sub:Hide()
+        if labelLeft then
+            name:SetPoint("RIGHT", med, "LEFT", -5, 0); name:SetJustifyH("RIGHT")
+        else
+            name:SetPoint("LEFT", med, "RIGHT", 5, 0); name:SetJustifyH("LEFT")
+        end
     elseif labelLeft then
+        sub:Show()
         name:SetPoint("BOTTOMRIGHT", med, "LEFT", -5, 1)
         sub:SetPoint("TOPRIGHT", med, "LEFT", -5, -1)
         name:SetJustifyH("RIGHT"); sub:SetJustifyH("RIGHT")
     else
+        sub:Show()
         name:SetPoint("BOTTOMLEFT", med, "RIGHT", 5, 1)
         sub:SetPoint("TOPLEFT", med, "RIGHT", 5, -1)
     end
+
+    -- Hovered: its line lit all the way down, and its fight on the bar, so
+    -- it's easy to follow to where it happened.
+    local lit = isWipe and P.bloodHi or P.bronzeHi
+    local fx1 = _floor(X(pullT))
+    local fight = Solid(cv, "OVERLAY", 2, lit[1], lit[2], lit[3], 0)
+    fight:SetSize(_max(3, _floor(X(endT)) - fx1), TRACK_H + 4); At(fight, "BOTTOMLEFT", fx1, TRACK_Y - 2)
+    local function Light(on)
+        for _, t in ipairs(parts) do
+            if on then t:SetColorTexture(lit[1], lit[2], lit[3], 1)
+            else t:SetColorTexture(stemC[1], stemC[2], stemC[3], 0.55) end
+        end
+        fight:SetColorTexture(lit[1], lit[2], lit[3], on and 0.45 or 0)
+    end
+    Light(false)
+    UI._lightStem = UI._lightStem or {}
+    UI._lightStem[boss] = Light               -- (for tests)
 
     local focused = UI.focus and UI.focus.boss == boss
     Tint(halo, ringC, focused and 0.55 or 0)
     med:SetScript("OnEnter", function(self2)
         halo:SetAlpha(1); Tint(halo, ringC, 0.55)
+        Light(true)
         ShowBossTooltip(self2, boss, run)
     end)
     med:SetScript("OnLeave", function()
         Tint(halo, ringC, focused and 0.55 or 0)
+        Light(false)
         GameTooltip:Hide()
     end)
     med:SetScript("OnClick", function() UI.FocusBoss(run, boss) end)

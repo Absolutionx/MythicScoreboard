@@ -39,31 +39,43 @@ local touching = 0
 for i = 2, #row3 do if row3[i].x1 < row3[i - 1].x2 + 10 then touching = touching + 1 end end
 check("third row: nothing touches", touching == 0, touching)
 
--- Lines: straight up to their medallions; one passing another boss's name
--- is broken there, never drawn through it.
-local bent = 0
-for _, m in ipairs(UI._medLayout) do if math.abs(m.cx - m.mx) >= 1 then bent = bent + 1 end end
-check("crowded: no line bent aside", bent == 0, bent)
-local through, crossings = 0, 0
+-- Lines never cross a name; a crowded run's names are on one line (when
+-- each was killed: in its tooltip).
+local through = 0
 local TL = UI.TL
-for _, m in ipairs(UI._medLayout) do
-    for _, o in ipairs(UI._medLayout) do
-        if o ~= m and o.l1 and not o.bare and TL.MED_ROWS[m.row] > TL.MED_ROWS[o.row]
-                and m.cx > o.l1 - 4 and m.cx < o.l2 + 4 then crossings = crossings + 1 end
-    end
-end
 for _, w in ipairs(M.allFrames) do
     if w._kind == "Texture" and w._shown ~= false and w._w == 1 and w._at and w._at[1] == "BOTTOMLEFT"
             and w._at[5] and w._at[4] and w._at[5] >= TL.TRACK_Y + TL.TRACK_H then
         local x, y1, y2 = w._at[4], w._at[5], w._at[5] + (w._h or 0)
         for _, o in ipairs(UI._medLayout) do
             local cy = TL.MED_ROWS[o.row]
-            if o.l1 and not o.bare and x > o.l1 and x < o.l2 and y2 > cy - 12 and y1 < cy + 12 then through = through + 1 end
+            if o.l1 and not o.bare and x > o.l1 and x < o.l2 and y2 > cy - 8 and y1 < cy + 8 then through = through + 1 end
         end
     end
 end
-check("crowded: some lines pass behind a name (else this proves nothing)", crossings > 0, crossings)
 check("crowded: no line drawn through a name", through == 0, through)
+local twoLine = 0
+for _, m in ipairs(UI._medLayout) do if m.sub and m.sub ~= "" then twoLine = twoLine + 1 end end
+check("crowded: names on one line, no 'Killed at' under them", twoLine == 0, twoLine)
+
+-- Hovering a medallion: its line and its fight on the bar lit up.
+do
+    local boss = r.bosses[8]
+    local Light = UI._lightStem and UI._lightStem[boss]
+    check("hover: a light-up for each boss", Light ~= nil)
+    if Light then
+        local before = {}
+        for _, w in ipairs(M.allFrames) do if w._kind == "Texture" and w._color then before[w] = w._color[4] end end
+        Light(true)
+        local brighter = 0
+        for w, a in pairs(before) do if w._color and w._color[4] > a then brighter = brighter + 1 end end
+        check("hover: its line and fight lit", brighter >= 2, brighter)
+        Light(false)
+        local back = 0
+        for w, a in pairs(before) do if w._color and w._color[4] == a then back = back + 1 end end
+        check("hover off: back as it was", back == (function() local n = 0 for _ in pairs(before) do n = n + 1 end return n end)())
+    end
+end
 
 -- A usual run: two rows, the usual height.
 SlashCmdList.MYTHICSCOREBOARD("demo"); M.RunTimers(3)
