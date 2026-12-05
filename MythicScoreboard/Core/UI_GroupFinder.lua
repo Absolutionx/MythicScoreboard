@@ -1974,7 +1974,7 @@ MS:OnSettingChanged("groupButton", function() UI.UpdateGroupButton() end)
 -- whether it fits their open spots, and Send. Roles set are remembered by
 -- name (Remember these roles). Someone still unknown at Send: said once;
 -- Send again sends their class.
-local SU_W, SU_ROW, SU_PAD = 460, 40, 16
+local SU_W, SU_ROW, SU_PAD = 500, 40, 16
 local ROLE_TINT = { TANK = { 0.35, 0.55, 0.85 }, HEALER = { 0.42, 0.72, 0.38 }, DAMAGER = { 0.85, 0.35, 0.30 } }
 local SRC_TEXT = { mine = LK("Your pick"), game = LK("From the game"), remembered = LK("Remembered"),
                    class = LK("Only role for the class"), set = LK("Set by you") }
@@ -2061,10 +2061,13 @@ local function SignUpRow(d, i)
     r.line:SetPoint("TOPLEFT"); r.line:SetPoint("TOPRIGHT"); r.line:SetHeight(1)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetTexture(CLASS_TEX); r.icon:SetSize(18, 18)
     r.icon:SetPoint("LEFT", 0, 0)
+    -- (the name on its own line, as wide as the picks leave; the class and
+    -- where the role came from below it)
+    local nameW = SU_W - 2 * SU_PAD - 26 - (3 * 88 - 4) - 8
     r.name = Text(r, "medium", 13, P.ivory); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 3)
-    r.name:SetWidth(170); r.name:SetWordWrap(false)
+    r.name:SetWidth(nameW); r.name:SetWordWrap(false)
     r.src = Text(r, "regular", 11, P.ash); r.src:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
-    r.src:SetWidth(170); r.src:SetWordWrap(false)
+    r.src:SetWidth(nameW); r.src:SetWordWrap(false)
     r.picks = {}
     for k = 1, 3 do
         local b = RolePick(r)
@@ -2088,11 +2091,12 @@ local function PaintSignUp()
         y = y - SU_ROW
         local cc = UI.CLASS_ICON_COORDS[m.classFile or "UNKNOWN"] or UI.CLASS_ICON_COORDS.UNKNOWN
         r.icon:SetTexCoord(cc[1], cc[2], cc[3], cc[4]); r.icon:SetShown(m.classFile ~= nil)
-        r.name:SetText(_fmt("%s  |cff%s%s|r", Full(m.name), UI.ClassHex(m.classFile or "UNKNOWN"), m.class or "?"))
+        r.name:SetText(Full(m.name))
+        local cls = _fmt("|cff%s%s|r", UI.ClassHex(m.classFile or "UNKNOWN"), m.class or "?")
         if m.role then
-            r.src:SetText(L[SRC_TEXT[m.src or "set"]]); r.src:SetTextColor(P.ash[1], P.ash[2], P.ash[3])
+            r.src:SetText(cls .. " · " .. L[SRC_TEXT[m.src or "set"]]); r.src:SetTextColor(P.ash[1], P.ash[2], P.ash[3])
         else
-            r.src:SetText(L["Not known: pick one"]); r.src:SetTextColor(AMBER[1], AMBER[2], AMBER[3])
+            r.src:SetText(cls .. " · " .. Coloured(L["Not known: pick one"], AMBER))
         end
         local can = MS.ClassRoles(m.classFile)
         local one = #can == 1
@@ -2105,7 +2109,7 @@ local function PaintSignUp()
                 b.Paint(role, m.role == role)
                 b:SetScript("OnClick", function()
                     m.role, m.src = role, "set"
-                    d.warned = nil; d.err:SetText("")
+                    d.err:SetText("")
                     PaintSignUp()
                 end)
             end
@@ -2113,6 +2117,7 @@ local function PaintSignUp()
     end
     for i = #party.members + 1, #d.rows do d.rows[i]:Hide() end
     party.roles, party.unknown = MS.PartyCount(party.members)
+    d.send:SetAlpha(party.roles.NONE > 0 and 0.45 or 1)
     y = y - 8
     d.remember:ClearAllPoints(); d.remember:SetPoint("TOPLEFT", SU_PAD - 4, y)
     d.remember.Set(MS:GetSetting("groupRememberRoles") ~= false)
@@ -2143,7 +2148,7 @@ function UI.OpenSignUpBox(leader, party, g)
     if not (party and party.members and #party.members > 1) then return false end
     signUp = signUp or BuildSignUp()
     local d = signUp
-    d.leader, d.party, d.g, d.warned, d.demo, d.waiting = leader, party, g, nil, nil, nil
+    d.leader, d.party, d.g, d.demo, d.waiting = leader, party, g, nil, nil
     UI.SignUpMode(false)
     d.err:SetText("")
     d.title:SetText(_fmt(L["Sign up for %s"], (g and (g.name or g.dungeon)) or "?"))
@@ -2162,11 +2167,11 @@ end
 function UI.SignUpSend()
     local d = signUp
     if not (d and d.party) then return false end
+    -- (not sent until everyone has a role)
     local missing = {}
     for _, m in ipairs(d.party.members) do if not m.role then missing[#missing + 1] = Full(m.name) end end
-    if #missing > 0 and not d.warned then
-        d.warned = true
-        d.err:SetText(_fmt(L["Pick a role for %s, or press Send again to send their class."], table.concat(missing, ", ")))
+    if #missing > 0 then
+        d.err:SetText(_fmt(L["Pick a role for %s first."], table.concat(missing, ", ")))
         PaintSignUp()
         return false
     end
@@ -2192,6 +2197,7 @@ function UI.SignUpMode(waiting)
     for _, w in ipairs({ d.remember, d.toLabel, d.msgPanel, d.room, d.err }) do w:SetShown(not waiting) end
     d.wait:SetShown(waiting and true or false)
     d.send.Label(waiting and L["We're joining"] or L["Send"], 78)
+    if waiting then d.send:SetAlpha(1) end
     d.cancel.Label(waiting and L["Close"] or L["Cancel"], 78)
 end
 
@@ -2297,7 +2303,8 @@ function UI.SignUpDemo()
     local members = {
         { name = myName, class = okC and myClass or "Warrior", classFile = myFile, role = myRole,
           src = myRole and (#can == 1 and "class" or "mine") or nil, me = true },
-        M("Lumina", "PRIEST"), M("Shadestep", "ROGUE", "DAMAGER", "class"), M("Aldric", "PALADIN", "TANK", "remembered"),
+        M("Lumina-Brightwater", "PRIEST"), M("Shadestep-Ravenshadow", "ROGUE", "DAMAGER", "class"),
+        M("Aldric-Stonehelm", "PALADIN", "TANK", "remembered"),
     }
     local party = { n = #members, leader = true, canInvite = true, members = members }
     party.roles, party.unknown = MS.PartyCount(members)

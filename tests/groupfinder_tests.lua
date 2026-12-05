@@ -783,12 +783,12 @@ do
         MS:SetSetting("groupRoles", nil)
         MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } })
         local d = UI._SignUpBox()
-        check("the box: your friend not known", d.rows[1].src:GetText() == "Not known: pick one", d.rows[1].src:GetText())
+        check("the box: your friend not known", d.rows[1].src:GetText():find("Not known: pick one", 1, true)
+            and d.send:GetAlpha() < 1, d.rows[1].src:GetText())
         d.send:GetScript("OnClick")(d.send)
         check("Send with someone unknown: said, not sent", not sent and d:IsShown() and d.err:GetText():find("Pick a role", 1, true))
         d.send:GetScript("OnClick")(d.send)
-        check("Send again: sent with their class (1 damage, Priest)", sent and sent.msg:find("2 of us (1 damage, Priest)", 1, true),
-            sent and sent.msg)
+        check("Send again: still not sent (every role first)", not sent and d:IsShown() and not d.waiting)
         -- Set as a healer: sent so, and remembered for next time.
         sent = nil
         MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } })
@@ -851,7 +851,11 @@ do
         sent = nil
         SlashCmdList["MYTHICSCOREBOARD"]("demo signup")
         check("demo: the box, four of you", d:IsShown() and d.rows[4]:IsShown() and d.title:GetText():find("Upper Blackrock Spire", 1, true))
-        d.send:GetScript("OnClick")(d.send); d.send:GetScript("OnClick")(d.send)
+        d.send:GetScript("OnClick")(d.send)
+        check("demo: not sent with Lumina's role unknown", not d.waiting and d.err:GetText():find("Lumina Brightwater", 1, true)
+            or d.err:GetText():find("Lumina", 1, true), d.err:GetText())
+        for k = 1, 3 do local b = d.rows[2].picks[k]; if b:IsShown() and b.t:GetText() == "Healer" then b:GetScript("OnClick")(b) end end
+        d.send:GetScript("OnClick")(d.send)
         check("demo: Send prints, sends nothing, remembers nothing; then waits", not sent and d:IsShown() and d.waiting
             and M.printed[#M.printed]:find("A sample, not sent", 1, true) and MS:GetSetting("groupRoles") == nil, M.printed[#M.printed])
         d.send:GetScript("OnClick")(d.send)
