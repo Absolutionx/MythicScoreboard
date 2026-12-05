@@ -2141,10 +2141,10 @@ function MS:GroupJoinTest(arg)
     TP("  Your class: %s, which plays %s", tostring(cfile), table.concat(MS.ClassRoles(cfile), ", "))
     joinTest = { got = {} }
     local C, send = G("C_ChatInfo"), G("SendChatMessage")
-    local okA, errA, okB, errB
+    local okB, errB
     if C and C.SendAddonMessage then
-        okA, errA = pcall(C.SendAddonMessage, JOIN_PREFIX, "T|first", "WHISPER", first)
-        if kept and kept ~= first then okB, errB = pcall(C.SendAddonMessage, JOIN_PREFIX, "T|full", "WHISPER", kept) end
+        -- (to your full name: WoW Forever finds no one by a first name alone)
+        okB, errB = pcall(C.SendAddonMessage, JOIN_PREFIX, "T|full", "WHISPER", kept or first)
     end
     -- (WoW Forever: a whisper to a first name alone finds no one; the full name does)
     local okW = send and pcall(send, TEST_WHISPER, "WHISPER", nil, kept or first)
@@ -2153,12 +2153,8 @@ function MS:GroupJoinTest(arg)
         local t = joinTest
         joinTest = nil
         if not t then return end
-        TP("  Hidden message to %q: %s%s", tostring(first), YesNo(t.got["T|first"]),
-            okA == false and (" (" .. tostring(errA) .. ")") or (t.got["T|first"] and (", from " .. t.got["T|first"]) or ""))
-        if kept and kept ~= first then
-            TP("  Hidden message to %q: %s%s", tostring(kept), YesNo(t.got["T|full"]),
-                okB == false and (" (" .. tostring(errB) .. ")") or (t.got["T|full"] and (", from " .. t.got["T|full"]) or ""))
-        end
+        TP("  Hidden message to %q: %s%s", tostring(kept or first), YesNo(t.got["T|full"]),
+            okB == false and (" (" .. tostring(errB) .. ")") or (t.got["T|full"] and (", from " .. t.got["T|full"]) or ""))
         local w = t.whisper
         TP("  Whisper to yourself: %s%s", YesNo(w), okW and "" or " (not sent)")
         if w then
@@ -2166,7 +2162,7 @@ function MS:GroupJoinTest(arg)
             TP("    that name matches yours: %s", YesNo(SameName(w.sender, kept or first)))
         end
         -- (the ask your group would see, from the hidden message's path: a sample)
-        local from = t.got["T|first"] or t.got["T|full"]
+        local from = t.got["T|full"]
         if from and MS.onJoinAsked then MS.onJoinAsked(from, "Test Leader", nil, true) end
         TP("  For invites: /sb groups test invite, then have anyone invite you.")
     end)
