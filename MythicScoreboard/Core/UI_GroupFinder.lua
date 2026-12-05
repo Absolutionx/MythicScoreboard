@@ -2288,7 +2288,9 @@ function UI.SignUpDemo()
     local mine
     for k, on in pairs(MS:MyRoles()) do if on then mine = (mine == nil) and k or false end end
     mine = mine or nil
-    local myName = (pcall(UnitName, "player")) and UnitName("player") or "You"
+    -- (your name as a real group has it: on WoW Forever, with your surname)
+    local okN, myName = pcall(MS.UnitPlayerName, MS, "player")
+    myName = okN and myName or "You"
     myFile = okC and myFile or "WARRIOR"
     local can = MS.ClassRoles(myFile)
     local myRole = (#can == 1 and can[1]) or mine
