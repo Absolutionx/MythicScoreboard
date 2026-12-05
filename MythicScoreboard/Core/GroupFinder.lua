@@ -2084,8 +2084,9 @@ function MS:JoinTheirGroup()
     local party = self:MyParty()
     if not p or party.n <= 1 then return false end
     local names = {}
-    -- (both of a WoW Forever name's parts, as the game shows them)
-    for _, m in ipairs(party.members) do names[#names + 1] = m.name and MS.DisplayName(m.name) or "?" end
+    -- (both of a WoW Forever name's parts, joined as the game takes them for
+    -- a whisper or an invite: "Jay-Breezy"; a first name alone finds no one)
+    for _, m in ipairs(party.members) do names[#names + 1] = m.name or "?" end
     local send = G("SendChatMessage")
     if send then
         pcall(send, _fmt(L["Please invite: %s"], table.concat(names, ", ")), "WHISPER", nil, p.leader)
@@ -2145,7 +2146,8 @@ function MS:GroupJoinTest(arg)
         okA, errA = pcall(C.SendAddonMessage, JOIN_PREFIX, "T|first", "WHISPER", first)
         if kept and kept ~= first then okB, errB = pcall(C.SendAddonMessage, JOIN_PREFIX, "T|full", "WHISPER", kept) end
     end
-    local okW = send and pcall(send, TEST_WHISPER, "WHISPER", nil, first)
+    -- (WoW Forever: a whisper to a first name alone finds no one; the full name does)
+    local okW = send and pcall(send, TEST_WHISPER, "WHISPER", nil, kept or first)
     TP("  Sent yourself a hidden message and a whisper; results in 4 seconds...")
     C_Timer.After(4, function()
         local t = joinTest
