@@ -2227,7 +2227,7 @@ function UI.JoinNow(real)
     if d and d.demo and not real then
         -- (the demo: what would be sent, and the ask your group would see)
         local names = {}
-        for _, m in ipairs(d.party.members) do names[#names + 1] = m.name or "?" end
+        for _, m in ipairs(d.party.members) do names[#names + 1] = Full(m.name) end
         MS.Say(_fmt(L["A sample, not sent: %s"], _fmt(L["Please invite: %s"], table.concat(names, ", "))))
         MS.Say(_fmt(L["A sample, not sent: %s"], _fmt(L["Joining %s's group: leave the group and accept their invite."], Full(d.leader))))
         d:Hide()

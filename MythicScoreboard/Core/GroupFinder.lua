@@ -2084,9 +2084,8 @@ function MS:JoinTheirGroup()
     local party = self:MyParty()
     if not p or party.n <= 1 then return false end
     local names = {}
-    -- (both of a WoW Forever name's parts, joined as the game takes them for
-    -- a whisper or an invite: "Jay-Breezy"; a first name alone finds no one)
-    for _, m in ipairs(party.members) do names[#names + 1] = m.name or "?" end
+    -- (both of a WoW Forever name's parts, as people write them: "Jay Breezy")
+    for _, m in ipairs(party.members) do names[#names + 1] = m.name and MS.DisplayName(m.name) or "?" end
     local send = G("SendChatMessage")
     if send then
         pcall(send, _fmt(L["Please invite: %s"], table.concat(names, ", ")), "WHISPER", nil, p.leader)
@@ -2167,7 +2166,7 @@ function MS:GroupJoinTest(arg)
     end
     local signUp = self:GroupSignUpMessage(party, { name = "Upper Blackrock Spire" })
     local names = {}
-    for _, m in ipairs(party.members or {}) do names[#names + 1] = m.name or "?" end
+    for _, m in ipairs(party.members or {}) do names[#names + 1] = m.name and MS.DisplayName(m.name) or "?" end
     local invite = _fmt(L["Please invite: %s"], table.concat(names, ", "))
     TP("  The sign-up whisper (%s, %d characters of 255): whispered to you", sample and "a sample group of four" or "your group", #signUp)
     if send then pcall(send, signUp, "WHISPER", nil, kept or first) end
