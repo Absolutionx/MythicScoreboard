@@ -18,7 +18,7 @@ M.Fire("ADDON_LOADED", "MythicScoreboard")
 
 -- Every entry: a name, an npc ID and a model (a few: the npc alone, their
 -- model asked of the game).
-local ASKED = { ["Mopes"] = true, ["King Op"] = true, ["Crimson Hammersmith"] = true }
+local ASKED = { ["Mopes"] = true, ["King Op"] = true, ["Crimson Hammersmith"] = true, ["Black Guard Swordsmith"] = true }
 local n, bad = 0, {}
 for name, ids in pairs(MS.ForeverData.BOSSES) do
     n = n + 1
@@ -39,7 +39,7 @@ for _, d in pairs(MS.ForeverData.DUNGEONS) do
 end
 table.sort(missing)
 check("every dungeon boss has a model, but the two unknown and those asked of the game",
-    table.concat(missing, ", ") == "Crimson Hammersmith, King Op, Lordaeron Captain, Magmatus, Mopes", table.concat(missing, ", "))
+    table.concat(missing, ", ") == "Black Guard Swordsmith, Crimson Hammersmith, King Op, Lordaeron Captain, Magmatus, Mopes", table.concat(missing, ", "))
 check("those asked of the game: their creature known", MS:BossNpcID("Mopes") == 247412 and MS:BossNpcID("King Op") == 261993 and MS:BossNpcID("Crimson Hammersmith") == 11120)
 
 -- Drawn straight away, before anyone's met it.

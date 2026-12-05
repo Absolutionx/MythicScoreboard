@@ -174,7 +174,8 @@ D.DUNGEONS = {
         { "Jarien and Sothos", summon = true, aka = { "Jarien", "Sothos" } }, "Balnazzar",
     }},
     ["Stratholme: Undead"] = { levels = {58, 60}, final = "Baron Rivendare", bosses = {
-        { "Stonespine", rare = true }, "Magistrate Barthilas", "Nerub'enkan", "Baroness Anastari",
+        { "Stonespine", rare = true }, { "Black Guard Swordsmith", summon = true }, "Magistrate Barthilas",
+        "Nerub'enkan", "Baroness Anastari",
         "Maleki the Pallid", "Ramstein the Gorger", "Baron Rivendare",
     }},
     -- WoW Forever's own dungeons (sources above).

@@ -221,6 +221,7 @@ MS.ForeverData.BOSSES = {
     ["Sothos"]                 = { npc = 16102, display = 16003 },
 
     -- Stratholme: Undead
+    ["Black Guard Swordsmith"] = { npc = 11121 },      -- (its model: asked of the game)
     ["Stonespine"]           = { npc = 10809, display = 7856 },
     ["Magistrate Barthilas"] = { npc = 10435, display = 10433 },
     ["Nerub'enkan"]          = { npc = 10437, display = 9793 },
