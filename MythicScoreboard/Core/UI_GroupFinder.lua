@@ -1974,18 +1974,16 @@ local SRC_TEXT = { mine = LK("Your pick"), game = LK("From the game"), remembere
                    class = LK("Only role for the class"), set = LK("Set by you") }
 local signUp
 
--- A role to pick: its icon and name; picked, in the role's colour.
+-- A role to pick: its icon and name; picked, outlined in the role's colour.
 local function RolePick(parent)
     local b = Box(Btn(parent), true)
     b:SetSize(84, 24)
-    b.tint = Solid(b, "BORDER", 1, 1, 1, 1, 0); b.tint:SetPoint("TOPLEFT", 1, -1); b.tint:SetPoint("BOTTOMRIGHT", -1, 1)
     b.ring = Outline(b, P.bronze, 1, "OVERLAY", 1)
     b.icon = RoleIcon(b, 14); b.icon:SetPoint("LEFT", 6, 0)
     b.t = Text(b, "medium", 12, P.ash); b.t:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
     function b.Paint(role, on)
         SetRole(b.icon, role); b.t:SetText(L[ROLE_LABELS[role]])
         local c = ROLE_TINT[role]
-        b.tint:SetColorTexture(c[1], c[2], c[3], on and 0.28 or 0)
         b.ring:SetColor(c, on and 1 or 0)
         local tc = on and P.ivory or P.ash
         b.t:SetTextColor(tc[1], tc[2], tc[3])
