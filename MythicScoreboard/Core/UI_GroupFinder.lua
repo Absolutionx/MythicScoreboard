@@ -1823,6 +1823,7 @@ function MS:GroupsCommand(arg)
     if place then MS:GroupWhereCheck(place) return end
     if arg == "trace" then MS:GroupTrace() return end
     if arg == "listeners" then MS:GroupListeners() return end
+    if arg == "test" or arg == "test invite" then MS:GroupJoinTest(arg:match("invite")) return end
     if arg == "listeners all" then MS:AllListeners() return end
     if arg == "test" then
         MS:GroupRequestTests()
@@ -2280,7 +2281,7 @@ function UI.OpenJoinAsk(from, leader, demo, guid)
     d:Show(); d:Raise()
     return true
 end
-MS.onJoinAsked = function(from, leader, guid) UI.OpenJoinAsk(from, leader, nil, guid) end
+MS.onJoinAsked = function(from, leader, guid, demo) UI.OpenJoinAsk(from, leader, demo, guid) end
 UI._JoinAsk = function() return joinAsk end      -- (for tests)
 -- /sb demo signup: the box with a made-up group of four (you, a Priest
 -- whose role isn't known, a Rogue, a Paladin remembered as a tank) for a

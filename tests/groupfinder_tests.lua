@@ -1255,5 +1255,34 @@ local dump = MS:GroupFinderDump()
 check("dump: functions and a listing's shape", #dump.funcs >= 4 and dump.results == 5 and type(dump.info) == "table")
 check("dump saved for /reload", MythicScoreboardAccountDB.groupDump == dump)
 
+-- /sb groups test: the pieces tried; a hidden message and a whisper to
+-- yourself come back (here, played back by hand), and the ask is shown.
+do
+    local out = {}
+    local print0 = print
+    print = function(x) out[#out + 1] = tostring(x) end
+    local sam0 = C_ChatInfo.SendAddonMessage
+    local back = {}
+    C_ChatInfo.SendAddonMessage = function(pre, msg, ch, to) back[#back + 1] = { pre, msg, ch, to } end
+    SlashCmdList["MYTHICSCOREBOARD"]("groups test")
+    for _, m in ipairs(back) do M.Fire("CHAT_MSG_ADDON", m[1], m[2], "WHISPER", "Me-Self") end
+    M.Fire("CHAT_MSG_WHISPER", "MythicScoreboard test whisper (ignore)", "Me-Self", nil, nil, nil, nil, nil, nil, nil, nil, nil, "Player-1-ME")
+    M.RunTimers(2)
+    local all = table.concat(out, "\n")
+    check("test: the game's functions listed", all:find("AcceptGroup", 1, true) and all:find("LeaveParty", 1, true), all:sub(1, 200))
+    check("test: the hidden message came back", all:find("Hidden message to .-yes") ~= nil, all)
+    check("test: the whisper, with its player ID", all:find("Player-1-ME", 1, true) ~= nil)
+    check("test: the ask shown, as a sample", UI._JoinAsk():IsShown() and UI._JoinAsk().demo)
+    UI._JoinAsk():Hide()
+    -- /sb groups test invite: the next invite's details shown.
+    out = {}
+    SlashCmdList["MYTHICSCOREBOARD"]("groups test invite")
+    M.Fire("PARTY_INVITE_REQUEST", "Chew", nil, nil, nil, nil, nil, false, "Player-1-CHEW")
+    all = table.concat(out, "\n")
+    check("test invite: each detail, the player ID marked", all:find("8: Player-1-CHEW", 1, true) and all:find("a player ID", 1, true), all)
+    print = print0
+    C_ChatInfo.SendAddonMessage = sam0
+end
+
 io.stdout:write("forever: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

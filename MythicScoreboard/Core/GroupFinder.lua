@@ -2109,6 +2109,67 @@ function MS:LeaveToJoin(leader, guid)
     return true
 end
 
+-- ── /sb groups test: the joining pieces, tried for real ───────────────────
+-- On your own: which of the game's functions are there, how your name comes
+-- back, and whether a hidden message and a whisper to yourself arrive (with
+-- the sender's player ID). /sb groups test invite: the next invite anyone
+-- sends you in 10 minutes is shown, detail by detail (not accepted).
+local joinTest                               -- { got = {}, whisper = }
+local TEST_WHISPER = "MythicScoreboard test whisper (ignore)"
+local function TP(fmt, ...) print("|cffd4a85aMS|r " .. _fmt(fmt, ...)) end
+local function YesNo(v) return v and "|cff40ff40yes|r" or "|cffff4040no|r" end
+function MS:GroupJoinTest(arg)
+    if arg == "invite" then
+        self._inviteProbe = GetTime() + 600
+        TP("Watching the next invite for 10 minutes: have anyone invite you. Its details are shown here; it isn't accepted.")
+        return
+    end
+    TP("Joining test:")
+    for _, path in ipairs({ "C_PartyInfo.LeaveParty", "LeaveParty", "AcceptGroup", "StaticPopup_Hide",
+                            "C_ChatInfo.SendAddonMessage", "C_ChatInfo.RegisterAddonMessagePrefix",
+                            "SendChatMessage", "UnitGroupRolesAssigned", "GetLFGRoles", "UnitClass" }) do
+        local t, field = path:match("^(.-)%.(.+)$")
+        local v = t and G(t) and G(t)[field] or (not t and G(path))
+        TP("  %s: %s", path, YesNo(type(v) == "function"))
+    end
+    local first, second = UnitName("player")
+    local kept = self:UnitPlayerName("player")
+    TP("  Your name: the game gives %q and %q; kept as %q, shown as %q", tostring(first), tostring(second),
+        tostring(kept), tostring(kept and MS.DisplayName(kept)))
+    local _, cfile = UnitClass("player")
+    TP("  Your class: %s, which plays %s", tostring(cfile), table.concat(MS.ClassRoles(cfile), ", "))
+    joinTest = { got = {} }
+    local C, send = G("C_ChatInfo"), G("SendChatMessage")
+    local okA, errA, okB, errB
+    if C and C.SendAddonMessage then
+        okA, errA = pcall(C.SendAddonMessage, JOIN_PREFIX, "T|first", "WHISPER", first)
+        if kept and kept ~= first then okB, errB = pcall(C.SendAddonMessage, JOIN_PREFIX, "T|full", "WHISPER", kept) end
+    end
+    local okW = send and pcall(send, TEST_WHISPER, "WHISPER", nil, first)
+    TP("  Sent yourself a hidden message and a whisper; results in 4 seconds...")
+    C_Timer.After(4, function()
+        local t = joinTest
+        joinTest = nil
+        if not t then return end
+        TP("  Hidden message to %q: %s%s", tostring(first), YesNo(t.got["T|first"]),
+            okA == false and (" (" .. tostring(errA) .. ")") or (t.got["T|first"] and (", from " .. t.got["T|first"]) or ""))
+        if kept and kept ~= first then
+            TP("  Hidden message to %q: %s%s", tostring(kept), YesNo(t.got["T|full"]),
+                okB == false and (" (" .. tostring(errB) .. ")") or (t.got["T|full"] and (", from " .. t.got["T|full"]) or ""))
+        end
+        local w = t.whisper
+        TP("  Whisper to yourself: %s%s", YesNo(w), okW and "" or " (not sent)")
+        if w then
+            TP("    from %q; its player ID: %s (%s)", tostring(w.sender), YesNo(w.guid), tostring(w.guid))
+            TP("    that name matches yours: %s", YesNo(SameName(w.sender, kept or first)))
+        end
+        -- (the ask your group would see, from the hidden message's path: a sample)
+        local from = t.got["T|first"] or t.got["T|full"]
+        if from and MS.onJoinAsked then MS.onJoinAsked(from, "Test Leader", nil, true) end
+        TP("  For invites: /sb groups test invite, then have anyone invite you.")
+    end)
+end
+
 local watch = CreateFrame("Frame")
 watchFrame = watch
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
@@ -2132,6 +2193,7 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
         local guid = select(10, ...)
         if MS:MyListing() then MS:AddGroupRequest("whisper", a2, a1, guid) end
         -- (the leader you signed up with, answering: the We're joining box)
+        if joinTest and a1 == TEST_WHISPER then joinTest.whisper = { sender = a2, guid = guid }; return end
         local p = MS:PendingJoin(a2)
         if p then
             if type(guid) == "string" and guid:find("^Player%-") then p.guid = guid end
@@ -2145,6 +2207,7 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
         local sender = select(2, ...)
         if a1 ~= JOIN_PREFIX or type(a2) ~= "string" or type(sender) ~= "string" then return end
         if MS.IsSecret and (MS.IsSecret(a2) or MS.IsSecret(sender)) then return end
+        if joinTest and a2:find("^T|") then joinTest.got[a2] = sender; return end
         local leader, guid = a2:match("^J|([^|]+)|?(.*)$")
         if leader and not SameName(sender, MS:UnitPlayerName("player")) and MS.onJoinAsked then
             MS.onJoinAsked(sender, leader, guid ~= "" and guid or nil)
@@ -2152,6 +2215,18 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
     elseif event == "PARTY_INVITE_REQUEST" then
         -- (from the leader you're joining: accepted)
         local inviter = InviterGUID(a1, a2, ...)
+        if MS._inviteProbe and GetTime() < MS._inviteProbe then
+            -- (/sb groups test invite: its details, as they came)
+            MS._inviteProbe = nil
+            local all = { a1, a2, ... }
+            TP("Invite details:")
+            for i = 1, select("#", a1, a2, ...) do
+                local v = all[i]
+                local note = (type(v) == "string" and v:find("^Player%-")) and "  <- a player ID" or ""
+                TP("  %d: %s (%s)%s", i, tostring(v), type(v), note)
+            end
+            TP("  read as the inviter's player ID: %s", tostring(inviter))
+        end
         if MS:AcceptsInviteFrom(a1, inviter) then
             local accept, hide = G("AcceptGroup"), G("StaticPopup_Hide")
             if accept and pcall(accept) then
