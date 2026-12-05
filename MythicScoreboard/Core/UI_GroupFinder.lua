@@ -1959,3 +1959,209 @@ end)
 for _, ev in ipairs({ "PLAYER_LOGIN", "UPDATE_BINDINGS" }) do pcall(keyOwner.RegisterEvent, keyOwner, ev) end
 MS:OnSettingChanged("groupKey", function() UI.UpdateGroupKey(true) end)
 MS:OnSettingChanged("groupButton", function() UI.UpdateGroupButton() end)
+
+-- ── The sign-up box ────────────────────────────────────────────────────────
+-- Sign up in a group of your own (you its leader): before the whisper goes,
+-- a box with each of you and the roles your class can play, filled from
+-- what's known (your pick, the game's tank or healer, a role remembered,
+-- the only one the class plays). You set the rest, see the whisper and
+-- whether it fits their open spots, and Send. Roles set are remembered by
+-- name (Remember these roles). Someone still unknown at Send: said once;
+-- Send again sends their class.
+local SU_W, SU_ROW, SU_PAD = 460, 40, 16
+local ROLE_TINT = { TANK = { 0.35, 0.55, 0.85 }, HEALER = { 0.42, 0.72, 0.38 }, DAMAGER = { 0.85, 0.35, 0.30 } }
+local SRC_TEXT = { mine = LK("Your pick"), game = LK("From the game"), remembered = LK("Remembered"),
+                   class = LK("Only role for the class"), set = LK("Set by you") }
+local signUp
+
+-- A role to pick: its icon and name; picked, in the role's colour.
+local function RolePick(parent)
+    local b = Box(Btn(parent), true)
+    b:SetSize(84, 24)
+    b.tint = Solid(b, "BORDER", 1, 1, 1, 1, 0); b.tint:SetPoint("TOPLEFT", 1, -1); b.tint:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.ring = Outline(b, P.bronze, 1, "OVERLAY", 1)
+    b.icon = RoleIcon(b, 14); b.icon:SetPoint("LEFT", 6, 0)
+    b.t = Text(b, "medium", 12, P.ash); b.t:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+    function b.Paint(role, on)
+        SetRole(b.icon, role); b.t:SetText(L[ROLE_LABELS[role]])
+        local c = ROLE_TINT[role]
+        b.tint:SetColorTexture(c[1], c[2], c[3], on and 0.28 or 0)
+        b.ring:SetColor(c, on and 1 or 0)
+        local tc = on and P.ivory or P.ash
+        b.t:SetTextColor(tc[1], tc[2], tc[3])
+        b.icon:SetDesaturated(not on)
+    end
+    return b
+end
+
+local function OpenWords(g)
+    local n, out = { TANK = 0, HEALER = 0, DAMAGER = 0 }, {}
+    for _, r in ipairs(g and g.open or {}) do if n[r] then n[r] = n[r] + 1 end end
+    for _, r in ipairs(ROLES) do
+        if n[r] == 1 then out[#out + 1] = L[ROLE_LABELS[r]]
+        elseif n[r] > 1 then out[#out + 1] = _fmt("%s ×%d", L[ROLE_LABELS[r]], n[r]) end
+    end
+    return table.concat(out, ", ")
+end
+
+local function BuildSignUp()
+    local d = CreateFrame("Frame", "MythicScoreboardSignUp", UIParent)
+    d:SetFrameStrata("FULLSCREEN_DIALOG"); d:SetToplevel(true)
+    d:SetWidth(SU_W)
+    d:EnableMouse(true); d:SetMovable(true); d:SetClampedToScreen(true)
+    d:RegisterForDrag("LeftButton")
+    d:SetScript("OnDragStart", d.StartMoving)
+    d:SetScript("OnDragStop", d.StopMovingOrSizing)
+    UI.BuildChrome(d, 40)
+    tinsert(UISpecialFrames, "MythicScoreboardSignUp")
+    d.title = Text(d, "title", 16, P.bronzeHi); d.title:SetPoint("TOPLEFT", SU_PAD, -14)
+    d.title:SetPoint("RIGHT", -SU_PAD, 0); d.title:SetWordWrap(false)
+    d.sub = Text(d, "regular", 12, P.ash); d.sub:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -4)
+    d.sub:SetPoint("RIGHT", -SU_PAD, 0); d.sub:SetWordWrap(false)
+    d.rows = {}
+    d.remember = CheckRow(d, SU_W - 2 * SU_PAD)
+    d.remember.label:SetText(L["Remember these roles"])
+    d.remember:SetScript("OnClick", function(self)
+        self.Set(not self.on)
+        MS:SetSetting("groupRememberRoles", self.on)
+    end)
+    d.toLabel = Text(d, "regular", 11, P.ash)
+    d.msgPanel = Panel(d)
+    d.msg = Text(d.msgPanel, "regular", 12, P.ivory); d.msg:SetWordWrap(true)
+    d.msg:SetPoint("TOPLEFT", 8, -6); d.msg:SetPoint("RIGHT", -8, 0)
+    d.room = Text(d, "medium", 12, P.ash)
+    d.err = Text(d, "regular", 12, RED); d.err:SetWordWrap(true); d.err:SetWidth(SU_W - 2 * SU_PAD)
+    d.send = Button(d, L["Send"], true)
+    d.cancel = Button(d, L["Cancel"])
+    d.send:SetPoint("BOTTOMRIGHT", -SU_PAD, 14)
+    d.cancel:SetPoint("RIGHT", d.send, "LEFT", -8, 0)
+    d.cancel:SetScript("OnClick", function() d:Hide() end)
+    d.send:SetScript("OnClick", function() UI.SignUpSend() end)
+    return d
+end
+
+local function SignUpRow(d, i)
+    local r = d.rows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, d)
+    r:SetSize(SU_W - 2 * SU_PAD, SU_ROW)
+    r.line = Solid(r, "ARTWORK", 0, P.line[1], P.line[2], P.line[3], 1)
+    r.line:SetPoint("TOPLEFT"); r.line:SetPoint("TOPRIGHT"); r.line:SetHeight(1)
+    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetTexture(CLASS_TEX); r.icon:SetSize(18, 18)
+    r.icon:SetPoint("LEFT", 0, 0)
+    r.name = Text(r, "medium", 13, P.ivory); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 3)
+    r.name:SetWidth(170); r.name:SetWordWrap(false)
+    r.src = Text(r, "regular", 11, P.ash); r.src:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
+    r.src:SetWidth(170); r.src:SetWordWrap(false)
+    r.picks = {}
+    for k = 1, 3 do
+        local b = RolePick(r)
+        b:SetPoint("RIGHT", -(3 - k) * 88, 0)
+        r.picks[k] = b
+    end
+    r.fixed = Text(r, "medium", 12, P.ivory, "RIGHT"); r.fixed:SetPoint("RIGHT", -8, 0)
+    r.fixedIcon = RoleIcon(r, 14); r.fixedIcon:SetPoint("RIGHT", r.fixed, "LEFT", -4, 0)
+    d.rows[i] = r
+    return r
+end
+
+-- Paints the box from its party: the rows, the whisper, the room line.
+local function PaintSignUp()
+    local d = signUp
+    local party, g = d.party, d.g
+    local y = -56
+    for i, m in ipairs(party.members) do
+        local r = SignUpRow(d, i)
+        r:ClearAllPoints(); r:SetPoint("TOPLEFT", SU_PAD, y); r:Show()
+        y = y - SU_ROW
+        local cc = UI.CLASS_ICON_COORDS[m.classFile or "UNKNOWN"] or UI.CLASS_ICON_COORDS.UNKNOWN
+        r.icon:SetTexCoord(cc[1], cc[2], cc[3], cc[4]); r.icon:SetShown(m.classFile ~= nil)
+        r.name:SetText(_fmt("%s  |cff%s%s|r", Short(m.name), UI.ClassHex(m.classFile or "UNKNOWN"), m.class or "?"))
+        if m.role then
+            r.src:SetText(L[SRC_TEXT[m.src or "set"]]); r.src:SetTextColor(P.ash[1], P.ash[2], P.ash[3])
+        else
+            r.src:SetText(L["Not known: pick one"]); r.src:SetTextColor(AMBER[1], AMBER[2], AMBER[3])
+        end
+        local can = MS.ClassRoles(m.classFile)
+        local one = #can == 1
+        r.fixed:SetShown(one); r.fixedIcon:SetShown(one)
+        if one then r.fixed:SetText(L[ROLE_LABELS[can[1]]]); SetRole(r.fixedIcon, can[1]) end
+        for k = 1, 3 do
+            local b, role = r.picks[k], can[k - (3 - #can)]
+            b:SetShown(not one and role ~= nil)
+            if role and not one then
+                b.Paint(role, m.role == role)
+                b:SetScript("OnClick", function()
+                    m.role, m.src = role, "set"
+                    d.warned = nil; d.err:SetText("")
+                    PaintSignUp()
+                end)
+            end
+        end
+    end
+    for i = #party.members + 1, #d.rows do d.rows[i]:Hide() end
+    party.roles, party.unknown = MS.PartyCount(party.members)
+    y = y - 8
+    d.remember:ClearAllPoints(); d.remember:SetPoint("TOPLEFT", SU_PAD - 4, y)
+    d.remember.Set(MS:GetSetting("groupRememberRoles") ~= false)
+    y = y - 30
+    d.toLabel:ClearAllPoints(); d.toLabel:SetPoint("TOPLEFT", SU_PAD, y)
+    d.toLabel:SetText(_fmt(L["Whisper to %s"], Short(d.leader)))
+    y = y - 16
+    d.msg:SetText(MS:GroupSignUpMessage(party, g))
+    local mh = _ceil((d.msg:GetStringHeight() or 14) + 12)
+    d.msgPanel:ClearAllPoints(); d.msgPanel:SetPoint("TOPLEFT", SU_PAD, y); d.msgPanel:SetSize(SU_W - 2 * SU_PAD, mh)
+    y = y - mh - 8
+    d.room:ClearAllPoints(); d.room:SetPoint("TOPLEFT", SU_PAD, y)
+    if g and g.open and #g.open > 0 then
+        local fits = MS._GroupRoomFor(g, party)
+        d.room:SetText(fits and L["Fits their open spots"] or L["No room for these roles"])
+        local c = fits and FIT_COL.fits or AMBER
+        d.room:SetTextColor(c[1], c[2], c[3]); d.room:Show()
+        y = y - 18
+    else
+        d.room:Hide()
+    end
+    d.err:ClearAllPoints(); d.err:SetPoint("TOPLEFT", SU_PAD, y)
+    if (d.err:GetText() or "") ~= "" then y = y - _ceil((d.err:GetStringHeight() or 14) + 4) end
+    d:SetHeight(-y + 50)
+end
+
+function UI.OpenSignUpBox(leader, party, g)
+    if not (party and party.members and #party.members > 1) then return false end
+    signUp = signUp or BuildSignUp()
+    local d = signUp
+    d.leader, d.party, d.g, d.warned = leader, party, g, nil
+    d.err:SetText("")
+    d.title:SetText(_fmt(L["Sign up for %s"], (g and (g.name or g.dungeon)) or "?"))
+    local open = OpenWords(g)
+    d.sub:SetText(open ~= "" and _fmt(L["Leader: %s · Open: %s"], Short(leader), open) or _fmt(L["Leader: %s"], Short(leader)))
+    PaintSignUp()
+    d:ClearAllPoints()
+    if frame and frame:IsShown() then d:SetPoint("CENTER", frame, "CENTER", 0, 20)
+    else d:SetPoint("CENTER", UIParent, "CENTER", 0, 80) end
+    d:Show(); d:Raise()
+    return true
+end
+
+-- Send: someone unknown is said once; then the whisper goes (their class
+-- for the unknown), and the roles set are remembered.
+function UI.SignUpSend()
+    local d = signUp
+    if not (d and d.party) then return false end
+    local missing = {}
+    for _, m in ipairs(d.party.members) do if not m.role then missing[#missing + 1] = Short(m.name) end end
+    if #missing > 0 and not d.warned then
+        d.warned = true
+        d.err:SetText(_fmt(L["Pick a role for %s, or press Send again to send their class."], table.concat(missing, ", ")))
+        PaintSignUp()
+        return false
+    end
+    if MS:GetSetting("groupRememberRoles") ~= false then MS:RememberRoles(d.party.members) end
+    d.party.roles, d.party.unknown = MS.PartyCount(d.party.members)
+    local ok = MS:GroupSignUpSend(d.leader, d.party, d.g)
+    d:Hide()
+    return ok
+end
+UI._SignUpBox = function() return signUp end      -- (for tests)
+MS.signUpBox = UI.OpenSignUpBox                    -- (Sign up in a group of your own opens it)

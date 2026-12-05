@@ -556,6 +556,60 @@ end
 -- it's what anyone who hasn't picked a role in its own group finder has (a
 -- healer friend came out as "damage").
 local ROLE_KEYS = { TANK = true, HEALER = true, DAMAGER = true }
+
+-- The roles each class can play (WoW Forever: the nine classic classes). A
+-- class not here (none known) may play any.
+local CLASS_ROLES = {
+    WARRIOR = { "TANK", "DAMAGER" },
+    PALADIN = { "TANK", "HEALER", "DAMAGER" },
+    DRUID   = { "TANK", "HEALER", "DAMAGER" },
+    PRIEST  = { "HEALER", "DAMAGER" },
+    SHAMAN  = { "HEALER", "DAMAGER" },
+    ROGUE   = { "DAMAGER" }, MAGE = { "DAMAGER" }, WARLOCK = { "DAMAGER" }, HUNTER = { "DAMAGER" },
+}
+local ALL_ROLES = { "TANK", "HEALER", "DAMAGER" }
+function MS.ClassRoles(classFile) return CLASS_ROLES[classFile or ""] or ALL_ROLES end
+local function CanPlay(classFile, role)
+    for _, r in ipairs(MS.ClassRoles(classFile)) do if r == role then return true end end
+    return false
+end
+
+-- Roles you set for others in the sign-up box (and yours), remembered by
+-- name: { [name] = role } (a setting, the account's).
+function MS:RememberedRole(name)
+    local t = name and self:GetSetting("groupRoles")
+    return type(t) == "table" and ROLE_KEYS[t[name] or ""] and t[name] or nil
+end
+function MS:RememberRoles(members)
+    local t = self:GetSetting("groupRoles")
+    t = type(t) == "table" and t or {}
+    for _, m in ipairs(members) do
+        if m.name and m.role and m.src ~= "class" then t[m.name] = m.role end
+    end
+    self:SetSetting("groupRoles", t)
+end
+
+-- Counts a party's roles (unknown ones as NONE) and lists the classes of
+-- those whose role isn't known, from its members.
+function MS.PartyCount(members)
+    local roles, unknown = { TANK = 0, HEALER = 0, DAMAGER = 0, NONE = 0 }, {}
+    for _, m in ipairs(members) do
+        local r = ROLE_KEYS[m.role or ""] and m.role or "NONE"
+        roles[r] = roles[r] + 1
+        if r == "NONE" then unknown[#unknown + 1] = m.class or "?" end
+    end
+    return roles, unknown
+end
+
+-- How many of you there are, whether you lead (or may invite), and each of
+-- you: { unit, name, class, classFile, role (or nil, not known), src }.
+-- src, where the role came from: "mine" (the one role you picked), "game"
+-- (a tank or healer as the game has it), "remembered" (set in the sign-up
+-- box before), "class" (the only role the class plays). The game's
+-- "damage" isn't taken as known: on WoW Forever it's what anyone who hasn't
+-- picked a role in its own group finder has (a healer friend came out as
+-- "damage"). Also roles (counted, unknown ones as NONE) and unknown (their
+-- classes). On your own: n = 1.
 function MS:MyParty()
     local inGroup = G("IsInGroup")
     local n = (inGroup and inGroup() and GetNumGroupMembers and GetNumGroupMembers()) or 0
@@ -564,45 +618,65 @@ function MS:MyParty()
     local leader = isLeader and isLeader("player") and true or false
     local inRaid, assist = G("IsInRaid"), G("UnitIsGroupAssistant")
     local canInvite = leader or (inRaid and inRaid() and assist and assist("player") and true) or false
-    local roles = { TANK = 0, HEALER = 0, DAMAGER = 0, NONE = 0 }
-    local unknown = {}                       -- classes of those whose role isn't known
-    local getRole, getClass = G("UnitGroupRolesAssigned"), G("UnitClass")
+    local getRole, getClass, isUnit = G("UnitGroupRolesAssigned"), G("UnitClass"), G("UnitIsUnit")
     local raid = inRaid and inRaid()
+    local members = {}
     for i = 1, n do
         local unit = raid and ("raid" .. i) or (i == n and "player" or ("party" .. i))
-        local isMe = unit == "player" or (raid and G("UnitIsUnit") and G("UnitIsUnit")(unit, "player"))
-        local r
+        local isMe = unit == "player" or (raid and isUnit and isUnit(unit, "player")) or false
+        local okC, cname, cfile = pcall(getClass or error, unit)
+        cname, cfile = okC and R(cname) or nil, okC and R(cfile) or nil
+        local okN, name = pcall(self.UnitPlayerName, self, unit)
+        name = okN and name or nil
+        local game = getRole and R(getRole(unit))
+        local r, src
         if isMe then
-            -- (yours, from the roles you picked, if only one; else the game's)
             local mine, one = self:MyRoles(), nil
             for k, on in pairs(mine) do if on then one = (one == nil) and k or false end end
-            r = one or (getRole and R(getRole(unit)))
-            if r == "DAMAGER" and not one then r = nil end
-        else
-            r = getRole and R(getRole(unit))
-            if r == "DAMAGER" then r = nil end
+            if one and CanPlay(cfile, one) then r, src = one, "mine" end
         end
-        r = ROLE_KEYS[r or ""] and r or "NONE"
-        roles[r] = roles[r] + 1
-        if r == "NONE" then
-            local okC, cname = pcall(getClass or error, unit)
-            unknown[#unknown + 1] = okC and R(cname) or "?"
+        if not r and (game == "TANK" or game == "HEALER") and CanPlay(cfile, game) then r, src = game, "game" end
+        if not r then
+            local m = self:RememberedRole(name)
+            if m and CanPlay(cfile, m) then r, src = m, "remembered" end
         end
+        if not r then
+            local can = MS.ClassRoles(cfile)
+            if #can == 1 then r, src = can[1], "class" end
+        end
+        members[#members + 1] = { unit = unit, name = name, class = cname or "?", classFile = cfile,
+                                  role = r, src = src, me = isMe }
     end
-    return { n = n, leader = leader, canInvite = canInvite, roles = roles, unknown = unknown }
+    local roles, unknown = MS.PartyCount(members)
+    return { n = n, leader = leader, canInvite = canInvite, roles = roles, unknown = unknown, members = members }
 end
 
 -- Whether a group has room for all of you: a slot for each role you know,
--- and enough left over for the rest.
+-- and for each of the rest one they can play (those with fewest choices
+-- first).
 local function RoomFor(g, party)
     local open = { TANK = 0, HEALER = 0, DAMAGER = 0 }
     for _, r in ipairs(g.open or {}) do open[r] = (open[r] or 0) + 1 end
-    local spare = 0
     for r in pairs(ROLE_KEYS) do
         if party.roles[r] > open[r] then return false end
-        spare = spare + open[r] - party.roles[r]
+        open[r] = open[r] - party.roles[r]
     end
-    return spare >= party.roles.NONE
+    local rest = {}
+    if party.members then
+        for _, m in ipairs(party.members) do
+            if not ROLE_KEYS[m.role or ""] then rest[#rest + 1] = MS.ClassRoles(m.classFile) end
+        end
+    else
+        for _ = 1, party.roles.NONE or 0 do rest[#rest + 1] = ALL_ROLES end
+    end
+    table.sort(rest, function(a, b) return #a < #b end)
+    for _, can in ipairs(rest) do
+        local best
+        for _, r in ipairs(can) do if open[r] > 0 and (not best or open[r] > open[best]) then best = r end end
+        if not best then return false end
+        open[best] = open[best] - 1
+    end
+    return true
 end
 MS._GroupRoomFor = RoomFor                 -- (for tests)
 
@@ -1182,7 +1256,7 @@ end
 -- (a whisper) whether there's room for you all; and only a leader (or a
 -- raid assistant) invites. g: the listing, for its dungeon and room.
 local function Party(name) local P = G("C_PartyInfo"); return (P and P[name]) or G(name) end
-function MS:GroupFinderSignUp(leader, solo, g)
+function MS:GroupFinderSignUp(leader, solo, g, direct)
     if not leader then return false end
     local party = self:MyParty()
     if party.n > 1 then
@@ -1201,20 +1275,11 @@ function MS:GroupFinderSignUp(leader, solo, g)
                 MS.Say(_fmt(L["No room there for all %d of you."], party.n))
                 return false
             end
-            local words, r = {}, party.roles
-            if r.TANK > 0 then words[#words + 1] = MS.Plural(r.TANK, "%d tank", "%d tanks") end
-            if r.HEALER > 0 then words[#words + 1] = MS.Plural(r.HEALER, "%d healer", "%d healers") end
-            if r.DAMAGER > 0 then words[#words + 1] = MS.Plural(r.DAMAGER, "%d damage", "%d damage") end
-            -- (anyone whose role isn't known: their class, for the leader to judge)
-            for _, cname in ipairs(party.unknown or {}) do words[#words + 1] = cname end
-            local msg = _fmt(L["Hi! There are %d of us (%s). Room for us in %s?"], party.n,
-                #words > 0 and table.concat(words, ", ") or "?", (g and (g.name or g.dungeon)) or "your group")
-            local send = G("SendChatMessage")
-            if send and pcall(send, msg, "WHISPER", nil, leader) then
-                MS.Say(_fmt(L["Asked %s if there's room for your group."], leader))
+            -- (the sign-up box first, to check everyone's role; sent from there)
+            if not direct and MS.signUpBox and MS.signUpBox(leader, party, g) then
                 return true
             end
-            return false
+            return self:GroupSignUpSend(leader, party, g)
         end
     end
     local fn = Party(solo and "InviteUnit" or "RequestInviteFromUnit")
@@ -1224,6 +1289,26 @@ function MS:GroupFinderSignUp(leader, solo, g)
     end
     MS:OpenGameGroupFinder()
     MS.Say(L["Sign up in the game's Looking For Group window for now."])
+    return false
+end
+
+-- The whisper asking a group's leader about room for your party: how many
+-- of you, the roles known, and the classes of the rest.
+function MS:GroupSignUpMessage(party, g)
+    local words, r = {}, party.roles
+    if r.TANK > 0 then words[#words + 1] = MS.Plural(r.TANK, "%d tank", "%d tanks") end
+    if r.HEALER > 0 then words[#words + 1] = MS.Plural(r.HEALER, "%d healer", "%d healers") end
+    if r.DAMAGER > 0 then words[#words + 1] = MS.Plural(r.DAMAGER, "%d damage", "%d damage") end
+    for _, cname in ipairs(party.unknown or {}) do words[#words + 1] = cname end
+    return _fmt(L["Hi! There are %d of us (%s). Room for us in %s?"], party.n,
+        #words > 0 and table.concat(words, ", ") or "?", (g and (g.name or g.dungeon)) or "your group")
+end
+function MS:GroupSignUpSend(leader, party, g)
+    local send = G("SendChatMessage")
+    if send and pcall(send, self:GroupSignUpMessage(party, g), "WHISPER", nil, leader) then
+        MS.Say(_fmt(L["Asked %s if there's room for your group."], leader))
+        return true
+    end
     return false
 end
 

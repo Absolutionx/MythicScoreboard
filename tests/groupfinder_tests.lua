@@ -717,6 +717,9 @@ do
     local roles = { player = "DAMAGER", party1 = "TANK", party2 = "HEALER" }
     local roles0 = rawget(_G, "UnitGroupRolesAssigned")
     rawset(_G, "UnitGroupRolesAssigned", function(u) return roles[u] or "NONE" end)
+    local classes = { player = "ROGUE", party1 = "WARRIOR", party2 = "PRIEST" }
+    local cls00 = rawget(_G, "UnitClass")
+    rawset(_G, "UnitClass", function(u) local c = classes[u]; if c then return c:sub(1, 1) .. c:sub(2):lower(), c end return cls00(u) end)
     local p = MS:MyParty()
     check("your group: three of you, a tank, a healer, a damage", p.n == 3 and p.roles.TANK == 1 and p.roles.HEALER == 1
         and p.roles.DAMAGER == 1 and not p.leader, p.n)
@@ -738,7 +741,20 @@ do
     check("in a group, not its leader: no invite", not invited and M.printed[#M.printed]:find("leader can invite", 1, true))
     -- The leader: asks the other leader about room for you all, in a whisper.
     lead = true
-    check("the leader: signs up", MS:GroupFinderSignUp("Corvan", false, g))
+    check("the leader: signs up (the sign-up box opens; nothing sent yet)", MS:GroupFinderSignUp("Corvan", false, g)
+        and UI._SignUpBox() and UI._SignUpBox():IsShown() and not sent)
+    do
+        local d = UI._SignUpBox()
+        local r1, r2, r3 = d.rows[1], d.rows[2], d.rows[3]
+        local function shown(r) local t = {} for k = 1, 3 do if r.picks[k]:IsShown() then t[#t + 1] = r.picks[k].t:GetText() end end return table.concat(t, ",") end
+        check("the box: a Warrior picks tank or damage", shown(r1) == "Tank,Damage", shown(r1))
+        check("the box: a Priest picks healer or damage", shown(r2) == "Healer,Damage", shown(r2))
+        check("the box: a Rogue, only damage, no picks", shown(r3) == "" and r3.fixed:IsShown() and r3.fixed:GetText() == "Damage", shown(r3))
+        check("the box: the whisper shown", d.msg:GetText():find("1 tank, 1 healer, 1 damage", 1, true), d.msg:GetText())
+        check("the box: fits their open spots", d.room:GetText() == "Fits their open spots", d.room:GetText())
+        d.send:GetScript("OnClick")(d.send)
+        check("the box: Send sends, and closes", not d:IsShown())
+    end
     check("the leader: a whisper about room for three", sent and sent.kind == "WHISPER" and sent.to == "Corvan"
         and sent.msg:find("3 of us", 1, true) and sent.msg:find("1 tank", 1, true) and sent.msg:find("Shadowfang Keep", 1, true),
         sent and sent.msg)
@@ -760,8 +776,28 @@ do
         check("the game's 'damage' for a friend: not taken as known", p2.roles.DAMAGER == 1 and p2.roles.NONE == 1
             and p2.unknown[1] == "Priest", p2.roles.DAMAGER .. "/" .. p2.roles.NONE)
         sent = nil
+        MS:SetSetting("groupRoles", nil)
         MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } })
-        check("the whisper: 1 damage and a Priest, not 2 damage", sent and sent.msg:find("2 of us (1 damage, Priest)", 1, true),
+        local d = UI._SignUpBox()
+        check("the box: your friend not known", d.rows[1].src:GetText() == "Not known: pick one", d.rows[1].src:GetText())
+        d.send:GetScript("OnClick")(d.send)
+        check("Send with someone unknown: said, not sent", not sent and d:IsShown() and d.err:GetText():find("Pick a role", 1, true))
+        d.send:GetScript("OnClick")(d.send)
+        check("Send again: sent with their class (1 damage, Priest)", sent and sent.msg:find("2 of us (1 damage, Priest)", 1, true),
+            sent and sent.msg)
+        -- Set as a healer: sent so, and remembered for next time.
+        sent = nil
+        MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } })
+        for k = 1, 3 do local b = d.rows[1].picks[k]; if b:IsShown() and b.t:GetText() == "Healer" then b:GetScript("OnClick")(b) end end
+        check("a healer picked: the whisper says so", d.msg:GetText():find("1 healer, 1 damage", 1, true), d.msg:GetText())
+        d.send:GetScript("OnClick")(d.send)
+        check("sent: 1 healer, 1 damage", sent and sent.msg:find("(1 healer, 1 damage)", 1, true), sent and sent.msg)
+        local p3 = MS:MyParty()
+        check("next time: remembered as a healer", p3.roles.HEALER == 1 and p3.members[1].src == "remembered", p3.roles.HEALER)
+        MS:SetSetting("groupRoles", nil)
+        sent = nil
+        MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } }, true)
+        check("direct (no box): 1 damage and a Priest, not 2 damage", sent and sent.msg:find("2 of us (1 damage, Priest)", 1, true),
             sent and sent.msg)
         check("room: their healer slot can take your friend", MS._GroupRoomFor({ open = { "HEALER", "DAMAGER" } }, p2))
         MS.MyRoles = mr0
@@ -781,7 +817,7 @@ do
     check("the list: Hide Full hides it too", hiddenTight)
     MS:SetGroupFilter("hideFull", false)
     rawset(_G, "SendChatMessage", send0); C_PartyInfo = cp0
-    rawset(_G, "UnitIsGroupLeader", nil); rawset(_G, "UnitGroupRolesAssigned", roles0)
+    rawset(_G, "UnitIsGroupLeader", nil); rawset(_G, "UnitGroupRolesAssigned", roles0); rawset(_G, "UnitClass", cls00)
     IsInGroup = function() return false end
     M.groupSize = nil
 end
