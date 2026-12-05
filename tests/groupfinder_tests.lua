@@ -794,8 +794,14 @@ do
         check("sent: 1 healer, 1 damage", sent and sent.msg:find("(1 healer, 1 damage)", 1, true), sent and sent.msg)
         local p3 = MS:MyParty()
         check("next time: remembered as a healer", p3.roles.HEALER == 1 and p3.members[1].src == "remembered", p3.roles.HEALER)
+        -- /sb demo signup: the box with a made-up group; Send only prints.
         MS:SetSetting("groupRoles", nil)
         sent = nil
+        SlashCmdList["MYTHICSCOREBOARD"]("demo signup")
+        check("demo: the box, four of you", d:IsShown() and d.rows[4]:IsShown() and d.title:GetText():find("Upper Blackrock Spire", 1, true))
+        d.send:GetScript("OnClick")(d.send); d.send:GetScript("OnClick")(d.send)
+        check("demo: Send prints, sends nothing, remembers nothing", not sent and not d:IsShown()
+            and M.printed[#M.printed]:find("A sample, not sent", 1, true) and MS:GetSetting("groupRoles") == nil, M.printed[#M.printed])
         MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } }, true)
         check("direct (no box): 1 damage and a Priest, not 2 damage", sent and sent.msg:find("2 of us (1 damage, Priest)", 1, true),
             sent and sent.msg)

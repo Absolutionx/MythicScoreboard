@@ -2131,7 +2131,7 @@ function UI.OpenSignUpBox(leader, party, g)
     if not (party and party.members and #party.members > 1) then return false end
     signUp = signUp or BuildSignUp()
     local d = signUp
-    d.leader, d.party, d.g, d.warned = leader, party, g, nil
+    d.leader, d.party, d.g, d.warned, d.demo = leader, party, g, nil, nil
     d.err:SetText("")
     d.title:SetText(_fmt(L["Sign up for %s"], (g and (g.name or g.dungeon)) or "?"))
     local open = OpenWords(g)
@@ -2157,11 +2157,45 @@ function UI.SignUpSend()
         PaintSignUp()
         return false
     end
-    if MS:GetSetting("groupRememberRoles") ~= false then MS:RememberRoles(d.party.members) end
     d.party.roles, d.party.unknown = MS.PartyCount(d.party.members)
+    if d.demo then
+        -- (the demo: the whisper printed, nothing sent or remembered)
+        MS.Say(_fmt(L["A sample, not sent: %s"], MS:GroupSignUpMessage(d.party, d.g)))
+        d:Hide()
+        return true
+    end
+    if MS:GetSetting("groupRememberRoles") ~= false then MS:RememberRoles(d.party.members) end
     local ok = MS:GroupSignUpSend(d.leader, d.party, d.g)
     d:Hide()
     return ok
+end
+-- /sb demo signup: the box with a made-up group of four (you, a Priest
+-- whose role isn't known, a Rogue, a Paladin remembered as a tank) for a
+-- five-player dungeon; Send only prints the whisper.
+function UI.SignUpDemo()
+    local names = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE") or {}
+    local function M(name, file, role, src)
+        return { name = name, class = names[file] or (file:sub(1, 1) .. file:sub(2):lower()), classFile = file, role = role, src = src }
+    end
+    local okC, myClass, myFile = pcall(UnitClass, "player")
+    local mine
+    for k, on in pairs(MS:MyRoles()) do if on then mine = (mine == nil) and k or false end end
+    mine = mine or nil
+    local myName = (pcall(UnitName, "player")) and UnitName("player") or "You"
+    myFile = okC and myFile or "WARRIOR"
+    local can = MS.ClassRoles(myFile)
+    local myRole = (#can == 1 and can[1]) or mine
+    local members = {
+        { name = myName, class = okC and myClass or "Warrior", classFile = myFile, role = myRole,
+          src = myRole and (#can == 1 and "class" or "mine") or nil, me = true },
+        M("Lumina", "PRIEST"), M("Shadestep", "ROGUE", "DAMAGER", "class"), M("Aldric", "PALADIN", "TANK", "remembered"),
+    }
+    local party = { n = #members, leader = true, canInvite = true, members = members }
+    party.roles, party.unknown = MS.PartyCount(members)
+    local g = { name = "Upper Blackrock Spire", open = { "TANK", "HEALER", "DAMAGER", "DAMAGER" } }
+    if not UI.OpenSignUpBox("Chew", party, g) then return false end
+    signUp.demo = true
+    return true
 end
 UI._SignUpBox = function() return signUp end      -- (for tests)
 MS.signUpBox = UI.OpenSignUpBox                    -- (Sign up in a group of your own opens it)

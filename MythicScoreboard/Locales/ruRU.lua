@@ -848,3 +848,4 @@ T["Fits their open spots"] = "Подходит под свободные мес�
 T["No room for these roles"] = "Нет места для этих ролей"
 T["Pick a role for %s, or press Send again to send their class."] = "Выберите роль для %s или нажмите «Отправить» ещё раз, чтобы отправить класс."
 T["Send"] = "Отправить"
+T["A sample, not sent: %s"] = "Пример, не отправлено: %s"

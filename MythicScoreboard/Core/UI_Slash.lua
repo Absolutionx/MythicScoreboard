@@ -228,9 +228,11 @@ end
 -- the upgrade it got (0 = over time; 2 if left out). On WoW Forever: a
 -- made-up run of one of its own dungeons near your level instead (ForeverDemoRun);
 -- /sb demo 10 there: a ten-player one; /sb demo brd: a long, crowded
--- Blackrock Depths (the timeline at its busiest).
+-- Blackrock Depths (the timeline at its busiest); /sb demo signup: the
+-- group sign-up box, with a made-up group (Send only prints the whisper).
 
 local function DemoCommand(arg)
+    if arg == "signup" and UI.SignUpDemo then UI.SignUpDemo(); return end
     local up = tonumber(arg)
     if not (up and DEMO_TIMES[up]) then up = 2 end
     MS:ShowScoreboard()
