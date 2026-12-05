@@ -2066,6 +2066,7 @@ function MS:AcceptsInviteFrom(name, guid)
     local j = self.joining
     if j and GetTime() > j.untilT then self.joining = nil; return false end
     if not j then return false end
+    if j.any then return true end                -- (/sb groups test accept)
     if j.guid and guid then return j.guid == guid end
     return SameName(name, j.leader)
 end
@@ -2114,11 +2115,18 @@ end
 -- back, and whether a hidden message and a whisper to yourself arrive (with
 -- the sender's player ID). /sb groups test invite: the next invite anyone
 -- sends you in 10 minutes is shown, detail by detail (not accepted).
+-- /sb groups test accept: the next invite from anyone in 2 minutes accepted.
 local joinTest                               -- { got = {}, whisper = }
 local TEST_WHISPER = "MythicScoreboard test whisper (ignore)"
 local function TP(fmt, ...) print("|cffd4a85aMS|r " .. _fmt(fmt, ...)) end
 local function YesNo(v) return v and "|cff40ff40yes|r" or "|cffff4040no|r" end
 function MS:GroupJoinTest(arg)
+    if arg == "accept" then
+        -- (the next invite, from anyone, accepted as a join accepts it)
+        self.joining = { any = true, untilT = GetTime() + 120 }
+        TP("The next invite from anyone in the next 2 minutes is accepted, as joining a group would accept it.")
+        return
+    end
     if arg == "invite" then
         self._inviteProbe = GetTime() + 600
         TP("Watching the next invite for 10 minutes: have anyone invite you. Its details are shown here; it isn't accepted.")

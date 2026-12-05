@@ -1282,6 +1282,16 @@ do
     M.Fire("PARTY_INVITE_REQUEST", "Chew", nil, nil, nil, nil, nil, false, "Player-1-CHEW")
     all = table.concat(out, "\n")
     check("test invite: each detail, the player ID marked", all:find("8: Player-1-CHEW", 1, true) and all:find("a player ID", 1, true), all)
+    -- /sb groups test accept: the next invite, from anyone, accepted.
+    local accepted, acc0 = false, rawget(_G, "AcceptGroup")
+    rawset(_G, "AcceptGroup", function() accepted = true end)
+    SlashCmdList["MYTHICSCOREBOARD"]("groups test accept")
+    M.Fire("PARTY_INVITE_REQUEST", "Anyone Atall", nil, nil, nil, nil, nil, false, "Player-1-ANY")
+    check("test accept: the invite accepted", accepted)
+    accepted = false
+    M.Fire("PARTY_INVITE_REQUEST", "Someone Else", nil, nil, nil, nil, nil, false, "Player-1-ELSE")
+    check("test accept: only the one", not accepted)
+    rawset(_G, "AcceptGroup", acc0)
     print = print0
     C_ChatInfo.SendAddonMessage = sam0
 end

@@ -1823,7 +1823,7 @@ function MS:GroupsCommand(arg)
     if place then MS:GroupWhereCheck(place) return end
     if arg == "trace" then MS:GroupTrace() return end
     if arg == "listeners" then MS:GroupListeners() return end
-    if arg == "test" or arg == "test invite" then MS:GroupJoinTest(arg:match("invite")) return end
+    if arg == "test" or arg == "test invite" or arg == "test accept" then MS:GroupJoinTest(arg:match("^test (%a+)")) return end
     if arg == "listeners all" then MS:AllListeners() return end
     if arg == "test" then
         MS:GroupRequestTests()
