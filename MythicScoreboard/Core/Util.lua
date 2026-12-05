@@ -124,12 +124,22 @@ function MS:Off(event, fn)
     end
 end
 
+-- (/sb cpu: while it's on, MS._eventTimer adds up the time spent on each
+-- event; off, nil, and nothing is timed)
 hub:SetScript("OnEvent", function(_, event, ...)
     local list = subs[event]
     if not list then return end
+    local timer = MS._eventTimer
+    local Clock = timer and rawget(_G, "debugprofilestop")
+    local t0 = Clock and Clock()
     for i = 1, #list do
         local ok, err = pcall(list[i], event, ...)
         if not ok then MS:ReportError(event, err) end
+    end
+    if Clock then
+        local e = timer[event] or { ms = 0, n = 0 }
+        e.ms, e.n = e.ms + (Clock() - t0), e.n + 1
+        timer[event] = e
     end
 end)
 

@@ -47,11 +47,29 @@ local function CPUReport()
         if ms >= 0.05 then rows[#rows + 1] = { name = name, ms = ms } end
         sum = sum + ms
     end
+    -- (this check's own reading of every addon, every frame, counts as ours:
+    -- taken off, and said)
+    local mine = rows and w.by["MythicScoreboard"]
+    if mine then w.by["MythicScoreboard"] = math.max(0, mine - w.selfMs); sum = sum - math.min(mine, w.selfMs) end
+    for _, r in ipairs(rows) do if r.name == "MythicScoreboard" then r.ms = w.by["MythicScoreboard"] end end
     table.sort(rows, function(a, b) return a.ms > b.ms end)
     MS.Say(_fmt("Group change: slowest frame %.0f ms; addons %.1f ms over %d frames (2 s).",
         w.slowest, sum, w.frames))
     for i = 1, math.min(6, #rows) do MS.Say(_fmt("   %s: %.1f ms", rows[i].name, rows[i].ms)) end
     if #rows == 0 then MS.Say("   (no addon took any time to speak of: the game itself)") end
+    MS.Say(_fmt("   (this check itself: %.1f ms, not counted)", w.selfMs))
+    -- Ours, by event.
+    local evs = {}
+    for ev, e in pairs(MS._eventTimer or {}) do
+        local before = w.events[ev]
+        local ms, n = e.ms - (before and before.ms or 0), e.n - (before and before.n or 0)
+        if n > 0 then evs[#evs + 1] = { ev = ev, ms = ms, n = n } end
+    end
+    table.sort(evs, function(a, b) return a.ms > b.ms end)
+    if evs[1] then
+        MS.Say("   MythicScoreboard by event:")
+        for i = 1, math.min(6, #evs) do MS.Say(_fmt("      %s: %.1f ms (%d times)", evs[i].ev, evs[i].ms, evs[i].n)) end
+    end
 end
 local cpuFrame = CreateFrame("Frame", nil, UIParent)
 cpuFrame:Hide()
@@ -70,6 +88,7 @@ cpuFrame:SetScript("OnUpdate", function()
             if ok and type(ms) == "number" then w.by[name] = (w.by[name] or 0) + ms end
         end
     end
+    w.selfMs = w.selfMs + (G("debugprofilestop")() - now)
     if GetTime() >= w.untilT then
         if not (P and P.GetAddOnMetric) and G("UpdateAddOnCPUUsage") then
             -- (the older way: totals since the last look, with scriptProfile on)
@@ -85,7 +104,8 @@ cpuFrame:SetScript("OnUpdate", function()
 end)
 MS:On("GROUP_ROSTER_UPDATE", function()
     if not cpu.on or cpu.window then return end
-    local w = { by = {}, start = {}, slowest = 0, frames = 0, untilT = GetTime() + 2 }
+    local w = { by = {}, start = {}, slowest = 0, frames = 0, untilT = GetTime() + 2, selfMs = 0, events = {} }
+    for ev, e in pairs(MS._eventTimer or {}) do w.events[ev] = { ms = e.ms, n = e.n } end
     local P = rawget(_G, "C_AddOnProfiler")
     if not (P and P.GetAddOnMetric) and G("UpdateAddOnCPUUsage") then
         G("UpdateAddOnCPUUsage")()
@@ -96,6 +116,7 @@ MS:On("GROUP_ROSTER_UPDATE", function()
 end)
 local function CPUCommand()
     cpu.on = not cpu.on
+    MS._eventTimer = cpu.on and {} or nil
     if not cpu.on then MS.Say("CPU check off."); return end
     cpu.names = AddOnNames()
     local P = rawget(_G, "C_AddOnProfiler")
@@ -106,6 +127,7 @@ local function CPUCommand()
     else
         MS.Say("This client measures addons only with script profiling: type /console scriptProfile 1, then /reload, then /sb cpu again. (Turn it off after: /console scriptProfile 0 and /reload, as it slows everything a little.)")
         cpu.on = false
+        MS._eventTimer = nil
     end
 end
 MS._CPUCommand = CPUCommand                   -- for tests

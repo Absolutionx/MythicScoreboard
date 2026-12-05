@@ -32,6 +32,7 @@ check("on", said("CPU check on") ~= nil)
 M.Fire("GROUP_ROSTER_UPDATE")
 local cf
 for _, w in ipairs(M.allFrames) do if w._scripts and w._scripts.OnUpdate and w._parent == UIParent and w._shown ~= false and w ~= f then cf = w end end
+M.Fire("UNIT_NAME_UPDATE", "raid3")
 for i = 1, 10 do
     clock = clock + (i == 4 and 80 or 16)
     if i == 10 then M.now = M.now + 2.1 end
@@ -45,8 +46,10 @@ check("the slowest frame", head and head:find("80 ms", 1, true), head)
 local top = said("SlowFrames:")
 check("the busiest addon named, with its time", top and top:find("30.0 ms", 1, true), top)
 check("an addon taking nothing isn't listed", not said("Quiet:"))
+check("the check's own time said, not counted", said("this check itself") ~= nil)
+check("ours by event", said("MythicScoreboard by event") ~= nil and said("times%)") ~= nil)
 SlashCmdList.MYTHICSCOREBOARD("cpu")
-check("off", said("CPU check off") ~= nil)
+check("off", said("CPU check off") ~= nil and MS._eventTimer == nil)
 
 -- Without the profiler and script profiling off: how to turn it on.
 C_AddOnProfiler = nil
