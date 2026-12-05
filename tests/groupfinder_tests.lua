@@ -800,8 +800,9 @@ do
         check("next time: remembered as a healer", p3.roles.HEALER == 1 and p3.members[1].src == "remembered", p3.roles.HEALER)
         d:Hide()
         -- Their leader whispers back: the waiting box comes back.
-        M.Fire("CHAT_MSG_WHISPER", "sure, come", "Chew")
-        check("their reply: the We're joining box", d:IsShown() and d.waiting)
+        M.Fire("CHAT_MSG_WHISPER", "sure, come", "Chew", nil, nil, nil, nil, nil, nil, nil, nil, nil, "Player-1-CHEW")
+        check("their reply: the We're joining box, and their player ID kept", d:IsShown() and d.waiting
+            and MS:PendingJoin().guid == "Player-1-CHEW")
         -- We're joining: names whispered, the group told (chat and the hidden
         -- message), you leave; their invite then accepted, nobody else's.
         local all, addon, left, accepted, hid = {}, nil, false, false, nil
@@ -816,11 +817,14 @@ do
         check("joining: their leader whispered the names", all[1] and all[1].kind == "WHISPER" and all[1].to == "Chew"
             and all[1].msg:find("Please invite: ", 1, true), all[1] and all[1].msg)
         check("joining: your group told", all[2] and all[2].kind == "PARTY" and all[2].msg:find("Joining Chew's group", 1, true), all[2] and all[2].msg)
-        check("joining: the hidden message", addon and addon.pre == "MSJoin" and addon.msg == "J|Chew" and addon.ch == "PARTY")
+        check("joining: the hidden message", addon and addon.pre == "MSJoin" and addon.msg == "J|Chew|Player-1-CHEW" and addon.ch == "PARTY")
         check("joining: you leave, the box closes", left and not d:IsShown() and MS:PendingJoin() == nil)
         M.Fire("PARTY_INVITE_REQUEST", "Stranger")
         check("someone else's invite: not accepted", not accepted)
-        M.Fire("PARTY_INVITE_REQUEST", "Chew")
+        -- (WoW Forever: the inviter's ID the 8th detail)
+        M.Fire("PARTY_INVITE_REQUEST", "Chew", nil, nil, nil, nil, nil, false, "Player-1-OTHERCHEW")
+        check("another Chew (a different player ID): not accepted", not accepted)
+        M.Fire("PARTY_INVITE_REQUEST", "Chew", nil, nil, nil, nil, nil, false, "Player-1-CHEW")
         check("their invite: accepted, its popup put away", accepted and hid == "PARTY_INVITE")
         accepted = false
         M.Fire("PARTY_INVITE_REQUEST", "Chew")
@@ -828,12 +832,14 @@ do
         -- In a group whose leader presses We're joining: asked; Leave group
         -- leaves, and that leader's invite is accepted.
         left = false
-        M.Fire("CHAT_MSG_ADDON", "MSJoin", "J|Bram", "PARTY", "Yuna")
+        M.Fire("CHAT_MSG_ADDON", "MSJoin", "J|Bram|", "PARTY", "Yuna")
         local ask = UI._JoinAsk()
         check("asked to leave", ask and ask:IsShown() and ask.title:GetText():find("Bram", 1, true))
         ask.leave:GetScript("OnClick")(ask.leave)
         check("Leave group: left", left and not ask:IsShown())
-        check("Bram's invite would be accepted", MS:AcceptsInviteFrom("Bram"))
+        check("Bram's invite would be accepted (no ID known: by name)", MS:AcceptsInviteFrom("Bram-Ironhand", "Player-9-X"))
+        check("the ID read from either place", MS._InviterGUID("A", nil, nil, nil, nil, nil, "Player-1-A") == "Player-1-A"
+            and MS._InviterGUID("A", nil, nil, nil, nil, nil, false, "Player-1-B") == "Player-1-B")
         MS.joining.untilT = M.now - 1             -- (5 minutes on)
         M.Fire("PARTY_INVITE_REQUEST", "Bram")
         check("their invite after 5 minutes: not accepted", not accepted)

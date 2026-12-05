@@ -2259,14 +2259,14 @@ local function BuildJoinAsk()
     d.leave:SetScript("OnClick", function()
         d:Hide()
         if d.demo then MS.Say(L["A sample: you didn't leave your group."]); return end
-        MS:LeaveToJoin(d.leader)
+        MS:LeaveToJoin(d.leader, d.guid)
     end)
     return d
 end
-function UI.OpenJoinAsk(from, leader, demo)
+function UI.OpenJoinAsk(from, leader, demo, guid)
     joinAsk = joinAsk or BuildJoinAsk()
     local d = joinAsk
-    d.leader, d.demo = leader, demo or nil
+    d.leader, d.demo, d.guid = leader, demo or nil, guid
     d.title:SetText(_fmt(L["Joining %s's group"], Full(leader)))
     d.text:SetText(_fmt(L["%s is taking your group to %s's group. Leave now, and their invite is accepted for you."], Full(from), Full(leader)))
     d:SetHeight(50 + _ceil(d.text:GetStringHeight() or 40) + 56)
@@ -2274,7 +2274,7 @@ function UI.OpenJoinAsk(from, leader, demo)
     d:Show(); d:Raise()
     return true
 end
-MS.onJoinAsked = function(from, leader) UI.OpenJoinAsk(from, leader) end
+MS.onJoinAsked = function(from, leader, guid) UI.OpenJoinAsk(from, leader, nil, guid) end
 UI._JoinAsk = function() return joinAsk end      -- (for tests)
 -- /sb demo signup: the box with a made-up group of four (you, a Priest
 -- whose role isn't known, a Rogue, a Paladin remembered as a tank) for a
