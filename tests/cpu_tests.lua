@@ -51,6 +51,22 @@ check("ours by event", said("MythicScoreboard by event") ~= nil and said("times%
 SlashCmdList.MYTHICSCOREBOARD("cpu")
 check("off", said("CPU check off") ~= nil and MS._eventTimer == nil)
 
+-- /sb cpu 30: a timed look, anywhere, per second.
+SlashCmdList.MYTHICSCOREBOARD("cpu 30")
+check("timed: started", said("Measuring for 30 s") ~= nil)
+for i = 1, 20 do
+    clock = clock + 16
+    if i == 20 then M.now = M.now + 31 end
+    for _, w in ipairs(M.allFrames) do
+        if w._scripts and w._scripts.OnUpdate and w._parent == UIParent and w._shown ~= false then pcall(w._scripts.OnUpdate, w, 0.016) end
+    end
+end
+local timed = said("Out in the world, 30 s:")
+check("timed: a report, where you were", timed ~= nil, timed)
+check("timed: per second", said("SlowFrames: 2.00 ms a second") ~= nil, said("SlowFrames:"))
+check("timed: ours otherwise (frame updates, timers)", said("otherwise %(frame updates") ~= nil)
+check("timed: the event timer left off after", MS._eventTimer == nil)
+
 -- Without the profiler and script profiling off: how to turn it on.
 C_AddOnProfiler = nil
 GetCVar = function() return "0" end

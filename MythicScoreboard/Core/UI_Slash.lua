@@ -53,9 +53,17 @@ local function CPUReport()
     if mine then w.by["MythicScoreboard"] = math.max(0, mine - w.selfMs); sum = sum - math.min(mine, w.selfMs) end
     for _, r in ipairs(rows) do if r.name == "MythicScoreboard" then r.ms = w.by["MythicScoreboard"] end end
     table.sort(rows, function(a, b) return a.ms > b.ms end)
-    MS.Say(_fmt("Group change: slowest frame %.0f ms; addons %.1f ms over %d frames (2 s).",
-        w.slowest, sum, w.frames))
-    for i = 1, math.min(6, #rows) do MS.Say(_fmt("   %s: %.1f ms", rows[i].name, rows[i].ms)) end
+    local secs = w.secs or 2
+    if w.label then
+        -- (a timed look: per second, so a 30 s and a 2 min one compare)
+        MS.Say(_fmt("%s, %d s: slowest frame %.0f ms; addons %.2f ms a second (%.0f in all, %d frames).",
+            w.label, secs, w.slowest, sum / secs, sum, w.frames))
+        for i = 1, math.min(8, #rows) do MS.Say(_fmt("   %s: %.2f ms a second", rows[i].name, rows[i].ms / secs)) end
+    else
+        MS.Say(_fmt("Group change: slowest frame %.0f ms; addons %.1f ms over %d frames (2 s).",
+            w.slowest, sum, w.frames))
+        for i = 1, math.min(6, #rows) do MS.Say(_fmt("   %s: %.1f ms", rows[i].name, rows[i].ms)) end
+    end
     if #rows == 0 then MS.Say("   (no addon took any time to speak of: the game itself)") end
     MS.Say(_fmt("   (this check itself: %.1f ms, not counted)", w.selfMs))
     -- Ours, by event.
@@ -66,10 +74,19 @@ local function CPUReport()
         if n > 0 then evs[#evs + 1] = { ev = ev, ms = ms, n = n } end
     end
     table.sort(evs, function(a, b) return a.ms > b.ms end)
+    local evSum = 0
+    for _, e in ipairs(evs) do evSum = evSum + e.ms end
     if evs[1] then
         MS.Say("   MythicScoreboard by event:")
-        for i = 1, math.min(6, #evs) do MS.Say(_fmt("      %s: %.1f ms (%d times)", evs[i].ev, evs[i].ms, evs[i].n)) end
+        for i = 1, math.min(8, #evs) do MS.Say(_fmt("      %s: %.1f ms (%d times)", evs[i].ev, evs[i].ms, evs[i].n)) end
     end
+    -- (the rest of ours: what runs every frame or on a timer, not on events)
+    local ours = w.by["MythicScoreboard"]
+    if ours then MS.Say(_fmt("   MythicScoreboard otherwise (frame updates, timers): %.1f ms", math.max(0, ours - evSum))) end
+    if w.label and w.onUpdates then
+        MS.Say(_fmt("   (our frames updating every frame now: %s)", w.onUpdates))
+    end
+    if w.after then w.after() end
 end
 local cpuFrame = CreateFrame("Frame", nil, UIParent)
 cpuFrame:Hide()
@@ -114,7 +131,56 @@ MS:On("GROUP_ROSTER_UPDATE", function()
     cpu.window, lastFrameAt = w, nil
     cpuFrame:Show()
 end)
-local function CPUCommand()
+-- Our frames running a script every frame right now: those whose name
+-- says they're ours (a hint for the report; unnamed ones aren't counted).
+local function OurOnUpdates()
+    local enum = G("EnumerateFrames")
+    if not enum then return "?" end
+    local names, n = {}, 0
+    local f = enum()
+    while f do
+        local okS, s = pcall(f.GetScript, f, "OnUpdate")
+        if okS and s and f:IsVisible() then
+            local okD, dn = pcall(f.GetDebugName, f)
+            local name = okD and type(dn) == "string" and dn or ""
+            if name:find("MythicScoreboard") then
+                n = n + 1
+                if #names < 6 then names[#names + 1] = (name:gsub("^MythicScoreboard%.?", "")) end
+            end
+        end
+        f = enum(f)
+    end
+    return n == 0 and "none" or (n .. ": " .. table.concat(names, ", "))
+end
+
+-- /sb cpu 30: a timed look, anywhere (open world, a dungeon): every addon's
+-- time a second over the next N seconds, and ours by event.
+local function TimedLook(secs)
+    if cpu.window then MS.Say("A check's already running."); return end
+    local P = rawget(_G, "C_AddOnProfiler")
+    if not (P and P.GetAddOnMetric) and not (G("GetCVar") and G("GetCVar")("scriptProfile") == "1") then
+        MS.Say("This client measures addons only with script profiling: type /console scriptProfile 1, then /reload, then /sb cpu " .. secs .. " again. (Turn it off after: /console scriptProfile 0 and /reload.)")
+        return
+    end
+    cpu.names = AddOnNames()
+    local keep = MS._eventTimer
+    MS._eventTimer = keep or {}
+    local where = MS.inDungeon and "In a dungeon" or "Out in the world"
+    local w = { by = {}, start = {}, slowest = 0, frames = 0, untilT = GetTime() + secs, selfMs = 0, events = {},
+                secs = secs, label = where, onUpdates = OurOnUpdates() }
+    w.after = function() if not cpu.on then MS._eventTimer = keep end end
+    if not (P and P.GetAddOnMetric) then
+        G("UpdateAddOnCPUUsage")()
+        for _, name in ipairs(cpu.names) do w.start[name] = G("GetAddOnCPUUsage")(name) or 0 end
+    end
+    cpu.window, lastFrameAt = w, nil
+    cpuFrame:Show()
+    MS.Say(_fmt("Measuring for %d s: play as you normally would.", secs))
+end
+
+local function CPUCommand(arg)
+    local secs = tonumber(arg)
+    if secs then return TimedLook(math.max(5, math.min(300, math.floor(secs)))) end
     cpu.on = not cpu.on
     MS._eventTimer = cpu.on and {} or nil
     if not cpu.on then MS.Say("CPU check off."); return end
@@ -208,8 +274,8 @@ SlashCmdList["MYTHICSCOREBOARD"] = function(msg)
         else
             MS.Say(L["That item isn't on any of your runs from the last day."])
         end
-    elseif cmd == "cpu" then
-        CPUCommand()
+    elseif cmd == "cpu" or _smatch(cmd, "^cpu %d+$") then
+        CPUCommand(_smatch(cmd, "^cpu (%d+)$"))
     elseif cmd == "" then
         if MS.OpenBoard then MS:OpenBoard() else MS:ShowScoreboard() end
     elseif cmd == "stats" then
