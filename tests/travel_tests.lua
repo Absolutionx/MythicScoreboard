@@ -424,6 +424,20 @@ MS:NavigateTo({ name = "Far Dungeon", map = 1413, x = 0.88, y = 0.9 })
 bags[6948], spells[556] = 0, nil
 M.now = M.now + 5; MS:UpdateArrow()
 check("on foot: no button", not jb:IsShown() and arrow.arrow:IsShown())
+-- Standing still: the route isn't worked out again every couple of seconds
+-- (only once you've moved, or every 5 s at most).
+do
+    local real, plans = MS.PlanRoute, 0
+    MS.PlanRoute = function(...) plans = plans + 1; return real(...) end
+    for _ = 1, 4 do M.now = M.now + 1; MS:UpdateArrow() end
+    check("standing still: not worked out again", plans == 0, plans)
+    local was = { here[1], here[2] }
+    here = { was[1] + 0.05, was[2] }                 -- (well over 25 yards on)
+    M.now = M.now + 2; MS:UpdateArrow()
+    check("moved: worked out again", plans == 1, plans)
+    here = was
+    MS.PlanRoute = real
+end
 MS:StopNavigation()
 bags[6948] = 1
 cooldown[556], spells[556] = nil, nil

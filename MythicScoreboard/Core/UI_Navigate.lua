@@ -20,10 +20,26 @@ local _floor, _fmt, _pi = math.floor, string.format, math.pi
 
 local ARRIVED_YARDS = 25
 local AT_YARDS = 15                          -- this close to a flight master or dock: there
-local REPLAN = 2                             -- seconds between working out the route again
+local REPLAN = 2                             -- seconds between working out the route again, at most...
+local REPLAN_YARDS = 25                       -- ...and only once you've moved this far (or changed map)
+local REPLAN_MAX = 5                          -- (but at least this often: a hearthstone or teleport ready again)
 local REFRESH = 0.1                          -- seconds between looking where you are (the turn: every frame)
 
 local frame, target, plan, planAt, inAir, airFor
+local planFrom                                -- where you were when the route was last worked out
+
+-- /sb cpu: the arrow's parts timed (a pseudo-event each), while it's on.
+local function Timed(label, fn, ...)
+    local timer = MS._eventTimer
+    if not timer then return fn(...) end
+    local Clock = rawget(_G, "debugprofilestop")
+    local t0 = Clock()
+    local a, b, c = fn(...)
+    local e = timer[label] or { ms = 0, n = 0 }
+    e.ms, e.n = e.ms + (Clock() - t0), e.n + 1
+    timer[label] = e
+    return a, b, c
+end
 local taxiOpen                               -- a flight master's map is open
 local P = UI and UI.P
 
@@ -211,10 +227,12 @@ local function Build()
         wait = wait - (elapsed or 0)
         if wait <= 0 then
             wait = REFRESH
-            local ok, err = pcall(MS.UpdateArrow, MS)
+            local ok, err = pcall(Timed, "(arrow: looked at, every 0.1 s)", MS.UpdateArrow, MS)
             if not ok then MS:ReportError("Arrow", err); MS:StopNavigation() end
         elseif self.bearing then
-            self.arrow:SetRotation(TurnFor(self.bearing))
+            -- (turned only when it's changed: standing still, nothing to do)
+            local turn = TurnFor(self.bearing)
+            if turn ~= self.lastTurn then self.lastTurn = turn; self.arrow:SetRotation(turn) end
         end
     end)
     frame:Hide()
@@ -448,9 +466,13 @@ function MS:UpdateArrow()
         end
     end
     local now = GetTime()
-    if here and goal and (not planAt or now - planAt >= REPLAN) then
-        planAt = now
-        plan = Steps(MS:PlanRoute(here, goal), here)
+    -- (worked out again as you go: not while you stand still, or have
+    -- barely moved; the route can't have changed then)
+    local moved = here and (not planFrom or planFrom.c ~= here.c
+        or (MS:Yards(here.c, here.x, here.y, planFrom.x, planFrom.y) or math.huge) >= REPLAN_YARDS)
+    if here and goal and (not planAt or (now - planAt >= REPLAN and moved) or now - planAt >= REPLAN_MAX) then
+        planAt, planFrom = now, here
+        plan = Timed("(arrow: route worked out)", function() return Steps(MS:PlanRoute(here, goal), here) end)
         RouteChanged()
     end
     local leg = plan and plan[1]
