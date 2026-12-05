@@ -745,6 +745,30 @@ do
     sent = nil
     check("the leader: no room, no whisper", not MS:GroupFinderSignUp("Corvan", false, { name = "X", open = { "DAMAGER" }, noRoom = true }) and not sent)
     check("the leader: invites", MS:GroupFinderSignUp("Loner", true) and invited == "Loner")
+    -- Two of you, the game saying "damage" for both (WoW Forever: anyone who
+    -- hasn't picked a role in its group finder), your friend a healing Priest:
+    -- not "2 damage". Yours from what you picked; theirs unknown, said as a class.
+    do
+        M.groupSize = 2
+        local cls0 = rawget(_G, "UnitClass")
+        rawset(_G, "UnitClass", function(u) if u == "party1" then return "Priest", "PRIEST" end return cls0(u) end)
+        local roles2 = { player = "DAMAGER", party1 = "DAMAGER" }
+        rawset(_G, "UnitGroupRolesAssigned", function(u) return roles2[u] or "NONE" end)
+        local mr0 = MS.MyRoles
+        MS.MyRoles = function() return { DAMAGER = true } end
+        local p2 = MS:MyParty()
+        check("the game's 'damage' for a friend: not taken as known", p2.roles.DAMAGER == 1 and p2.roles.NONE == 1
+            and p2.unknown[1] == "Priest", p2.roles.DAMAGER .. "/" .. p2.roles.NONE)
+        sent = nil
+        MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } })
+        check("the whisper: 1 damage and a Priest, not 2 damage", sent and sent.msg:find("2 of us (1 damage, Priest)", 1, true),
+            sent and sent.msg)
+        check("room: their healer slot can take your friend", MS._GroupRoomFor({ open = { "HEALER", "DAMAGER" } }, p2))
+        MS.MyRoles = mr0
+        rawset(_G, "UnitClass", cls0)
+        rawset(_G, "UnitGroupRolesAssigned", function(u) return roles[u] or "NONE" end)
+        M.groupSize = 3
+    end
     -- The list: a group without room for you all says so, and Hide: Full hides it.
     MS:SetGroupFilter("hideFull", false)
     local list = MS:GroupFinderList(MS:GroupListings(), "")

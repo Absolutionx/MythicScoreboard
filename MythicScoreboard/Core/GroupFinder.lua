@@ -548,8 +548,13 @@ end
 -- (all: the listings already read, to filter again without asking the game;
 -- query: what's typed in the search box.)
 -- ── Your own group ─────────────────────────────────────────────────────────
--- How many of you there are, whether you lead (or may invite), and the roles
--- you play as the game has them (unknown ones as NONE). On your own: n = 1.
+-- How many of you there are, whether you lead (or may invite), the roles
+-- you play where they're known (unknown ones as NONE), and the classes of
+-- those whose role isn't. On your own: n = 1.
+-- Known: yours, from the role you picked (one); another's tank or healer as
+-- the game has it. The game's "damage" isn't taken as known: on WoW Forever
+-- it's what anyone who hasn't picked a role in its own group finder has (a
+-- healer friend came out as "damage").
 local ROLE_KEYS = { TANK = true, HEALER = true, DAMAGER = true }
 function MS:MyParty()
     local inGroup = G("IsInGroup")
@@ -560,21 +565,31 @@ function MS:MyParty()
     local inRaid, assist = G("IsInRaid"), G("UnitIsGroupAssistant")
     local canInvite = leader or (inRaid and inRaid() and assist and assist("player") and true) or false
     local roles = { TANK = 0, HEALER = 0, DAMAGER = 0, NONE = 0 }
-    local getRole = G("UnitGroupRolesAssigned")
+    local unknown = {}                       -- classes of those whose role isn't known
+    local getRole, getClass = G("UnitGroupRolesAssigned"), G("UnitClass")
     local raid = inRaid and inRaid()
     for i = 1, n do
         local unit = raid and ("raid" .. i) or (i == n and "player" or ("party" .. i))
-        local r = getRole and R(getRole(unit))
-        if not ROLE_KEYS[r or ""] and unit == "player" then
-            -- (yours, from the roles you picked, if only one)
+        local isMe = unit == "player" or (raid and G("UnitIsUnit") and G("UnitIsUnit")(unit, "player"))
+        local r
+        if isMe then
+            -- (yours, from the roles you picked, if only one; else the game's)
             local mine, one = self:MyRoles(), nil
             for k, on in pairs(mine) do if on then one = (one == nil) and k or false end end
-            r = one or nil
+            r = one or (getRole and R(getRole(unit)))
+            if r == "DAMAGER" and not one then r = nil end
+        else
+            r = getRole and R(getRole(unit))
+            if r == "DAMAGER" then r = nil end
         end
         r = ROLE_KEYS[r or ""] and r or "NONE"
         roles[r] = roles[r] + 1
+        if r == "NONE" then
+            local okC, cname = pcall(getClass or error, unit)
+            unknown[#unknown + 1] = okC and R(cname) or "?"
+        end
     end
-    return { n = n, leader = leader, canInvite = canInvite, roles = roles }
+    return { n = n, leader = leader, canInvite = canInvite, roles = roles, unknown = unknown }
 end
 
 -- Whether a group has room for all of you: a slot for each role you know,
@@ -1190,6 +1205,8 @@ function MS:GroupFinderSignUp(leader, solo, g)
             if r.TANK > 0 then words[#words + 1] = MS.Plural(r.TANK, "%d tank", "%d tanks") end
             if r.HEALER > 0 then words[#words + 1] = MS.Plural(r.HEALER, "%d healer", "%d healers") end
             if r.DAMAGER > 0 then words[#words + 1] = MS.Plural(r.DAMAGER, "%d damage", "%d damage") end
+            -- (anyone whose role isn't known: their class, for the leader to judge)
+            for _, cname in ipairs(party.unknown or {}) do words[#words + 1] = cname end
             local msg = _fmt(L["Hi! There are %d of us (%s). Room for us in %s?"], party.n,
                 #words > 0 and table.concat(words, ", ") or "?", (g and (g.name or g.dungeon)) or "your group")
             local send = G("SendChatMessage")
