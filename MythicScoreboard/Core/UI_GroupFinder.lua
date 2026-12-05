@@ -298,7 +298,12 @@ local function MakeRow(parent)
     c.directions = Button(c, L["Directions"])
     c.signUp:SetScript("OnClick", function()
         local g = c.group
-        if g then MS:GroupFinderSignUp(Leader(g), g.solo, g) end
+        if not g then return end
+        if not g.solo and MS:PendingJoin(Leader(g)) and (MS.groupParty or {}).n and MS.groupParty.n > 1 then
+            UI.JoinNow(true)
+        else
+            MS:GroupFinderSignUp(Leader(g), g.solo, g)
+        end
     end)
     c.directions:SetScript("OnClick", function() if c.group then MS:GroupFinderDirections(c.group.dungeon) end end)
     c.message:SetScript("OnClick", function() if c.group then MS:GroupFinderMessage(Leader(c.group)) end end)
@@ -375,7 +380,8 @@ local function Paint(c, g, open)
     -- In a group of your own: no room for you all says so; and the button
     -- dimmed where it's not yours to press (not the leader), saying why on a click.
     local party = MS.groupParty or { n = 1, leader = true, canInvite = true }
-    c.signUp.Label(g.solo and L["Invite"] or L["Sign up"], 78)
+    local joining = not g.solo and party.n > 1 and party.leader and MS:PendingJoin(Leader(g)) ~= nil
+    c.signUp.Label(g.solo and L["Invite"] or (joining and L["We're joining"]) or L["Sign up"], 78)
     c.signUp:SetShown(not (g.full or g.noRoom))
     c.fullText:SetText(g.noRoom and L["No room"] or L["Full"])
     c.fullText:SetShown(g.full == true or g.noRoom == true)
@@ -1972,7 +1978,9 @@ local SU_W, SU_ROW, SU_PAD = 460, 40, 16
 local ROLE_TINT = { TANK = { 0.35, 0.55, 0.85 }, HEALER = { 0.42, 0.72, 0.38 }, DAMAGER = { 0.85, 0.35, 0.30 } }
 local SRC_TEXT = { mine = LK("Your pick"), game = LK("From the game"), remembered = LK("Remembered"),
                    class = LK("Only role for the class"), set = LK("Set by you") }
-local signUp
+local signUp, joinAsk
+-- A name as the game shows it (on WoW Forever: both its parts).
+local function Full(name) return name and MS.DisplayName(name) or "?" end
 
 -- A role to pick: its icon and name; picked, outlined in the role's colour.
 local function RolePick(parent)
@@ -2031,12 +2039,16 @@ local function BuildSignUp()
     d.msg:SetPoint("TOPLEFT", 8, -6); d.msg:SetWidth(SU_W - 2 * SU_PAD - 16); d.msg:SetJustifyH("LEFT")
     d.room = Text(d, "medium", 12, P.ash)
     d.err = Text(d, "regular", 12, RED); d.err:SetWordWrap(true); d.err:SetWidth(SU_W - 2 * SU_PAD)
+    d.wait = Text(d, "regular", 13, P.ivory); d.wait:SetWordWrap(true); d.wait:SetWidth(SU_W - 2 * SU_PAD)
+    d.wait:SetPoint("TOPLEFT", SU_PAD, -56)
     d.send = Button(d, L["Send"], true)
     d.cancel = Button(d, L["Cancel"])
     d.send:SetPoint("BOTTOMRIGHT", -SU_PAD, 14)
     d.cancel:SetPoint("RIGHT", d.send, "LEFT", -8, 0)
     d.cancel:SetScript("OnClick", function() d:Hide() end)
-    d.send:SetScript("OnClick", function() UI.SignUpSend() end)
+    d.send:SetScript("OnClick", function()
+        if d.waiting then UI.JoinNow() else UI.SignUpSend() end
+    end)
     return d
 end
 
@@ -2076,7 +2088,7 @@ local function PaintSignUp()
         y = y - SU_ROW
         local cc = UI.CLASS_ICON_COORDS[m.classFile or "UNKNOWN"] or UI.CLASS_ICON_COORDS.UNKNOWN
         r.icon:SetTexCoord(cc[1], cc[2], cc[3], cc[4]); r.icon:SetShown(m.classFile ~= nil)
-        r.name:SetText(_fmt("%s  |cff%s%s|r", Short(m.name), UI.ClassHex(m.classFile or "UNKNOWN"), m.class or "?"))
+        r.name:SetText(_fmt("%s  |cff%s%s|r", Full(m.name), UI.ClassHex(m.classFile or "UNKNOWN"), m.class or "?"))
         if m.role then
             r.src:SetText(L[SRC_TEXT[m.src or "set"]]); r.src:SetTextColor(P.ash[1], P.ash[2], P.ash[3])
         else
@@ -2106,7 +2118,7 @@ local function PaintSignUp()
     d.remember.Set(MS:GetSetting("groupRememberRoles") ~= false)
     y = y - 30
     d.toLabel:ClearAllPoints(); d.toLabel:SetPoint("TOPLEFT", SU_PAD, y)
-    d.toLabel:SetText(_fmt(L["Whisper to %s"], Short(d.leader)))
+    d.toLabel:SetText(_fmt(L["Whisper to %s"], Full(d.leader)))
     y = y - 16
     d.msg:SetText(MS:GroupSignUpMessage(party, g))
     local mh = _ceil((d.msg:GetStringHeight() or 14) + 12)
@@ -2131,11 +2143,12 @@ function UI.OpenSignUpBox(leader, party, g)
     if not (party and party.members and #party.members > 1) then return false end
     signUp = signUp or BuildSignUp()
     local d = signUp
-    d.leader, d.party, d.g, d.warned, d.demo = leader, party, g, nil, nil
+    d.leader, d.party, d.g, d.warned, d.demo, d.waiting = leader, party, g, nil, nil, nil
+    UI.SignUpMode(false)
     d.err:SetText("")
     d.title:SetText(_fmt(L["Sign up for %s"], (g and (g.name or g.dungeon)) or "?"))
     local open = OpenWords(g)
-    d.sub:SetText(open ~= "" and _fmt(L["Leader: %s · Open: %s"], Short(leader), open) or _fmt(L["Leader: %s"], Short(leader)))
+    d.sub:SetText(open ~= "" and _fmt(L["Leader: %s · Open: %s"], Full(leader), open) or _fmt(L["Leader: %s"], Full(leader)))
     PaintSignUp()
     d:ClearAllPoints()
     if frame and frame:IsShown() then d:SetPoint("CENTER", frame, "CENTER", 0, 20)
@@ -2150,7 +2163,7 @@ function UI.SignUpSend()
     local d = signUp
     if not (d and d.party) then return false end
     local missing = {}
-    for _, m in ipairs(d.party.members) do if not m.role then missing[#missing + 1] = Short(m.name) end end
+    for _, m in ipairs(d.party.members) do if not m.role then missing[#missing + 1] = Full(m.name) end end
     if #missing > 0 and not d.warned then
         d.warned = true
         d.err:SetText(_fmt(L["Pick a role for %s, or press Send again to send their class."], table.concat(missing, ", ")))
@@ -2161,14 +2174,108 @@ function UI.SignUpSend()
     if d.demo then
         -- (the demo: the whisper printed, nothing sent or remembered)
         MS.Say(_fmt(L["A sample, not sent: %s"], MS:GroupSignUpMessage(d.party, d.g)))
-        d:Hide()
+        UI.OpenJoinWaiting(d.leader, true)
         return true
     end
     if MS:GetSetting("groupRememberRoles") ~= false then MS:RememberRoles(d.party.members) end
     local ok = MS:GroupSignUpSend(d.leader, d.party, d.g)
-    d:Hide()
+    if ok then UI.OpenJoinWaiting(d.leader) else d:Hide() end
     return ok
 end
+
+-- The box's two faces: the roles and the whisper (before Send), or waiting
+-- for their leader's yes, with We're joining.
+function UI.SignUpMode(waiting)
+    local d = signUp
+    d.waiting = waiting or nil
+    for _, r in ipairs(d.rows) do if waiting then r:Hide() end end
+    for _, w in ipairs({ d.remember, d.toLabel, d.msgPanel, d.room, d.err }) do w:SetShown(not waiting) end
+    d.wait:SetShown(waiting and true or false)
+    d.send.Label(waiting and L["We're joining"] or L["Send"], 78)
+    d.cancel.Label(waiting and L["Close"] or L["Cancel"], 78)
+end
+
+-- Waiting for their leader's yes: what We're joining does, and the button.
+-- (Shown after Send, and again when they whisper back.)
+function UI.OpenJoinWaiting(leader, demo)
+    signUp = signUp or BuildSignUp()
+    local d = signUp
+    d.leader = leader
+    if not demo then d.demo = nil end
+    UI.SignUpMode(true)
+    d.title:SetText(_fmt(L["Waiting for %s"], Full(leader)))
+    d.sub:SetText(L["Everyone in your group leaves, then joins theirs."])
+    d.wait:SetText(_fmt(L["When %s says yes, press We're joining: they're sent your names to invite, your group is told to leave, and their invite is accepted for anyone running this addon."], Full(leader)))
+    d:SetHeight(56 + _ceil(d.wait:GetStringHeight() or 40) + 60)
+    if not d:IsShown() then
+        d:ClearAllPoints()
+        if frame and frame:IsShown() then d:SetPoint("CENTER", frame, "CENTER", 0, 20)
+        else d:SetPoint("CENTER", UIParent, "CENTER", 0, 80) end
+    end
+    d:Show(); d:Raise()
+    return true
+end
+function UI.JoinNow(real)
+    local d = signUp
+    if d and d.demo and not real then
+        -- (the demo: what would be sent, and the ask your group would see)
+        local names = {}
+        for _, m in ipairs(d.party.members) do names[#names + 1] = Full(m.name) end
+        MS.Say(_fmt(L["A sample, not sent: %s"], _fmt(L["Please invite: %s"], table.concat(names, ", "))))
+        MS.Say(_fmt(L["A sample, not sent: %s"], _fmt(L["Joining %s's group: leave the group and accept their invite."], Full(d.leader))))
+        d:Hide()
+        UI.OpenJoinAsk(Full(d.party.members[1].name), d.leader, true)
+        return true
+    end
+    if d then d:Hide() end
+    return MS:JoinTheirGroup()
+end
+MS.onJoinReply = function()
+    local p = MS:PendingJoin()
+    if p and not (signUp and signUp:IsShown()) then UI.OpenJoinWaiting(p.leader) end
+end
+
+-- Your leader pressed We're joining: leave now (and their invite is
+-- accepted for you), or stay.
+local function BuildJoinAsk()
+    local d = CreateFrame("Frame", "MythicScoreboardJoinAsk", UIParent)
+    d:SetFrameStrata("FULLSCREEN_DIALOG"); d:SetToplevel(true)
+    d:SetWidth(380)
+    d:EnableMouse(true); d:SetMovable(true); d:SetClampedToScreen(true)
+    d:RegisterForDrag("LeftButton")
+    d:SetScript("OnDragStart", d.StartMoving)
+    d:SetScript("OnDragStop", d.StopMovingOrSizing)
+    UI.BuildChrome(d, 40)
+    tinsert(UISpecialFrames, "MythicScoreboardJoinAsk")
+    d.title = Text(d, "title", 16, P.bronzeHi); d.title:SetPoint("TOPLEFT", SU_PAD, -14)
+    d.title:SetPoint("RIGHT", -SU_PAD, 0); d.title:SetWordWrap(false)
+    d.text = Text(d, "regular", 13, P.ivory); d.text:SetWordWrap(true); d.text:SetWidth(380 - 2 * SU_PAD)
+    d.text:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -10)
+    d.leave = Button(d, L["Leave group"], true)
+    d.stay = Button(d, L["Stay"])
+    d.leave:SetPoint("BOTTOMRIGHT", -SU_PAD, 14)
+    d.stay:SetPoint("RIGHT", d.leave, "LEFT", -8, 0)
+    d.stay:SetScript("OnClick", function() d:Hide() end)
+    d.leave:SetScript("OnClick", function()
+        d:Hide()
+        if d.demo then MS.Say(L["A sample: you didn't leave your group."]); return end
+        MS:LeaveToJoin(d.leader)
+    end)
+    return d
+end
+function UI.OpenJoinAsk(from, leader, demo)
+    joinAsk = joinAsk or BuildJoinAsk()
+    local d = joinAsk
+    d.leader, d.demo = leader, demo or nil
+    d.title:SetText(_fmt(L["Joining %s's group"], Full(leader)))
+    d.text:SetText(_fmt(L["%s is taking your group to %s's group. Leave now, and their invite is accepted for you."], Full(from), Full(leader)))
+    d:SetHeight(50 + _ceil(d.text:GetStringHeight() or 40) + 56)
+    d:ClearAllPoints(); d:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+    d:Show(); d:Raise()
+    return true
+end
+MS.onJoinAsked = function(from, leader) UI.OpenJoinAsk(from, leader) end
+UI._JoinAsk = function() return joinAsk end      -- (for tests)
 -- /sb demo signup: the box with a made-up group of four (you, a Priest
 -- whose role isn't known, a Rogue, a Paladin remembered as a tank) for a
 -- five-player dungeon; Send only prints the whisper.

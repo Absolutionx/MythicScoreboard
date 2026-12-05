@@ -1302,11 +1302,14 @@ function MS:GroupSignUpMessage(party, g)
     for _, cname in ipairs(party.unknown or {}) do words[#words + 1] = cname end
     return _fmt(L["Hi! There are %d of us (%s). Room for us in %s?"], party.n,
         #words > 0 and table.concat(words, ", ") or "?", (g and (g.name or g.dungeon)) or "your group")
+        .. " " .. L["We'll leave our group when you're ready to invite."]
 end
 function MS:GroupSignUpSend(leader, party, g)
     local send = G("SendChatMessage")
     if send and pcall(send, self:GroupSignUpMessage(party, g), "WHISPER", nil, leader) then
         MS.Say(_fmt(L["Asked %s if there's room for your group."], leader))
+        -- (waiting for their yes: then We're joining, JoinTheirGroup)
+        self.pendingJoin = { leader = leader, party = party, g = g, at = GetTime() }
         return true
     end
     return false
@@ -2030,10 +2033,73 @@ function MS:GroupRequestAnswer(r, yes)
     return ok
 end
 
+-- ── Joining another group with yours ──────────────────────────────────────
+-- The game won't invite anyone already in a group, so a group that signs
+-- up leaves and is invited one by one. We're joining (you, the leader, once
+-- theirs says yes): their leader is whispered the names to invite, your
+-- group told in its chat, the others running this addon asked (a hidden
+-- message) to leave; you leave. For a few minutes after, an invite from
+-- that leader is accepted for you (and for those who left too).
+local JOIN_PREFIX, JOIN_WAIT, ASK_LASTS = "MSJoin", 300, 900
+MS.JOIN_PREFIX = JOIN_PREFIX
+-- (by first name: the game gives a name as "First", "First-Surname" or
+-- "First Surname", depending on where it comes from)
+local function First(n) return (n:match("^([^%-%s]+)") or n):lower() end
+local function SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and First(a) == First(b)
+end
+-- The sign-up you're waiting on an answer to (for ASK_LASTS), or nil.
+function MS:PendingJoin(leader)
+    local p = self.pendingJoin
+    if not p or GetTime() - p.at > ASK_LASTS then self.pendingJoin = nil; return nil end
+    if leader and not SameName(leader, p.leader) then return nil end
+    return p
+end
+local function Leave()
+    local leave = Party("LeaveParty")
+    return leave ~= nil and (pcall(leave))
+end
+local function AcceptFrom(leader) MS.joining = { leader = leader, untilT = GetTime() + JOIN_WAIT } end
+function MS:AcceptsInviteFrom(name)
+    local j = self.joining
+    if j and GetTime() > j.untilT then self.joining = nil; return false end
+    return j ~= nil and SameName(name, j.leader)
+end
+function MS:JoinTheirGroup()
+    local p = self:PendingJoin()
+    local party = self:MyParty()
+    if not p or party.n <= 1 then return false end
+    local names = {}
+    -- (both of a WoW Forever name's parts, as the game shows them)
+    for _, m in ipairs(party.members) do names[#names + 1] = m.name and MS.DisplayName(m.name) or "?" end
+    local send = G("SendChatMessage")
+    if send then
+        pcall(send, _fmt(L["Please invite: %s"], table.concat(names, ", ")), "WHISPER", nil, p.leader)
+        local ch = (G("IsInRaid") and G("IsInRaid")()) and "RAID" or "PARTY"
+        pcall(send, _fmt(L["Joining %s's group: leave the group and accept their invite."], Short(p.leader)), ch)
+        local C = G("C_ChatInfo")
+        if C and C.SendAddonMessage then pcall(C.SendAddonMessage, JOIN_PREFIX, "J|" .. p.leader, ch) end
+    end
+    AcceptFrom(p.leader)
+    self.pendingJoin = nil
+    Leave()
+    MS.Say(_fmt(L["Left your group. %s's invite is accepted for you for the next 5 minutes."], Short(p.leader)))
+    return true
+end
+-- Asked by your leader (We're joining): Leave group leaves, and the other
+-- leader's invite is accepted for you.
+function MS:LeaveToJoin(leader)
+    AcceptFrom(leader)
+    Leave()
+    MS.Say(_fmt(L["Left your group. %s's invite is accepted for you for the next 5 minutes."], Short(leader)))
+    return true
+end
+
 local watch = CreateFrame("Frame")
 watchFrame = watch
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
-                      "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM", "LFG_LIST_ACTIVE_ENTRY_UPDATE" }) do
+                      "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM", "LFG_LIST_ACTIVE_ENTRY_UPDATE",
+                      "CHAT_MSG_ADDON", "PLAYER_LOGIN" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
 local wasListed
@@ -2051,7 +2117,31 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
         -- (the 12th of the whisper's details is the sender's player ID)
         local guid = select(10, ...)
         if MS:MyListing() then MS:AddGroupRequest("whisper", a2, a1, guid) end
+        -- (the leader you signed up with, answering: the We're joining box)
+        if MS:PendingJoin(a2) and MS.onJoinReply then MS.onJoinReply() end
+    elseif event == "PLAYER_LOGIN" then
+        local C = G("C_ChatInfo")
+        if C and C.RegisterAddonMessagePrefix then pcall(C.RegisterAddonMessagePrefix, JOIN_PREFIX) end
+    elseif event == "CHAT_MSG_ADDON" then
+        -- Your leader's We're joining: asked whether to leave.
+        local sender = select(2, ...)
+        if a1 ~= JOIN_PREFIX or type(a2) ~= "string" or type(sender) ~= "string" then return end
+        if MS.IsSecret and (MS.IsSecret(a2) or MS.IsSecret(sender)) then return end
+        local leader = a2:match("^J|(.+)$")
+        if leader and not SameName(sender, MS:UnitPlayerName("player")) and MS.onJoinAsked then
+            MS.onJoinAsked(sender, leader)
+        end
     elseif event == "PARTY_INVITE_REQUEST" then
+        -- (from the leader you're joining: accepted)
+        if MS:AcceptsInviteFrom(a1) then
+            local accept, hide = G("AcceptGroup"), G("StaticPopup_Hide")
+            if accept and pcall(accept) then
+                if hide then pcall(hide, "PARTY_INVITE") end
+                MS.joining = nil
+                MS.Say(_fmt(L["Joined %s's group."], Short(a1)))
+                return
+            end
+        end
         -- (the 7th: the inviter's player ID)
         MS:AddGroupRequest("invited", a1, nil, select(5, ...))
     elseif event == "WHO_LIST_UPDATE" then

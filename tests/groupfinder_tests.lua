@@ -753,7 +753,11 @@ do
         check("the box: the whisper shown", d.msg:GetText():find("1 tank, 1 healer, 1 damage", 1, true), d.msg:GetText())
         check("the box: fits their open spots", d.room:GetText() == "Fits their open spots", d.room:GetText())
         d.send:GetScript("OnClick")(d.send)
-        check("the box: Send sends, and closes", not d:IsShown())
+        check("the box: Send sends, then waits for their yes (We're joining)", sent and d:IsShown() and d.waiting
+            and d.send.label:GetText() == "We're joining" and d.cancel.label:GetText() == "Close", d.send.label:GetText())
+        d.cancel:GetScript("OnClick")(d.cancel)
+        -- (the card's Sign up, while waiting on that leader: We're joining)
+        check("waiting on Corvan", MS:PendingJoin("Corvan") ~= nil and MS:PendingJoin("Someone") == nil)
     end
     check("the leader: a whisper about room for three", sent and sent.kind == "WHISPER" and sent.to == "Corvan"
         and sent.msg:find("3 of us", 1, true) and sent.msg:find("1 tank", 1, true) and sent.msg:find("Shadowfang Keep", 1, true),
@@ -794,14 +798,62 @@ do
         check("sent: 1 healer, 1 damage", sent and sent.msg:find("(1 healer, 1 damage)", 1, true), sent and sent.msg)
         local p3 = MS:MyParty()
         check("next time: remembered as a healer", p3.roles.HEALER == 1 and p3.members[1].src == "remembered", p3.roles.HEALER)
+        d:Hide()
+        -- Their leader whispers back: the waiting box comes back.
+        M.Fire("CHAT_MSG_WHISPER", "sure, come", "Chew")
+        check("their reply: the We're joining box", d:IsShown() and d.waiting)
+        -- We're joining: names whispered, the group told (chat and the hidden
+        -- message), you leave; their invite then accepted, nobody else's.
+        local all, addon, left, accepted, hid = {}, nil, false, false, nil
+        rawset(_G, "SendChatMessage", function(msg, kind, _, to) all[#all + 1] = { msg = msg, kind = kind, to = to } end)
+        local sam0 = C_ChatInfo.SendAddonMessage
+        C_ChatInfo.SendAddonMessage = function(pre, msg, ch) addon = { pre = pre, msg = msg, ch = ch } end
+        C_PartyInfo.LeaveParty = function() left = true end
+        local acc0, hide0 = rawget(_G, "AcceptGroup"), rawget(_G, "StaticPopup_Hide")
+        rawset(_G, "AcceptGroup", function() accepted = true end)
+        rawset(_G, "StaticPopup_Hide", function(w) hid = w end)
+        d.send:GetScript("OnClick")(d.send)
+        check("joining: their leader whispered the names", all[1] and all[1].kind == "WHISPER" and all[1].to == "Chew"
+            and all[1].msg:find("Please invite: ", 1, true), all[1] and all[1].msg)
+        check("joining: your group told", all[2] and all[2].kind == "PARTY" and all[2].msg:find("Joining Chew's group", 1, true), all[2] and all[2].msg)
+        check("joining: the hidden message", addon and addon.pre == "MSJoin" and addon.msg == "J|Chew" and addon.ch == "PARTY")
+        check("joining: you leave, the box closes", left and not d:IsShown() and MS:PendingJoin() == nil)
+        M.Fire("PARTY_INVITE_REQUEST", "Stranger")
+        check("someone else's invite: not accepted", not accepted)
+        M.Fire("PARTY_INVITE_REQUEST", "Chew")
+        check("their invite: accepted, its popup put away", accepted and hid == "PARTY_INVITE")
+        accepted = false
+        M.Fire("PARTY_INVITE_REQUEST", "Chew")
+        check("only once", not accepted)
+        -- In a group whose leader presses We're joining: asked; Leave group
+        -- leaves, and that leader's invite is accepted.
+        left = false
+        M.Fire("CHAT_MSG_ADDON", "MSJoin", "J|Bram", "PARTY", "Yuna")
+        local ask = UI._JoinAsk()
+        check("asked to leave", ask and ask:IsShown() and ask.title:GetText():find("Bram", 1, true))
+        ask.leave:GetScript("OnClick")(ask.leave)
+        check("Leave group: left", left and not ask:IsShown())
+        check("Bram's invite would be accepted", MS:AcceptsInviteFrom("Bram"))
+        MS.joining.untilT = M.now - 1             -- (5 minutes on)
+        M.Fire("PARTY_INVITE_REQUEST", "Bram")
+        check("their invite after 5 minutes: not accepted", not accepted)
+        rawset(_G, "AcceptGroup", acc0); rawset(_G, "StaticPopup_Hide", hide0)
+        C_ChatInfo.SendAddonMessage = sam0
+        rawset(_G, "SendChatMessage", function(msg, kind, _, to) sent = { msg = msg, kind = kind, to = to } end)
         -- /sb demo signup: the box with a made-up group; Send only prints.
         MS:SetSetting("groupRoles", nil)
         sent = nil
         SlashCmdList["MYTHICSCOREBOARD"]("demo signup")
         check("demo: the box, four of you", d:IsShown() and d.rows[4]:IsShown() and d.title:GetText():find("Upper Blackrock Spire", 1, true))
         d.send:GetScript("OnClick")(d.send); d.send:GetScript("OnClick")(d.send)
-        check("demo: Send prints, sends nothing, remembers nothing", not sent and not d:IsShown()
+        check("demo: Send prints, sends nothing, remembers nothing; then waits", not sent and d:IsShown() and d.waiting
             and M.printed[#M.printed]:find("A sample, not sent", 1, true) and MS:GetSetting("groupRoles") == nil, M.printed[#M.printed])
+        d.send:GetScript("OnClick")(d.send)
+        local ask = UI._JoinAsk()
+        check("demo: We're joining prints, and shows the ask your group would see", not sent and not d:IsShown()
+            and ask:IsShown() and M.printed[#M.printed]:find("Joining Chew's group", 1, true), M.printed[#M.printed])
+        ask.leave:GetScript("OnClick")(ask.leave)
+        check("demo: Leave group leaves nothing", M.printed[#M.printed]:find("didn't leave", 1, true))
         MS:GroupFinderSignUp("Chew", false, { name = "Upper Blackrock Spire", open = { "HEALER", "DAMAGER" } }, true)
         check("direct (no box): 1 damage and a Priest, not 2 damage", sent and sent.msg:find("2 of us (1 damage, Priest)", 1, true),
             sent and sent.msg)
