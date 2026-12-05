@@ -1272,6 +1272,8 @@ do
     check("test: the game's functions listed", all:find("AcceptGroup", 1, true) and all:find("LeaveParty", 1, true), all:sub(1, 200))
     check("test: the hidden message came back", all:find("Hidden message to .-yes") ~= nil, all)
     check("test: the whisper, with its player ID", all:find("Player-1-ME", 1, true) ~= nil)
+    check("test: the sign-up whisper and Please invite, for a sample group", all:find("sign-up whisper (a sample group of four", 1, true)
+        and all:find("Please invite (", 1, true), all)
     check("test: the ask shown, as a sample", UI._JoinAsk():IsShown() and UI._JoinAsk().demo)
     UI._JoinAsk():Hide()
     -- /sb groups test invite: the next invite's details shown.

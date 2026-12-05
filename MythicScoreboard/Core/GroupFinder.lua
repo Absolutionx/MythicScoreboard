@@ -2148,6 +2148,31 @@ function MS:GroupJoinTest(arg)
     end
     -- (WoW Forever: a whisper to a first name alone finds no one; the full name does)
     local okW = send and pcall(send, TEST_WHISPER, "WHISPER", nil, kept or first)
+    -- The sign-up whisper and the names to invite, as your group (or, on
+    -- your own, a sample group of four) would send them: whispered to you.
+    local party = self:MyParty()
+    local sample = party.n <= 1
+    if sample then
+        local mine
+        for k, on in pairs(self:MyRoles()) do if on then mine = (mine == nil) and k or false end end
+        local can = MS.ClassRoles(cfile)
+        local members = {
+            { name = kept or first, class = cfile, classFile = cfile, role = (#can == 1 and can[1]) or mine or nil },
+            { name = "Lumina-Brightwater", class = "Priest", classFile = "PRIEST", role = "HEALER" },
+            { name = "Shadestep-Ravenshadow", class = "Rogue", classFile = "ROGUE", role = "DAMAGER" },
+            { name = "Aldric-Stonehelm", class = "Paladin", classFile = "PALADIN", role = "TANK" },
+        }
+        party = { n = #members, members = members }
+        party.roles, party.unknown = MS.PartyCount(members)
+    end
+    local signUp = self:GroupSignUpMessage(party, { name = "Upper Blackrock Spire" })
+    local names = {}
+    for _, m in ipairs(party.members or {}) do names[#names + 1] = m.name or "?" end
+    local invite = _fmt(L["Please invite: %s"], table.concat(names, ", "))
+    TP("  The sign-up whisper (%s, %d characters of 255): whispered to you", sample and "a sample group of four" or "your group", #signUp)
+    if send then pcall(send, signUp, "WHISPER", nil, kept or first) end
+    TP("  Please invite (%d characters of 255): whispered to you", #invite)
+    if send then pcall(send, invite, "WHISPER", nil, kept or first) end
     TP("  Sent yourself a hidden message and a whisper; results in 4 seconds...")
     C_Timer.After(4, function()
         local t = joinTest
