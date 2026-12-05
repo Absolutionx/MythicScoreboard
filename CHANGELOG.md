@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.22.0
+
+### WoW Forever
+- **Signing up with your group, done properly.** As your group's leader, Sign up now opens a box before anything is sent:
+  - Everyone in your group, with only the roles their class can play. Rogues, Mages, Warlocks and Hunters are damage, no question asked.
+  - Roles filled in from what's known: the one you picked, a tank or healer the game knows, or one set before. Roles you set are remembered for next time.
+  - The whisper shown before it goes, and whether you fit their open spots.
+  - Send waits until everyone has a role, so a healer friend is no longer sent as "damage".
+- **Joining their group.** The game won't invite anyone already in a group, so once their leader says yes, press **We're joining**:
+  - Their leader is whispered your names to invite, and your group is told in party chat.
+  - Group members running this addon are asked to leave with one click.
+  - You leave, and their leader's invite is accepted for you (and for those who left) for the next 5 minutes. Only theirs, matched by who they are, not just their name.
+- **The world map no longer gets blocked in combat** (an "action blocked" error and quest markers that stopped working). Dungeon entrances and the route are now drawn without touching the map's own markers.
+- **More bosses:** the rares Mopes (Blackmaw Hold) and King Op (Shaper's Terrace), and the summoned Crimson Hammersmith and Black Guard Swordsmith (Stratholme). A fight against several creatures, like the Ravasaur Hunters, now gets a portrait the first time you fight it.
+- **The arrow uses far less of your computer's time** while you travel.
+- **No stutter in big battlegrounds** when people join or leave: the blacklist check waits for the group to settle.
+
+### Everyone
+- **The timeline handles long, crowded runs** (Blackrock Depths with all its bosses):
+  - Up to four rows of portraits, the window growing to fit.
+  - Long stretches of trash drawn shorter, so each boss sits over its own fight, its name on one line (the kill time is in its tooltip).
+  - Hovering a portrait lights its line and its fight on the bar.
+  - The time axis marks every 5 minutes, and times on the bar stay clear of the death marks.
+- **`/sb cpu`** shows how much time each addon is taking: just after a group change, or over a number of seconds (`/sb cpu 30`).
+
 ## 2.21.0
 
 ### WoW Forever
