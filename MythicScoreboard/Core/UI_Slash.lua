@@ -19,6 +19,97 @@ local LANG_NAMES = {
 
 -- /sb lang [code]: shows the addon in another language from the next
 -- /reload, to check a translation without changing the game's language.
+-- ── /sb cpu: which addon is busy when the group changes ───────────────────
+-- For the next group changes (a 40-player battleground, say): every
+-- addon's time over the two seconds after each, the slowest frame, and how
+-- much of it addons account for. A diagnostic, in English.
+local cpu = { on = false }
+local G = function(n) return rawget(_G, n) end
+local function AddOnNames()
+    local CA = rawget(_G, "C_AddOns")
+    local num = (CA and CA.GetNumAddOns) or rawget(_G, "GetNumAddOns")
+    local info = (CA and CA.GetAddOnInfo) or rawget(_G, "GetAddOnInfo")
+    local loaded = (CA and CA.IsAddOnLoaded) or rawget(_G, "IsAddOnLoaded")
+    local out = {}
+    for i = 1, (num and num() or 0) do
+        local name = info(i)
+        if name and loaded and loaded(name) then out[#out + 1] = name end
+    end
+    return out
+end
+local function CPUReport()
+    local w = cpu.window
+    cpu.window = nil
+    if not w then return end
+    local rows = {}
+    local sum = 0
+    for name, ms in pairs(w.by) do
+        if ms >= 0.05 then rows[#rows + 1] = { name = name, ms = ms } end
+        sum = sum + ms
+    end
+    table.sort(rows, function(a, b) return a.ms > b.ms end)
+    MS.Say(_fmt("Group change: slowest frame %.0f ms; addons %.1f ms over %d frames (2 s).",
+        w.slowest, sum, w.frames))
+    for i = 1, math.min(6, #rows) do MS.Say(_fmt("   %s: %.1f ms", rows[i].name, rows[i].ms)) end
+    if #rows == 0 then MS.Say("   (no addon took any time to speak of: the game itself)") end
+end
+local cpuFrame = CreateFrame("Frame", nil, UIParent)
+cpuFrame:Hide()
+local lastFrameAt
+cpuFrame:SetScript("OnUpdate", function()
+    local w = cpu.window
+    if not w then cpuFrame:Hide(); return end
+    local now = G("debugprofilestop")()
+    if lastFrameAt then w.slowest = math.max(w.slowest, now - lastFrameAt) end
+    lastFrameAt = now
+    w.frames = w.frames + 1
+    local P = rawget(_G, "C_AddOnProfiler")
+    if P and P.GetAddOnMetric and Enum and Enum.AddOnProfilerMetric then
+        for _, name in ipairs(cpu.names) do
+            local ok, ms = pcall(P.GetAddOnMetric, name, Enum.AddOnProfilerMetric.LastTime)
+            if ok and type(ms) == "number" then w.by[name] = (w.by[name] or 0) + ms end
+        end
+    end
+    if GetTime() >= w.untilT then
+        if not (P and P.GetAddOnMetric) and G("UpdateAddOnCPUUsage") then
+            -- (the older way: totals since the last look, with scriptProfile on)
+            G("UpdateAddOnCPUUsage")()
+            for _, name in ipairs(cpu.names) do
+                local now2 = G("GetAddOnCPUUsage")(name) or 0
+                w.by[name] = now2 - (w.start[name] or 0)
+            end
+        end
+        CPUReport()
+        cpuFrame:Hide()
+    end
+end)
+MS:On("GROUP_ROSTER_UPDATE", function()
+    if not cpu.on or cpu.window then return end
+    local w = { by = {}, start = {}, slowest = 0, frames = 0, untilT = GetTime() + 2 }
+    local P = rawget(_G, "C_AddOnProfiler")
+    if not (P and P.GetAddOnMetric) and G("UpdateAddOnCPUUsage") then
+        G("UpdateAddOnCPUUsage")()
+        for _, name in ipairs(cpu.names) do w.start[name] = G("GetAddOnCPUUsage")(name) or 0 end
+    end
+    cpu.window, lastFrameAt = w, nil
+    cpuFrame:Show()
+end)
+local function CPUCommand()
+    cpu.on = not cpu.on
+    if not cpu.on then MS.Say("CPU check off."); return end
+    cpu.names = AddOnNames()
+    local P = rawget(_G, "C_AddOnProfiler")
+    if P and P.GetAddOnMetric then
+        MS.Say("CPU check on: the next group changes are measured (each addon's time over the next 2 s). /sb cpu again to stop.")
+    elseif G("GetCVar") and G("GetCVar")("scriptProfile") == "1" then
+        MS.Say("CPU check on (script profiling): the next group changes are measured. /sb cpu again to stop.")
+    else
+        MS.Say("This client measures addons only with script profiling: type /console scriptProfile 1, then /reload, then /sb cpu again. (Turn it off after: /console scriptProfile 0 and /reload, as it slows everything a little.)")
+        cpu.on = false
+    end
+end
+MS._CPUCommand = CPUCommand                   -- for tests
+
 local function LangCommand(arg)
     local say = MS.Say
     local acc = MS.AccountDB()
@@ -95,6 +186,8 @@ SlashCmdList["MYTHICSCOREBOARD"] = function(msg)
         else
             MS.Say(L["That item isn't on any of your runs from the last day."])
         end
+    elseif cmd == "cpu" then
+        CPUCommand()
     elseif cmd == "" then
         if MS.OpenBoard then MS:OpenBoard() else MS:ShowScoreboard() end
     elseif cmd == "stats" then
