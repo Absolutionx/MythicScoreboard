@@ -102,6 +102,28 @@ for k in pairs(MythicScoreboardPortraitsDB.display) do if k:find("taragaman") th
 check("met before: creature kept", MS:BossNpcID("Taragaman the Hungerer") == 11520)
 MS:BossPortrait({ name = "Taragaman the Hungerer" }, MS.currentRun); M.RunTimers(10)
 check("met before: portrait back", select(2, MS:BossPortrait({ name = "Taragaman the Hungerer" }, MS.currentRun)) == 7970)
+-- A fight against several creatures, none named after it nor marked a boss
+-- (Shaper's Terrace's Ravasaur Hunters): the first one targeted in it gives
+-- the encounter its portrait. Out of the fight: not.
+MODELS[6507] = 1751
+local uac0 = rawget(_G, "UnitAffectingCombat")
+local fighting = true
+rawset(_G, "UnitAffectingCombat", function(u) return u == "target" and fighting end)
+M.roster.target = { name = "Ravasaur Hunter", guid = "Creature-0-6826-389-24-6507-DDDD", npc = true, hostile = true }
+M.Fire("PLAYER_TARGET_CHANGED"); M.RunTimers(10)
+check("out of its fight: nothing for the encounter", MS:BossPortrait({ name = "Ravasaur Hunters" }, MS.currentRun) == nil)
+M.Fire("ENCOUNTER_START", 3499, "Ravasaur Hunters", 1, 5)
+M.Fire("PLAYER_TARGET_CHANGED"); M.RunTimers(10)
+local k4, id4 = MS:BossPortrait({ name = "Ravasaur Hunters" }, MS.currentRun)
+check("in its fight: the first targeted gives the encounter its portrait", k4 == "display" and id4 == 1751, tostring(id4))
+M.roster.target = { name = "Ravasaur Juvenile", guid = "Creature-0-6826-389-24-6505-EEEE", npc = true, hostile = true }
+MODELS[6505] = 999
+M.Fire("PLAYER_TARGET_CHANGED"); M.RunTimers(10)
+check("then kept: the next one doesn't replace it", select(2, MS:BossPortrait({ name = "Ravasaur Hunters" }, MS.currentRun)) == 1751)
+M.Fire("ENCOUNTER_END", 3499, "Ravasaur Hunters", 1, 5, 1)
+rawset(_G, "UnitAffectingCombat", uac0)
+M.roster.target = nil
+
 -- /sb bosses: how many are known, and which are still to meet.
 M.printed = {}
 SlashCmdList.MYTHICSCOREBOARD("bosses")

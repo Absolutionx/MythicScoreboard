@@ -248,11 +248,29 @@ local function NotBossNow()
     end
     return notBoss
 end
+-- Whether a name has a portrait already: learned, or in the built-in list.
+local _activeEncounter          -- (the encounter going on: its name)
+local _builtInRef               -- (BuiltIn, below)
+-- (WoW Forever only: on retail, every encounter has the journal's icon)
+local function HasPortrait(name)
+    local key = name and Norm(name)
+    if not key or MS.FLAVOR ~= "forever" then return true end
+    local ids = _builtInRef and _builtInRef()[key]
+    return Store()[key] ~= nil or (ids ~= nil and (ids.display ~= nil or ids.npc ~= nil))
+end
+
 local function Consider(unit, src)
     if not UnitExists(unit) or UnitIsPlayer(unit) then return end
     if Safe(UnitIsFriend, "player", unit) then return end
     local name = UnitName(unit)
     if Secret(name) or type(name) ~= "string" then return end
+    -- (an encounter whose creatures the game doesn't mark as bosses, nor
+    -- name after it, and no portrait yet: the first one you target in it)
+    local enc = _activeEncounter
+    if enc and src == "target" and not HasPortrait(enc) and Safe(UnitAffectingCombat, unit) then
+        TryUnit(unit, "encounter-target", enc)
+        return
+    end
     local key = Norm(name)
     if Store()[key] then return end
     local no = NotBossNow()
@@ -390,6 +408,8 @@ local function BuiltIn()
     end
     return _builtIn
 end
+
+_builtInRef = BuiltIn
 
 -- A boss's name and aliases, normalised.
 local function KeysFor(name, aliases)
@@ -541,7 +561,6 @@ function MS:CheckBossNpcs(onDone)
 end
 
 -- ── Events ─────────────────────────────────────────────────────────────────
-local _activeEncounter
 local OnEvent   -- below
 -- Targets, mouse-overs and nameplates are only looked at during a run.
 local RUN_EVENTS = { "ENCOUNTER_START", "ENCOUNTER_END", "INSTANCE_ENCOUNTER_ENGAGE_UNIT",
@@ -566,8 +585,10 @@ local function OnRunEvent(event, ...)
         C_Timer.After(0.5, function()
             if not UnitExists("boss1") then return end
             -- Single-boss encounters: the encounter name gets the portrait too.
+            -- One of several (the Ravasaur Hunters): so does an encounter with
+            -- none of its own, from the first of them.
             local single = not UnitExists("boss2")
-            TryUnit("boss1", "encounter", single and _activeEncounter or nil)
+            TryUnit("boss1", "encounter", (single or not HasPortrait(_activeEncounter)) and _activeEncounter or nil)
         end)
     elseif event == "ENCOUNTER_END" then
         _activeEncounter = nil

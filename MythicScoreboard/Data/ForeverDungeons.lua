@@ -169,7 +169,8 @@ D.DUNGEONS = {
     ["Stratholme: Living"] = { levels = {58, 60}, final = "Balnazzar", bosses = {
         { "Skul", rare = true }, { "Hearthsinger Forresten", rare = true }, "The Unforgiven",
         "Timmy the Cruel", { "Malor the Zealous", rare = true }, { "Postmaster Malown", summon = true },
-        { "Ezra Grimm", rare = true, aka = { "Fras Siabi" } }, "Cannon Master Willey", "Archivist Galford",
+        { "Ezra Grimm", rare = true, aka = { "Fras Siabi" } }, { "Crimson Hammersmith", summon = true },
+        "Cannon Master Willey", "Archivist Galford",
         { "Jarien and Sothos", summon = true, aka = { "Jarien", "Sothos" } }, "Balnazzar",
     }},
     ["Stratholme: Undead"] = { levels = {58, 60}, final = "Baron Rivendare", bosses = {

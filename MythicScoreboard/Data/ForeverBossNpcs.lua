@@ -213,6 +213,7 @@ MS.ForeverData.BOSSES = {
     ["Malor the Zealous"]      = { npc = 11032, display = 10458 },
     ["Postmaster Malown"]      = { npc = 11143, display = 10669 },
     ["Ezra Grimm"]             = { npc = 11058, display = 10475 },
+    ["Crimson Hammersmith"]    = { npc = 11120 },      -- (its model: asked of the game)
     ["Cannon Master Willey"]   = { npc = 10997, display = 10674 },
     ["Archivist Galford"]      = { npc = 10811, display = 10544 },
     ["Balnazzar"]              = { npc = 10813, display = 10691 },
