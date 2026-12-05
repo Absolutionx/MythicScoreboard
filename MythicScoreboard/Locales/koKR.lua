@@ -846,3 +846,12 @@ T["A sample: you didn't leave your group."] = "예시: 파티를 떠나지 않�
 T["Joining %s's group"] = "%s의 파티로 이동"
 T["%s is taking your group to %s's group. Leave now, and their invite is accepted for you."] = "%s님이 파티를 %s의 파티로 옮깁니다. 지금 떠나면 초대가 자동 수락됩니다."
 T["Pick a role for %s first."] = "먼저 %s의 역할을 고르세요."
+
+-- Raids: real raids
+T["%d h"] = "%d시간"
+T["Died"] = "사망"
+T["No bosses down yet"] = "아직 처치한 우두머리 없음"
+T["Not killed"] = "처치 안 함"
+T["Saved, resets in %s"] = "귀속됨, %s 후 초기화"
+T["You carry %s"] = "%s 소지 중"
+T["You need %s to enter"] = "입장하려면 %s 필요"

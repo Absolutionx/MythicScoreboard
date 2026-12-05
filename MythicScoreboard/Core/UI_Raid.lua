@@ -17,7 +17,6 @@ local _fmt, _floor, _max, _min, _ceil = string.format, math.floor, math.max, mat
 local W, PAD = UI.FRAME_W, 22
 local HDR_H, PULLS_H, TABS_H, FOOT_H = 86, 132, 44, 36
 local VIEW_Y = -(HDR_H + PULLS_H + TABS_H)
-local ME = "Brannick Pinecrest"                   -- the sample's "you"
 local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 
 local function Clock(s)
@@ -86,7 +85,7 @@ function UI.RaidPlayerTooltip(owner, p, r, metric)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local cr, cg, cb = UI.ClassColor(p.class)
     GameTooltip:SetText(p.name, cr, cg, cb)
-    Tip2(L[ROLE_NAME[p.role] or "Damage"] .. (p.name == ME and ("  ·  " .. L["You"]) or ""),
+    Tip2(L[ROLE_NAME[p.role] or "Damage"] .. (p.me and ("  ·  " .. L["You"]) or ""),
         p.group and _fmt(L["Group %d"], p.group) or "", GREY, GREY)
     GameTooltip:AddLine(" ")
     for _, s in ipairs(TIP_STATS) do
@@ -106,7 +105,7 @@ function UI.RaidPlayerTooltip(owner, p, r, metric)
         Tip2("  " .. L[DISPEL_NAME[e.name] or e.name], tostring(e.amount))
     end)
     TipSection(L["Deaths"], p.deathLog, 0, function(e)
-        Tip2("  " .. L["Killed by"] .. " " .. e.by, Clock(e.t), P.bloodHi, GREY)
+        Tip2(e.by and ("  " .. L["Killed by"] .. " " .. e.by) or ("  " .. L["Died"]), Clock(e.t), P.bloodHi, GREY)
     end)
     GameTooltip:Show()
 end
@@ -161,7 +160,7 @@ end
 
 local function PaintRow(row, p, idx)
     local cr, cg, cb = UI.ClassColor(p.class)
-    local me = p.name == ME
+    local me = p.me
     row.stripe:SetShown(idx % 2 == 0)
     row.selfBg:SetShown(me)
     for i = 1, 4 do row.selfLine[i]:SetShown(me) end
@@ -260,6 +259,9 @@ local function BuildHeader(f, r, t)
     sub:SetPoint("LEFT", pill, "RIGHT", 10, 0)
     sub:SetText(_fmt(L["%d of %d bosses"], r.killed, r.bosses))
 
+    -- A real raid: its lockout and what it needs to enter, after the bosses
+    -- line (UI_RaidLive.lua).
+    if not r.sample and UI.RaidStatusTags then UI.RaidStatusTags(f, r, sub) end
     -- A work in progress, said where it can't be missed: an amber tag after
     -- the bosses line, saying these are sample raids; more on hover.
     local AMBER = { 1, 0.66, 0.2 }
@@ -292,6 +294,7 @@ local function BuildHeader(f, r, t)
     end)
     wip:SetScript("OnMouseUp", function() GameTooltip:Hide(); UI.ShowRaidLinks(wip) end)
     f.wipNote = wip
+    if not r.sample then wip:Hide() end
     if r.focus then
         -- One fight: which, and how it ended.
         local p = r.pulls[r.focus]
@@ -411,7 +414,7 @@ end)
 
 local MED_R = 14
 local function NpcOf(r, name)
-    for _, e in ipairs((UI.RAID_ENCOUNTERS or {})[r.key] or {}) do if e.name == name then return e.npc end end
+    for _, e in ipairs((UI.RAID_ENCOUNTERS or {})[r.raid or r.key] or {}) do if e.name == name then return e.npc end end
 end
 local function Medallion(f, name, npc, cx, cy)
     local m = CreateFrame("Frame", nil, f)
@@ -674,7 +677,7 @@ local function BuildPulls(f, r)
             GameTooltip:SetText(MS.Plural(#dm.list, "%d death", "%d deaths"), P.bloodHi[1], P.bloodHi[2], P.bloodHi[3])
             for _, e in ipairs(dm.list) do
                 local cr, cg, cb = UI.ClassColor(e.p.class)
-                GameTooltip:AddDoubleLine(e.p.name .. "  |cffa09a8c" .. e.by .. "|r", Clock(e.t), cr, cg, cb, 0.8, 0.8, 0.8)
+                GameTooltip:AddDoubleLine(e.p.name .. (e.by and ("  |cffa09a8c" .. e.by .. "|r") or ""), Clock(e.t), cr, cg, cb, 0.8, 0.8, 0.8)
             end
             GameTooltip:Show()
         end)
@@ -750,8 +753,8 @@ local function ItemTip(owner, e, who, anchor)
     if e.link then
         pcall(GameTooltip.SetHyperlink, GameTooltip, e.link)
     else
-        GameTooltip:SetText(e.name, qr, qg, qb)
-        GameTooltip:AddLine(_fmt(L["%d item level"], e.ilvl), 1, 0.82, 0)
+        GameTooltip:SetText(e.name or "?", qr, qg, qb)
+        if e.ilvl then GameTooltip:AddLine(_fmt(L["%d item level"], e.ilvl), 1, 0.82, 0) end
     end
     GameTooltip:AddLine(" ")
     if who then
@@ -773,10 +776,10 @@ local function LootIcons(row, x, list, p)
         b:SetSize(22, 22); b:SetPoint("LEFT", row, "LEFT", x + (i - 1) * 26, 0)
         b:SetFrameLevel(row:GetFrameLevel() + 3)
         local ic = b:CreateTexture(nil, "ARTWORK"); ic:SetAllPoints()
-        ic:SetTexture("Interface\\Icons\\" .. e.icon); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ic:SetTexture(e.tex or ("Interface\\Icons\\" .. (e.icon or "INV_Misc_QuestionMark"))); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         Outline(b, { qr, qg, qb }, 1, "OVERLAY")
         local il = Text(b, "semibold", 10, P.ivory, "CENTER")
-        il:SetPoint("BOTTOM", b, "BOTTOM", 0, -1); il:SetText(tostring(e.ilvl))
+        il:SetPoint("BOTTOM", b, "BOTTOM", 0, -1); il:SetText(e.ilvl and tostring(e.ilvl) or "")
         b:EnableMouse(true)
         b:SetScript("OnEnter", function(self) ItemTip(self, e, p) end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1021,7 +1024,7 @@ local function FillRanks(v, r, t, m)
         c.player = p
         local val = p[m.key] or 0
         local cr, cg, cb = UI.ClassColor(p.class)
-        local me = p.name == ME
+        local me = p.me
         c.selfBg:SetShown(me)
         local cc = UI.CLASS_ICON_COORDS[p.class] or UI.CLASS_ICON_COORDS.UNKNOWN
         c.icon:SetTexCoord(cc[1], cc[2], cc[3], cc[4])
@@ -1077,11 +1080,11 @@ local function LootRow(v, y, e, idx, byName)
     local holder = CreateFrame("Frame", nil, row)
     holder:SetSize(26, 26); holder:SetPoint("LEFT", PAD - 2, 0)
     local ic = holder:CreateTexture(nil, "ARTWORK"); ic:SetAllPoints()
-    ic:SetTexture("Interface\\Icons\\" .. e.icon); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic:SetTexture(e.tex or ("Interface\\Icons\\" .. (e.icon or "INV_Misc_QuestionMark"))); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     Outline(holder, { qr, qg, qb }, 1, "OVERLAY")
-    local item = Text(row, "semibold", 15, { qr, qg, qb }); item:SetPoint("LEFT", LCOLS[1].x - 2, 0); item:SetText(e.name)
+    local item = Text(row, "semibold", 15, { qr, qg, qb }); item:SetPoint("LEFT", LCOLS[1].x - 2, 0); item:SetText(e.name or "?")
     local il = Text(row, "medium", 15, P.ivory, "RIGHT"); il:SetPoint("RIGHT", row, "LEFT", LCOLS[2].x - 2, 0)
-    il:SetText(tostring(e.ilvl))
+    il:SetText(e.ilvl and tostring(e.ilvl) or "")
     row.name:ClearAllPoints(); row.name:SetPoint("LEFT", LCOLS[3].x - 2, 0)
     local boss = Text(row, "medium", 15, P.ash); boss:SetPoint("LEFT", LCOLS[4].x - 2, 0)
     local from = e.boss or e.from and _fmt(L["Boss %d"], e.from) or ""
@@ -1211,6 +1214,9 @@ local lastBoard, lastRaid
 
 local function OpenRaid(r, quiet)
     HideAll()
+    -- (a real raid's window is built again when it has more to show)
+    local had = windows[r.key]
+    if had and had.run.rev ~= r.rev then had:Hide(); windows[r.key] = nil end
     if not windows[r.key] then
         local ok, f = pcall(Build, r)
         if not ok then MS:ReportError("Raid", f); return end
@@ -1222,11 +1228,16 @@ local function OpenRaid(r, quiet)
     f:Show()
     if UI.ShowRaidFrame then UI.ShowRaidFrame(r, f) end
     lastBoard, lastRaid = "raid", r
-    if not quiet then MS.Say(L["A sample raid, not saved. Type /sb raid to close it."]) end
+    if not quiet and r.sample then MS.Say(L["A sample raid, not saved. Type /sb raid to close it."]) end
     return f
 end
 
 local function OpenDungeon() MS:ShowScoreboard() end
+UI.OpenRaidWindow = OpenRaid
+-- The raid window open now, or nil.
+function UI.RaidWindowShown()
+    for _, f in pairs(windows) do if f:IsShown() then return f end end
+end
 
 -- ── One fight on its own ───────────────────────────────────────────────────
 -- Clicking a boss (or a fight on the timeline) shows that pull alone, as the
@@ -1252,8 +1263,15 @@ local function FightOf(r, idx)
     for i, pl in ipairs(r.players) do
         local k = d / all * (0.8 + ((i * 7 + idx * 13) % 9) / 20)
         local np = setmetatable({}, { __index = pl })
-        np.damage, np.healing, np.taken = _floor(pl.damage * k), _floor(pl.healing * k), _floor(pl.taken * k)
-        np.kicks, np.dispels = _floor(pl.kicks * k + 0.5), _floor(pl.dispels * k + 0.5)
+        local st = p.stats and (p.stats[pl.name] or { 0, 0, 0, 0, 0 })
+        if st then
+            -- (a real fight: its own numbers; spells shared as over the raid)
+            np.damage, np.healing, np.taken, np.kicks, np.dispels = st[1], st[2], st[3], st[4], st[5]
+            k = (pl.damage or 0) > 0 and st[1] / pl.damage or 0
+        else
+            np.damage, np.healing, np.taken = _floor(pl.damage * k), _floor(pl.healing * k), _floor(pl.taken * k)
+            np.kicks, np.dispels = _floor(pl.kicks * k + 0.5), _floor(pl.dispels * k + 0.5)
+        end
         np.spells, np.heals = Scale(pl.spells, k), Scale(pl.heals, k)
         np.dispelTypes = Scale(pl.dispelTypes, np.dispels / _max(1, pl.dispels))
         np.deathLog = {}
@@ -1297,6 +1315,8 @@ end
 -- The raid for where you are. There's no raid tracking yet, so for now it's
 -- the sample nearest the instance's size.
 local function RaidHere()
+    local live = UI.RaidCurrentView and UI.RaidCurrentView()
+    if live then return live end
     local maxPlayers = select(5, GetInstanceInfo()) or 10
     return UI.RaidDemo(maxPlayers > 25 and "40" or maxPlayers > 10 and "20" or "10")
 end
@@ -1444,7 +1464,8 @@ local function AddDungeonSwitch()
     if not sb or sb.raidButton or not sb.CloseButton then return end
     local b = SwitchButton(sb.CloseButton:GetParent(), L["Raids"], L["Open the raid scoreboard"], function()
         sb:Hide()
-        OpenRaid(lastRaid or RaidHere() or UI.RaidDemo("10"), true)
+        local list = UI.RaidHistory and UI.RaidHistory() or {}
+        OpenRaid((UI.RaidCurrentView and UI.RaidCurrentView()) or lastRaid or list[1] or UI.RaidDemo("10"), true)
     end)
     -- Under the gear and close buttons, as wide as the two.
     b:SetSize(68, 24)

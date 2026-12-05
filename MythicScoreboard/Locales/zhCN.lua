@@ -846,3 +846,12 @@ T["A sample: you didn't leave your group."] = "示例：你没有离开队伍。
 T["Joining %s's group"] = "加入 %s 的队伍"
 T["%s is taking your group to %s's group. Leave now, and their invite is accepted for you."] = "%s 正带领你们的队伍加入 %s 的队伍。现在离队，邀请会自动为你接受。"
 T["Pick a role for %s first."] = "请先为 %s 选择职责。"
+
+-- Raids: real raids
+T["%d h"] = "%d小时"
+T["Died"] = "死亡"
+T["No bosses down yet"] = "尚未击败首领"
+T["Not killed"] = "未击败"
+T["Saved, resets in %s"] = "已锁定，%s后重置"
+T["You carry %s"] = "你携带了%s"
+T["You need %s to enter"] = "需要%s才能进入"

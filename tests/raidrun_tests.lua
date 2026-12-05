@@ -1,0 +1,158 @@
+-- usage: lua5.1 raidrun_tests.lua DIR TOC   (WoW Forever: real raids recorded and shown)
+table.unpack = table.unpack or unpack
+local M = dofile("wowmock.lua")
+GetItemInfoInstant = function(link)
+    local id = tonumber(tostring(link):match("item:(%d+)"))
+    if not id then return nil end
+    return id, nil, nil, "INVTYPE_2HWEAPON", nil, 2
+end
+M.LoadTOC(arg[1], arg[2])
+local MS = rawget(_G, "MythicScoreboard")
+local UI = MS.UI
+local fails, passes = 0, 0
+local function check(name, cond, detail)
+    if cond then passes = passes + 1 else fails = fails + 1; io.stdout:write("FAIL ", name, "  ", tostring(detail or ""), "\n") end
+end
+if MS.FLAVOR ~= "forever" then
+    io.stdout:write("raidrun_tests: 0 passed, 0 failed (retail: no raid tracking)\n")
+    os.exit(0)
+end
+local clock = 1800000000
+time = function() return clock end
+local function wait(s) clock = clock + s; M.Advance(s) end
+
+M.instance = { "Orgrimmar", "none", 0 }
+M.Fire("ADDON_LOADED", "MythicScoreboard"); M.RunTimers(2)
+
+-- The damage meter: each player's damage (and heals) as the game has it.
+local GUID = { Jay = "Player-1-AAA", Akasha = "Player-1-BBB", Girthy = "Player-1-CCC", Skip = "Player-1-DDD", Hizazi = "Player-1-EEE" }
+local function Meter(dmg, heal)
+    local function S(t)
+        local list = {}
+        for n, v in pairs(t) do list[#list + 1] = { name = n, sourceGUID = GUID[n], totalAmount = v } end
+        return { duration = 100, combatSources = list }
+    end
+    M.meter[0], M.meter[2] = S(dmg), S(heal or {})
+end
+-- Before the raid, the meter already has some (open world): not the raid's.
+Meter({ Jay = 1000, Akasha = 2000 })
+
+-- Walking in, by the entrance in Mount Hyjal.
+MS.ForeverDoorJustUsed = function() return { map = 2500, x = 0.70, y = 0.62 } end
+M.instance = { "Barrow Deeps", "raid", 14 }
+M.Fire("PLAYER_ENTERING_WORLD"); wait(2)
+local run = MS:CurrentRaid()
+check("in Barrow Deeps: a run", run and run.name == "Barrow Deeps" and run.raid == "barrow" and run.size == 10, run and run.name)
+check("its eight bosses", run and run.bosses == 8 and run.bossNames[8] == "Sonya Darkhallow")
+check("everyone in it", run and #run.players == 5, run and #run.players)
+local function P(n) for _, p in ipairs(run.players) do if p.name:match("^" .. n) then return p end end end
+check("roles: the tank and healer the game knows; a mage is damage", P("Girthy").role == "TANK"
+    and P("Skip").role == "HEALER" and P("Akasha").role == "DAMAGER")
+check("you", P("Jay").me == true)
+check("the entrance learned", #MS:RaidDoors() == 1 and MS:RaidDoors()[1].raid == "barrow" and MS:RaidDoors()[1].map == 2500)
+
+-- The meter: only what's after the raid began counts.
+wait(6)
+check("the meter's earlier numbers left out", P("Jay").damage == 0 and P("Akasha").damage == 0, P("Jay").damage)
+Meter({ Jay = 6000, Akasha = 4000 }, { Skip = 9000 })
+wait(6)
+check("then the raid's own", P("Jay").damage == 5000 and P("Akasha").damage == 2000 and P("Skip").healing == 9000, P("Jay").damage)
+
+-- A wipe on Chillhowl (a death in it, the boss at 40%), then the kill.
+M.Fire("ENCOUNTER_START", 3491, "Chillhowl", 14, 10)
+wait(3)
+M.dead.party1 = true; wait(1)
+check("a death counted", P("Akasha").deaths == 1 and #P("Akasha").deathLog == 1)
+run._pct = 40
+Meter({ Jay = 9000, Akasha = 5000 }, { Skip = 12000 })
+M.Fire("ENCOUNTER_END", 3491, "Chillhowl", 14, 10, 0)
+check("the wipe", run.wipes == 1 and #run.pulls == 1 and not run.pulls[1].kill and run.pulls[1].at == 40)
+check("that fight's own numbers", run.pulls[1].stats[P("Jay").name][1] == 3000, run.pulls[1].stats[P("Jay").name] and run.pulls[1].stats[P("Jay").name][1])
+M.dead.party1 = nil
+wait(30)
+M.Fire("ENCOUNTER_START", 3491, "Chillhowl", 14, 10)
+wait(40)
+M.Fire("ENCOUNTER_END", 3491, "Chillhowl", 14, 10, 1)
+check("the kill", run.killed == 1 and run.pulls[2].kill and run.pulls[2].pull == 2)
+-- Loot, someone else's: the boss just killed. (The game's loot event; chat
+-- lines are read the same way, but the test's own "you receive" line is
+-- everyone's line here.)
+M.Fire("ENCOUNTER_LOOT_RECEIVED", 3491, 290001, "|cnIQ4:|Hitem:290001::::::::60:::::|h[Chillhowl's Fang]|h|r", 1, "Akasha", "MAGE")
+check("everyone's loot, with its boss", #run.loot == 1 and run.loot[1].boss == "Chillhowl" and run.loot[1].who:match("^Akasha"),
+    run.loot[1] and run.loot[1].who)
+-- An encounter the list has no ID for: learned by its name.
+M.Fire("ENCOUNTER_START", 3999, "Elder Tangleclaw", 14, 10)
+M.Fire("ENCOUNTER_END", 3999, "Elder Tangleclaw", 14, 10, 1)
+check("an unknown encounter ID learned", MythicScoreboardAccountDB.raidEncounters[3999] == "Elder Tangleclaw" and run.killed == 2)
+
+-- The views: the raid window and the in-run frame.
+local v = UI.RaidView(run)
+check("the view: kills and wipes", v.killed == 2 and v.wipes == 1 and #v.pulls == 3 and v.pulls[2].t ~= nil)
+check("the view: players copied (its numbers aren't saved)", v.players[1] ~= run.players[1])
+check("the view: the item", v.loot[1].name == "Chillhowl's Fang")
+check("the in-run frame: between pulls, the last kill", v.frame.mode == "rest" and v.frame.lastKill ~= nil)
+check("the in-run frame: kills listed first, with times", v.frame.list[1].t ~= nil and v.frame.list[3].t == nil)
+MS:OpenBoard()
+local win = UI.RaidWindowShown()
+check("/sb in the raid: this raid's window", win and win.run.run == run, win and win.run.name)
+check("not a sample: no work-in-progress tag", win and not win.wipNote:IsShown())
+-- A fight on: the in-run frame says so.
+M.Fire("ENCOUNTER_START", 3489, "Khalith the Dreadspinner", 14, 10)
+v = UI.RaidView(run)
+check("the in-run frame: a fight", v.frame.mode == "fight" and v.frame.fightPull == 1
+    and run.bossNames[v.frame.fightBoss] == "Khalith the Dreadspinner")
+UI._RaidLiveRefresh()
+local fr = UI.RaidFrames["raid:" .. run.id]
+check("the in-run frame built, showing the fight", fr and fr:IsShown() and fr.healthFill ~= nil)
+M.Fire("ENCOUNTER_END", 3489, "Khalith the Dreadspinner", 14, 10, 0)
+win:Hide()
+UI._RaidLiveRefresh()
+fr = UI.RaidFrames["raid:" .. run.id]
+check("window closed in the raid: the in-run frame stays, on its own", fr and fr:IsShown())
+
+-- Leaving, and coming back the same night: the same run.
+M.instance = { "Winterspring", "none", 0 }
+M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
+check("left: not recorded any more, kept", MS:CurrentRaid() == nil and not run.live and MS:RaidRuns()[1] == run)
+UI._RaidLiveRefresh()
+check("left: the in-run frame put away", not (UI.RaidFrames["raid:" .. run.id] and UI.RaidFrames["raid:" .. run.id]:IsShown()))
+M.instance = { "Barrow Deeps", "raid", 14 }
+M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
+check("back the same night: the same run", MS:CurrentRaid() == run and #MS:RaidRuns() == 1)
+-- The history: real raids now, not the samples.
+local hist = UI.RaidHistory()
+check("history: your raids", #hist == 1 and hist[1].run == run)
+
+-- Another raid: a new run.
+M.instance = { "Hyjal Summit", "raid", 15 }
+M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
+check("Hyjal Summit: its own run", MS:CurrentRaid() ~= run and MS:CurrentRaid().raid == "hyjal" and #MS:RaidRuns() == 2)
+
+-- Onyxia's Lair: the Drakefire Amulet.
+local have = 0
+GetItemCount = function(id) return id == 16309 and have or 0 end
+check("Onyxia: not attuned", MS:RaidAttuned("onyxia") == false and MS:RaidAttuned("barrow") == nil)
+check("the group finder: an Onyxia group says what you need", MS:RaidKeyFor("Onyxia's Lair") == "onyxia")
+have = 1
+check("Onyxia: attuned", MS:RaidAttuned("onyxia") == true)
+
+-- Lockouts: the raids you're saved to.
+GetNumSavedInstances = function() return 1 end
+GetSavedInstanceInfo = function() return "Barrow Deeps", 1, 3 * 86400, 14, true, false, 0, true, 10, "Normal", 8, 2 end
+GetSavedInstanceEncounterInfo = function(_, j) return "Boss " .. j, nil, j <= 2 end
+M.Fire("UPDATE_INSTANCE_INFO")
+local lock = MS:RaidLockout("barrow")
+check("saved to Barrow Deeps: 2 of 8, resets in 3 days", lock and lock.killed == 2 and lock.total == 8 and lock.reset > 2 * 86400)
+check("not saved to Hyjal", MS:RaidLockout("hyjal") == nil)
+
+-- The map: Onyxia's Lair, and the learned entrance, marked as raids.
+local pins = MS:EntrancePins(1445)
+local ony
+for _, pin in ipairs(pins) do if pin.raid then ony = pin end end
+check("Onyxia's Lair on Dustwallow Marsh's map, a raid", ony and ony.dungeons[1].name == "Onyxia's Lair")
+local learned
+for _, pin in ipairs(MS:EntrancePins(2500)) do if pin.raid then learned = pin end end
+check("the learned entrance on its map", learned and learned.dungeons[1].name == "Barrow Deeps")
+
+io.stdout:write("raidrun_tests: " .. passes .. " passed, " .. fails .. " failed\n")
+os.exit(fails == 0 and 0 or 1)

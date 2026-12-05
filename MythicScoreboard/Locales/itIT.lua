@@ -846,3 +846,12 @@ T["A sample: you didn't leave your group."] = "Un esempio: non hai lasciato il g
 T["Joining %s's group"] = "Entrare nel gruppo di %s"
 T["%s is taking your group to %s's group. Leave now, and their invite is accepted for you."] = "%s sta portando il vostro gruppo in quello di %s. Esci ora e il loro invito verrà accettato per te."
 T["Pick a role for %s first."] = "Scegli prima un ruolo per %s."
+
+-- Raids: real raids
+T["%d h"] = "%d h"
+T["Died"] = "Morto"
+T["No bosses down yet"] = "Nessun boss ancora sconfitto"
+T["Not killed"] = "Non sconfitto"
+T["Saved, resets in %s"] = "Salvato, si azzera tra %s"
+T["You carry %s"] = "Hai %s"
+T["You need %s to enter"] = "Ti serve %s per entrare"

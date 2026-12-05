@@ -1,0 +1,72 @@
+-- WoW Forever's raids: each one's size, its bosses (from the game client's
+-- own data: the raids' "Conqueror of" achievements name each boss with its
+-- NPC ID, and for some the encounter ID that ENCOUNTER_START and
+-- ENCOUNTER_END report), and where its entrance is.
+--
+-- Barrow Deeps has all eight encounter IDs; Hyjal Summit six of thirteen
+-- (the others are learned the first time each is fought: Core/RaidRun.lua).
+-- Order: the achievement's for Barrow Deeps (Sonya Darkhallow last); for
+-- Hyjal Summit, the wiki's (Nythus the Dreambound last; the raid lets
+-- groups choose their route).
+--
+-- Entrances: Onyxia's Lair is where it always was, in Dustwallow Marsh's
+-- Wyrmbog. Barrow Deeps (three: Mount Hyjal, Winterspring and Blackmaw
+-- Hold) and Hyjal Summit aren't published yet: each is learned the first
+-- time you walk in (the spot you stood on before the loading screen).
+-- Loaded only by MythicScoreboard_Forever.toc.
+
+local MS = _G["MythicScoreboard"]
+local D = MS.ForeverData or {}
+MS.ForeverData = D
+
+D.RAIDS = {
+    barrow = {
+        name = "Barrow Deeps", aka = { "The Barrow Deeps" }, size = 10, final = "Sonya Darkhallow",
+        bosses = {
+            { name = "Chillhowl",                npc = 259867, encounter = 3491 },
+            { name = "Elder Tangleclaw",         npc = 259904, encounter = 3486 },
+            { name = "Khalith the Dreadspinner", npc = 259902, encounter = 3489 },
+            { name = "Well of Sorrow",           npc = 259866, encounter = 3483 },
+            { name = "Amethrax",                 npc = 259907, encounter = 3484 },
+            { name = "Del'lynar Songwood",       npc = 259911, encounter = 3487 },
+            { name = "Ravus and Darlissa",       npc = 259905, encounter = 3485 },
+            { name = "Sonya Darkhallow",         npc = 259912, encounter = 3490 },
+        },
+    },
+    hyjal = {
+        name = "Hyjal Summit", size = 20, final = "Nythus the Dreambound",
+        bosses = {
+            { name = "Bandalar",              npc = 249790 },
+            { name = "Time-Lost Battalion",                 encounter = 3339 },
+            { name = "Old Gloomlurker",       npc = 250070 },
+            { name = "Kathris the Haunted",   npc = 250077 },
+            { name = "Elder Minderel",        npc = 253861, encounter = 3342 },
+            { name = "Council of Thorns",     npc = 250082, encounter = 3347 },
+            { name = "The Wild King",         npc = 250079 },
+            { name = "Ancient of Decay",      npc = 250076 },
+            { name = "Sylvestris Dusksong",   npc = 257638, encounter = 3340 },
+            { name = "Gharalis the Abyssal",  npc = 250075, encounter = 3345 },
+            { name = "Anara Chillwind",       npc = 249787 },
+            { name = "Tracker Stillwind",     npc = 250074 },
+            { name = "Nythus the Dreambound", npc = 250078, encounter = 3348 },
+        },
+    },
+    onyxia = {
+        name = "Onyxia's Lair", size = 40, final = "Onyxia", instanceID = 249,
+        bosses = {
+            { name = "Onyxia", npc = 10184 },
+        },
+        -- Carried by every raider (not equipped) to enter.
+        attunement = { item = 16309, name = "Drakefire Amulet" },
+    },
+}
+D.RAID_ORDER = { "barrow", "hyjal", "onyxia" }
+
+-- Raid entrances known before anyone's been in (green markers on the map).
+D.RAID_ENTRANCES = {
+    { "Onyxia's Lair", raid = "onyxia", map = 1445, x = 0.526, y = 0.768 },
+}
+
+-- Onyxia's model is the classic one, so her portrait is drawn straight
+-- away; the new raids' bosses are learned from the game.
+if D.BOSSES and not D.BOSSES["Onyxia"] then D.BOSSES["Onyxia"] = { npc = 10184, display = 8570 } end

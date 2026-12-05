@@ -43,6 +43,24 @@ function MS:EntrancePins(mapID)
             elseif pin.group ~= base then pin.group = nil end
         end
     end
+    -- Raids: their own markers (green), those known and those learned as
+    -- you walked in (RaidRun.lua).
+    local raids = {}
+    for _, e in ipairs(MS.ForeverData and MS.ForeverData.RAID_ENTRANCES or {}) do raids[#raids + 1] = e end
+    for _, d in ipairs(MS.RaidDoors and MS:RaidDoors() or {}) do
+        raids[#raids + 1] = { d.name, raid = d.raid, map = d.map, x = d.x, y = d.y }
+    end
+    for _, e in ipairs(raids) do
+        local x, y = OnMap(e.map, e.x, e.y, mapID)
+        local spot = _fmt("raid:%s:%d:%.2f:%.2f", tostring(e.raid or e[1]), e.map, e.x, e.y)
+        if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 and not at[spot] then
+            local def = MS.ForeverData.RAIDS and MS.ForeverData.RAIDS[e.raid or ""]
+            local pin = { x = x, y = y, raid = true,
+                          dungeons = { { name = e[1], size = def and def.size, entrance = { map = e.map, x = e.x, y = e.y } } } }
+            at[spot] = pin
+            _ins(pins, pin)
+        end
+    end
     return pins
 end
 
@@ -50,7 +68,8 @@ end
 function MS:EntrancePinLines(pin)
     local out = {}
     for _, d in ipairs(pin.dungeons) do
-        _ins(out, { d.name, d.lo and _fmt(L["Levels %d-%d"], d.lo, d.hi) or "" })
+        _ins(out, { d.name, d.lo and _fmt(L["Levels %d-%d"], d.lo, d.hi)
+            or d.size and _fmt(L["%d players"], d.size) or "" })
     end
     return out
 end
@@ -145,7 +164,8 @@ local function Layout(force)
     local zoom = (map.GetCanvasZoomPercent and map:GetCanvasZoomPercent()) or 0
     local W, H = canvas:GetWidth() or 0, canvas:GetHeight() or 0
     local on = MS:GetSetting("mapEntrances") ~= false
-    local sig = table.concat({ tostring(mapID), cs, zoom, W, H, tostring(on) }, "|")
+    local doors = MS.RaidDoors and #MS:RaidDoors() or 0
+    local sig = table.concat({ tostring(mapID), cs, zoom, W, H, tostring(on), doors }, "|")
     if sig == drawnSig and not force then return end
     drawnSig = sig
     local pins = (on and mapID and W > 0 and H > 0) and MS:EntrancePins(mapID) or {}
@@ -155,6 +175,9 @@ local function Layout(force)
     for i, pin in ipairs(pins) do
         local b = Button(i)
         b.pin = pin
+        -- (a raid's: green)
+        if b.Icon.SetDesaturated then b.Icon:SetDesaturated(pin.raid == true) end
+        if pin.raid then b.Icon:SetVertexColor(0.35, 1, 0.35, 1) else b.Icon:SetVertexColor(1, 1, 1, 1) end
         b:SetScale(s)
         b:ClearAllPoints()
         b:SetPoint("CENTER", layer, "TOPLEFT", pin.x * W / s, -pin.y * H / s)

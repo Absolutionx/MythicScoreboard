@@ -296,6 +296,7 @@ local function DoorJustUsed()
         return { map = lastOutside.map, x = lastOutside.x, y = lastOutside.y }
     end
 end
+MS.ForeverDoorJustUsed = DoorJustUsed        -- (raid entrances: RaidRun.lua)
 
 local function WingDoors()
     local acc = MS.AccountDB()

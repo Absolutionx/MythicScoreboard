@@ -25,50 +25,11 @@ local function P(name, class, role, deaths, taken, damage, healing, kicks, dispe
              healing = healing, kicks = kicks, dispels = dispels }
 end
 
--- The bosses, from the game client's own data (/sb raid dump, client
--- 1.60.1): the raids' "Conqueror of" achievements name each boss, with its
--- NPC ID (kill-creature criteria) and, for some, its encounter ID (the one
--- ENCOUNTER_START and ENCOUNTER_END report). Barrow Deeps has all eight
--- encounter IDs; Hyjal Summit six of thirteen (the others are likely
--- 3341, 3343, 3344, 3346 and 3349-3351, but which is whose isn't known).
--- Order: the achievement's for Barrow Deeps (Sonya Darkhallow last); for
--- Hyjal Summit, the wiki's (Nythus the Dreambound last).
-UI.RAID_ENCOUNTERS = {
-    barrow = {
-        { name = "Chillhowl",                npc = 259867, encounter = 3491 },
-        { name = "Elder Tangleclaw",         npc = 259904, encounter = 3486 },
-        { name = "Khalith the Dreadspinner", npc = 259902, encounter = 3489 },
-        { name = "Well of Sorrow",           npc = 259866, encounter = 3483 },
-        { name = "Amethrax",                 npc = 259907, encounter = 3484 },
-        { name = "Del'lynar Songwood",       npc = 259911, encounter = 3487 },
-        { name = "Ravus and Darlissa",       npc = 259905, encounter = 3485 },
-        { name = "Sonya Darkhallow",         npc = 259912, encounter = 3490 },
-    },
-    hyjal = {
-        { name = "Bandalar",              npc = 249790 },
-        { name = "Time-Lost Battalion",                 encounter = 3339 },
-        { name = "Old Gloomlurker",       npc = 250070 },
-        { name = "Kathris the Haunted",   npc = 250077 },
-        { name = "Elder Minderel",        npc = 253861, encounter = 3342 },
-        { name = "Council of Thorns",     npc = 250082, encounter = 3347 },
-        { name = "The Wild King",         npc = 250079 },
-        { name = "Ancient of Decay",      npc = 250076 },
-        { name = "Sylvestris Dusksong",   npc = 257638, encounter = 3340 },
-        { name = "Gharalis the Abyssal",  npc = 250075, encounter = 3345 },
-        { name = "Anara Chillwind",       npc = 249787 },
-        { name = "Tracker Stillwind",     npc = 250074 },
-        { name = "Nythus the Dreambound", npc = 250078, encounter = 3348 },
-    },
-    onyxia = {
-        { name = "Onyxia", npc = 10184 },   -- instance ID 249; model 8570
-    },
-}
-local function Names(list) local t = {} for i, e in ipairs(list) do t[i] = e.name end return t end
--- Onyxia's model is known (the classic one), so her portrait is drawn
--- straight away; the new raids' bosses are learned from the game.
-if MS.ForeverData and MS.ForeverData.BOSSES and not MS.ForeverData.BOSSES["Onyxia"] then
-    MS.ForeverData.BOSSES["Onyxia"] = { npc = 10184, display = 8570 }
-end
+-- The bosses: Data/ForeverRaids.lua.
+local RAIDS = MS.ForeverData and MS.ForeverData.RAIDS or {}
+UI.RAID_ENCOUNTERS = {}
+for key, def in pairs(RAIDS) do UI.RAID_ENCOUNTERS[key] = def.bosses end
+local function Names(list) local t = {} for i, e in ipairs(list or {}) do t[i] = e.name end return t end
 local BARROW_BOSSES = Names(UI.RAID_ENCOUNTERS.barrow)
 local HYJAL_BOSSES = Names(UI.RAID_ENCOUNTERS.hyjal)
 UI.RAID_BOSSES = { barrow = BARROW_BOSSES, hyjal = HYJAL_BOSSES }
@@ -79,7 +40,7 @@ local BARROW, HYJAL, ONYXIA
 local function BuildSamples()
     if BARROW then return end
     BARROW = {
-        key = "barrow", name = "Barrow Deeps", size = 10, bosses = 8, killed = 4, time = 58 * 60 + 12, wipes = 2,
+        key = "barrow", sample = true, name = "Barrow Deeps", size = 10, bosses = 8, killed = 4, time = 58 * 60 + 12, wipes = 2,
         bossNames = BARROW_BOSSES,
         pulls = {
             { s = 242, e = 372, kill = true, boss = 1 }, { s = 650, e = 810, kill = false },
@@ -107,7 +68,7 @@ local function BuildSamples()
             I("INV_Staff_08", "Staff of Binding", 4, 66, "Orrin Oldbridge", 4),
         },
         -- In-run: a fight in progress.
-        frame = { mode = "fight", clock = 41 * 60 + 20, killedNow = 3, wipes = 1,
+        frame = { sample = true, mode = "fight", clock = 41 * 60 + 20, killedNow = 3, wipes = 1,
                   fightBoss = 4, fightPull = 2, fightTime = 161, health = 63, lastWipeAt = 41,
                   alive = 7, deaths = 5, gold = "14g 32s", resetDays = 4,
                   pullDeaths = { { "Vexalia Elmstead", "1:12" }, { "Torvald Nightbloom", "2:05" }, { "Kaelthor Oakshield", "2:48" } },
@@ -116,7 +77,7 @@ local function BuildSamples()
     }
 
     HYJAL = {
-        key = "hyjal", name = "Hyjal Summit", size = 20, bosses = 13, killed = 5, time = 74 * 60 + 2, wipes = 3,
+        key = "hyjal", sample = true, name = "Hyjal Summit", size = 20, bosses = 13, killed = 5, time = 74 * 60 + 2, wipes = 3,
         bossNames = HYJAL_BOSSES,
         pulls = {
             { s = 435, e = 570, kill = true, boss = 1 }, { s = 920, e = 1090, kill = true, boss = 2 },
@@ -159,7 +120,7 @@ local function BuildSamples()
         },
         -- In-run: between pulls. Kills so far: 1, 2, 3, 7 and 8 (the order is a
         -- guess; the raid lets groups choose their route).
-        frame = { mode = "rest", clock = 62 * 60 + 45, killedNow = 5, wipes = 2, alive = 20,
+        frame = { sample = true, mode = "rest", clock = 62 * 60 + 45, killedNow = 5, wipes = 2, alive = 20,
                   lastKill = { boss = 8, t = "58:10", pull = 3 }, deaths = 17, gold = "41g 08s", resetDays = 4,
                   list = { { folded = 3, list = { { boss = 1, t = "9:30" }, { boss = 2, t = "18:10" }, { boss = 3, t = "31:45" } } },
                            { boss = 7, t = "41:30" }, { boss = 8, t = "58:10" },
@@ -193,7 +154,7 @@ local function BuildSamples()
     end
 
     ONYXIA = {
-        key = "onyxia", name = "Onyxia's Lair", size = 40, bosses = 1, killed = 1, time = 38 * 60 + 4, wipes = 2,
+        key = "onyxia", sample = true, name = "Onyxia's Lair", size = 40, bosses = 1, killed = 1, time = 38 * 60 + 4, wipes = 2,
         pulls = {
             { s = 240, e = 510, kill = false, pull = 1, phase = 2 }, { s = 840, e = 1330, kill = false, pull = 2, phase = 3 },
             { s = 1800, e = 2270, kill = true, pull = 3, name = "Onyxia" },
@@ -212,7 +173,7 @@ local function BuildSamples()
         },
         -- In-run: the third pull, in phase 2 (the phase changes at 65% and 40%,
         -- as in the original; Forever's version may differ).
-        frame = { mode = "phases", clock = 31 * 60 + 28, pull = 3, wipes = 2, phase = 2, fightTime = 382,
+        frame = { sample = true, mode = "phases", clock = 31 * 60 + 28, pull = 3, wipes = 2, phase = 2, fightTime = 382,
                   health = 52, nextPhaseAt = 40, alive = 36, pullDeaths = 4, deaths = 31, resetDays = 4,
                   phases = { 125, 257 },
                   tries = { { pull = 1, phase = 2, at = 58 }, { pull = 2, phase = 3, at = 21 }, { pull = 3, fighting = true } } },
@@ -261,6 +222,7 @@ local function BuildSamples()
     local function Breakdown(r)
         local killers = r.size == 40 and ONYXIA_KILLERS or KILLERS
         for i, p in ipairs(r.players) do
+            p.me = p.name == "Brannick Pinecrest" or nil      -- (the samples' "you")
             local dmg = p.role == "TANK" and DAMAGE_SPELLS[p.class .. "_TANK"] or DAMAGE_SPELLS[p.class]
             p.spells = (p.damage or 0) > 0 and dmg and Split(p.damage, dmg) or {}
             p.heals = (p.healing or 0) > 0 and HEAL_SPELLS[p.class] and Split(p.healing, HEAL_SPELLS[p.class]) or {}

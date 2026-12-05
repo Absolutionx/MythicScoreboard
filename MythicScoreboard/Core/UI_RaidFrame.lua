@@ -87,7 +87,8 @@ local function HealthBar(box, y, pct)
     track:SetPoint("TOPLEFT", 8, y); track:SetPoint("TOPRIGHT", -8, y); track:SetHeight(8)
     local fill = Solid(box, "ARTWORK", 1, P.blood[1], P.blood[2], P.blood[3], 1)
     fill:SetPoint("TOPLEFT", track, "TOPLEFT"); fill:SetHeight(8)
-    fill:SetWidth(_max(1, (W - 2 * PAD - 16) * pct / 100))
+    fill:SetWidth(_max(1, (W - 2 * PAD - 16) * (pct or 100) / 100))
+    box:GetParent().healthFill = fill
     return y - 14
 end
 
@@ -107,7 +108,10 @@ local function FightPanel(f, y, r)
         P.ivory, P.bronzeHi, "semibold")
     f.fightTimer, f.fightBase = timer, fr.fightTime
     yy = HealthBar(box, yy + 2, fr.health)
-    yy = BoxRow(box, yy, _fmt(L["Health %d%%"], fr.health), _fmt(L["Last pull: wipe at %d%%"], fr.lastWipeAt), P.ash, P.ash)
+    local _, hl = BoxRow(box, yy, fr.health and _fmt(L["Health %d%%"], fr.health) or "",
+        fr.lastWipeAt and _fmt(L["Last pull: wipe at %d%%"], fr.lastWipeAt) or "", P.ash, P.ash)
+    f.healthText = hl
+    yy = yy - 18
     yy = BoxRow(box, yy, L["Alive"], _fmt(L["%d of %d"], fr.alive, r.size))
     -- Deaths this pull: the latest one, and how many more (hover: all of them).
     local list = fr.pullDeaths or {}
@@ -141,7 +145,8 @@ local function RestPanel(f, y, r)
     local box = Panel(f, y, 48)
     local yy = BoxRow(box, -8, L["Between pulls"], _fmt(L["%d of %d alive"], fr.alive, r.size), P.ivory, P.ivory, "semibold")
     local k = fr.lastKill
-    BoxRow(box, yy, _fmt(L["%s down at %s, on pull %d"], BossName(k.boss), k.t, k.pull), "", P.verd)
+    if k then BoxRow(box, yy, _fmt(L["%s down at %s, on pull %d"], BossName(k.boss), k.t, k.pull), "", P.verd)
+    else BoxRow(box, yy, L["No bosses down yet"], "", P.ash) end
     return y - 48 - 10
 end
 
@@ -253,10 +258,12 @@ local function Build(r)
     y = Rule(f, y - 4)
     y = Row(f, y, L["Deaths"], tostring(fr.deaths))
     if fr.gold then y = Row(f, y, L["Gold looted"], fr.gold) end
-    y = Rule(f, y - 2)
-    y = Row(f, y, MS.Plural(fr.resetDays, "Saved to this raid. Resets in %d day.", "Saved to this raid. Resets in %d days."))
+    if fr.resetDays or fr.sample then y = Rule(f, y - 2) end
+    if fr.resetDays then
+        y = Row(f, y, MS.Plural(fr.resetDays, "Saved to this raid. Resets in %d day.", "Saved to this raid. Resets in %d days."))
+    end
     -- A work in progress (as on the raid window): sample raids, not yours.
-    y = Row(f, y - 2, "! " .. L["Work in progress"], "", { 1, 0.66, 0.2 }, nil, 13)
+    if fr.sample then y = Row(f, y - 2, "! " .. L["Work in progress"], "", { 1, 0.66, 0.2 }, nil, 13) end
     f:SetHeight(-y + PAD - 4)
 
     -- The clock and the fight's timer count up.
@@ -268,6 +275,14 @@ local function Build(r)
         last = s
         f.clock:SetText(Clock(fr.clock + s))
         if f.fightTimer then f.fightTimer:SetText(Clock(f.fightBase + s)) end
+        -- (a real fight: the boss's health as it goes)
+        if r.live and fr.mode == "fight" and f.healthFill and MS._RaidBossHealth then
+            local pct = MS._RaidBossHealth()
+            if pct then
+                f.healthFill:SetWidth(_max(1, (W - 2 * PAD - 16) * pct / 100))
+                if f.healthText then f.healthText:SetText(_fmt(L["Health %d%%"], pct)) end
+            end
+        end
         if f.phaseTimer then f.phaseTimer:SetText(Clock(f.fightBase - f.phaseDone + s)) end
     end)
     f:Hide()
@@ -277,10 +292,22 @@ end
 -- Beside the raid scoreboard (its top right), above it, unless dragged away.
 function UI.ShowRaidFrame(r, window)
     UI.HideRaidFrame()
+    -- (a real raid's frame is built again with more to show: in the same place)
+    local had, keep = frames[r.key], nil
+    if had and had.rev ~= r.rev then
+        if had:GetPoint() then keep = { had:GetPoint() } end
+        keep = keep and { moved = moved[had], point = keep }
+        had:Hide(); frames[r.key] = nil
+    end
     if not frames[r.key] then
         local ok, f = pcall(Build, r)
         if not ok then MS:ReportError("Raid", f); return end
+        f.rev = r.rev
         frames[r.key] = f
+        if keep then
+            f:ClearAllPoints(); f:SetPoint(unpack(keep.point))
+            moved[f] = keep.moved
+        end
     end
     shown = frames[r.key]
     if window and not moved[shown] then

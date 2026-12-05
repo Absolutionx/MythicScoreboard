@@ -221,6 +221,12 @@ local function Sub(g)
         parts[#parts + 1] = Coloured(g.nextFree and _fmt(L["At your limit: frees at %s"], MS.ClockTime(g.nextFree))
             or L["At your limit"], AMBER)
     end
+    -- A raid you can't enter yet (Onyxia's Lair, without the Drakefire Amulet).
+    local key = MS.RaidKeyFor and (MS:RaidKeyFor(g.name) or (g.dungeon and MS:RaidKeyFor(g.dungeon)))
+    local need = key and MS:RaidAttunement(key)
+    if need and MS:RaidAttuned(key) == false then
+        parts[#parts + 1] = Coloured(_fmt(L["You need %s to enter"], (GetItemInfo and GetItemInfo(need.item)) or need.name), RED)
+    end
     if #(g.played or {}) > 0 then
         local p = g.played[1]
         parts[#parts + 1] = Coloured(#g.played > 1 and _fmt(L["Played with %d of them"], #g.played)

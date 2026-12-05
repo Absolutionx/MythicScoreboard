@@ -45,12 +45,14 @@ Data\ForeverTravel.lua
 Data\ForeverPlaces.lua
 Data\ForeverBossNpcs.lua
 Data\ForeverEncounters.lua
+Data\ForeverRaids.lua
 Core\Forever.lua
 Core\ForeverBosses.lua
 Core\Travel.lua
 Core\MobForces.lua
 Core\Loot.lua
 Core\RaidLoot.lua
+Core\RaidRun.lua
 Core\Blacklist.lua
 Core\Portraits.lua
 Core\UI_Theme.lua
@@ -76,6 +78,7 @@ Core\UI_CompactDemo.lua
 Core\UI_RaidDemo.lua
 Core\UI_Raid.lua
 Core\UI_RaidFrame.lua
+Core\UI_RaidLive.lua
 Core\GroupFinder.lua
 Core\UI_GroupFinder.lua
 Core\UI_Minimap.lua
