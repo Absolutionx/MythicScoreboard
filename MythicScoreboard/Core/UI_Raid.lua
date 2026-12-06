@@ -1223,7 +1223,7 @@ local function Build(r)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     -- (Locked with the scoreboard: Lock the window holds this one too.)
     f:SetScript("OnDragStart", function(self) if not MS:GetWindowLocked() then self:StartMoving() end end)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.RaidMoved(self) end)
     UI.BuildChrome(f, 90)
     BuildHeader(f, r, t)
     BuildPulls(f, r)
@@ -1239,6 +1239,40 @@ local function Build(r)
     f:Hide()
     return f
 end
+
+-- The raid windows and the dungeon scoreboard share one place: a raid
+-- window opens where the scoreboard's top left corner is, and moving
+-- either moves both.
+local function Corner(fr)
+    local l, t, es = fr:GetLeft(), fr:GetTop(), fr:GetEffectiveScale()
+    if l and t and es then return l * es, t * es end
+end
+local function PutAt(fr, x, y)
+    local es = fr:GetEffectiveScale()
+    fr:ClearAllPoints()
+    fr:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / es, y / es)
+end
+local function PlaceLikeDungeon(f)
+    if not UI.frame and MS.BuildUI then pcall(MS.BuildUI, MS) end
+    local x, y
+    if UI.frame then x, y = Corner(UI.frame) end
+    if x then PutAt(f, x, y) return end
+    -- (the scoreboard not placed yet: where it opens by default, its top left)
+    if not MS:GetSetting("windowPos") then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "CENTER", -W / 2, 60 + UI.FRAME_H / 2)
+    end
+end
+-- A raid window dragged: the scoreboard follows, and its place is kept.
+function UI.RaidMoved(f)
+    local sb = UI.frame
+    local x, y = Corner(f)
+    if not (sb and x) then return end
+    PutAt(sb, x, y)
+    local p, _, rp, px, py = sb:GetPoint()
+    if p then MS:SetSetting("windowPos", { p, rp, math.floor(px + 0.5), math.floor(py + 0.5) }) end
+end
+UI._RaidPlaceLikeDungeon = PlaceLikeDungeon     -- (for tests)
 
 local emptyWin, OpenEmpty               -- (no raids yet: below)
 local function HideAll()
@@ -1260,6 +1294,7 @@ local function OpenRaid(r, quiet)
         windows[r.key] = f
     end
     local f = windows[r.key]
+    PlaceLikeDungeon(f)
     SelectTab(f, f.tabs[1])                              -- always opens on Overview
     if UI.frame and UI.frame:IsShown() then UI.frame:Hide() end
     f:Show()
@@ -1429,7 +1464,7 @@ OpenEmpty = function(from)
         f:SetFrameStrata("HIGH"); f:SetClampedToScreen(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", function(self) if not MS:GetWindowLocked() then self:StartMoving() end end)
-        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.RaidMoved(self) end)
         UI.BuildChrome(f, 90)
         local title = Text(f, "title", 24, P.ivory)
         title:SetPoint("TOPLEFT", PAD, -17); title:SetText(L["Raid Scoreboard"])
@@ -1457,10 +1492,7 @@ OpenEmpty = function(from)
         tinsert(UISpecialFrames, f:GetName())
         emptyWin = f
     end
-    if from and from ~= emptyWin then
-        local pt, rel, rp, px, py = from:GetPoint()
-        if pt then emptyWin:ClearAllPoints(); emptyWin:SetPoint(pt, rel, rp, px, py) end
-    end
+    PlaceLikeDungeon(emptyWin)
     if UI.frame and UI.frame:IsShown() then UI.frame:Hide() end
     emptyWin:Show()
     lastBoard, lastRaid = "raid", nil
