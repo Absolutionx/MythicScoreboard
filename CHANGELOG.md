@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.23.0
+
+### WoW Forever
+- **Raids are recorded.** Go into a raid and it's kept like a dungeon run, in its own raid window (the **Raids** button):
+  - Every pull: kills, wipes and how far the boss got, deaths, and the meter for each fight and the whole night.
+  - Everyone's loot, with the boss it came from: gear from green up, and anything else from blue up (Onyxia's head, bags, sacks of gems). Icons and item levels show as soon as the game has them, and hovering **+N** lists the rest of what someone got.
+  - Numbers and the time keep up while you raid, no `/reload` needed.
+  - A `/reload` or a disconnect keeps the same raid, even after the last boss is down. A pull it interrupted carries on if the fight is still going.
+  - **Run history** lists your raids. Delete one with its X (two clicks), or **Clear all history**.
+- **The raid in-run frame** follows the night beside you:
+  - Between pulls: bosses down, wipes, who's alive, your lockout.
+  - In a fight: the boss's health bar as it drops, the fight's timer and deaths this pull.
+  - **Onyxia's phases:** the phase she's in, when the next one comes, and how long each took, with her pulls listed (kill, or the phase and health she wiped at).
+  - Drag it where you like: it stays there when the raid window opens or closes, and after a `/reload`.
+- **Your weekly lockouts:** "Saved, resets in 3 days" on the raid window, and the week's raids when you hover the Raids button.
+- **Onyxia's Lair:**
+  - Its entrance on the map, in green. Other raids' entrances are learned as you walk in.
+  - Found by the map's search ("ony" works too).
+  - Whether you carry the **Drakefire Amulet** you need to enter, shown where you plan: its map marker, the Raids button and the group finder.
+- **A Raids page in Settings:** Record raids, and the Raid in-run frame on or off.
+- **Run history settings:** **Raids to keep** (1 to 30, 20 by default) next to **Dungeon runs to keep**.
+- **`/sb raid live`** tests the raid frame's live parts on any boss: whether the game lets the addon read its health and its yells.
+
 ## 2.22.0
 
 ### WoW Forever
