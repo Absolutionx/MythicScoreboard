@@ -1423,7 +1423,7 @@ OpenEmpty = function(from)
     HideAll()
     if not emptyWin then
         local f = CreateFrame("Frame", "MythicScoreboardRaidEmpty", UIParent)
-        f:SetSize(W, 230)
+        f:SetSize(W, UI.FRAME_H)                    -- (the dungeon scoreboard's size)
         f:SetPoint("CENTER", UIParent, "CENTER", -150, 30)
         f:SetFrameStrata("HIGH"); f:SetClampedToScreen(true)
         f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
