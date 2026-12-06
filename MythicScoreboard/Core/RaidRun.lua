@@ -280,6 +280,7 @@ local function ReadMeter(run)
         end
     end
     run._meterDur = dur
+    local changed = false
     for _, p in ipairs(run.players) do
         local t = totals[p] or {}
         if not p.base or run._rebase then
@@ -288,11 +289,15 @@ local function ReadMeter(run)
             p.base = {}
             for _, f in ipairs(FIELDS) do p.base[f] = (p[f] or 0) - (t[f] or 0) end
         end
-        for _, f in ipairs(FIELDS) do p[f] = _max(0, (p.base[f] or 0) + (t[f] or 0)) end
+        for _, f in ipairs(FIELDS) do
+            local v = _max(0, (p.base[f] or 0) + (t[f] or 0))
+            if v ~= (p[f] or 0) then changed = true end
+            p[f] = v
+        end
         p.role = GuessRole(p)
     end
     run._rebase = nil
-    return true
+    return true, changed
 end
 
 local function Snapshot(run)
@@ -463,7 +468,9 @@ local function Tick()
     end
     if GetTime() - meterAt >= METER_EVERY then
         meterAt = GetTime()
-        ReadMeter(run)
+        -- (new numbers: the raid window drawn again with them)
+        local _, changed = ReadMeter(run)
+        if changed then RaidChanged("meter") end
     end
 end
 

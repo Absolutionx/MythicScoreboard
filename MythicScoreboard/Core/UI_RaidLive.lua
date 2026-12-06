@@ -341,7 +341,7 @@ if MS.OnRaidChanged then
         local cur = MS:CurrentRaid()
         if cur then stale[cur.id] = true end
         for id in pairs(views) do if what == "lockouts" then stale[id] = true end end
-        frameDue = true
+        if what ~= "meter" then frameDue = true end            -- (the in-run frame has no numbers)
         if what ~= "doors" then windowDue = true end
         pump:Show()
     end)

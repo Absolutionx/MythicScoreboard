@@ -54,8 +54,10 @@ check("the entrance learned", #MS:RaidDoors() == 1 and MS:RaidDoors()[1].raid ==
 -- The meter: only what's after the raid began counts.
 wait(6)
 check("the meter's earlier numbers left out", P("Jay").damage == 0 and P("Akasha").damage == 0, P("Jay").damage)
+local v0 = UI.RaidView(run)
 Meter({ Jay = 6000, Akasha = 4000 }, { Skip = 9000 })
 wait(6)
+check("new numbers: the view drawn again with them (no /reload)", UI.RaidView(run) ~= v0)
 check("then the raid's own", P("Jay").damage == 5000 and P("Akasha").damage == 2000 and P("Skip").healing == 9000, P("Jay").damage)
 
 -- A wipe on Chillhowl (a death in it, the boss at 40%), then the kill.
