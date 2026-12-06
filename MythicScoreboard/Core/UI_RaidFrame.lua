@@ -320,7 +320,13 @@ local function Build(r)
             hpAt = GetTime()
             LiveHealth(f)
         end
-        local s = _floor(GetTime() - start)
+        -- (a raid going on: by the clock, so hiding and showing the frame
+        -- doesn't set it back; a finished one stands still; samples count
+        -- from when they're shown)
+        local s
+        if fr.at then s = _max(0, time() - fr.at)
+        elseif fr.sample then s = _floor(GetTime() - start)
+        else s = 0 end
         if s == last then return end
         last = s
         f.clock:SetText(Clock(fr.clock + s))

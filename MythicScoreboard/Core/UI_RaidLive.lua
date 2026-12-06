@@ -82,7 +82,7 @@ end
 -- bosses, deaths, and the lockout.
 local function FrameOf(run, v)
     local now = run.live and (time() - run.startedAt) or run.time
-    local fr = { clock = now, killedNow = run.killed or 0, wipes = run.wipes or 0, list = {} }
+    local fr = { clock = now, at = run.live and time() or nil, killedNow = run.killed or 0, wipes = run.wipes or 0, list = {} }
     local last = run.pulls[#run.pulls]
     local deaths = 0
     for _, p in ipairs(run.players) do deaths = deaths + (p.deaths or 0) end
