@@ -411,7 +411,7 @@ T["Done"] = "Pronto"
 T["Right-click to reset the size."] = "Clique com o botão direito para redefinir o tamanho."
 
 -- Map search
-T["Search dungeons and zones"] = "Buscar masmorras e zonas"
+T["Search dungeons, raids and zones"] = "Buscar masmorras, raides e zonas"
 T["Zone"] = "Zona"
 T["Nothing called that."] = "Nada com esse nome."
 T["Enter or click: show it on the map. The arrow, or Shift-Enter: directions."] = "Enter ou clique: mostrar no mapa. A seta ou Shift-Enter: como chegar."

@@ -423,7 +423,7 @@ T["Done"] = "Готово"
 T["Right-click to reset the size."] = "Щелчок правой кнопкой сбрасывает размер."
 
 -- Map search
-T["Search dungeons and zones"] = "Поиск подземелий и зон"
+T["Search dungeons, raids and zones"] = "Поиск подземелий, рейдов и зон"
 T["Zone"] = "Зона"
 T["Nothing called that."] = "Ничего с таким названием."
 T["Enter or click: show it on the map. The arrow, or Shift-Enter: directions."] = "Enter или щелчок — показать на карте. Стрелка или Shift-Enter — проложить путь."

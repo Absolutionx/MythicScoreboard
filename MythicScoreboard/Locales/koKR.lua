@@ -411,7 +411,7 @@ T["Done"] = "완료"
 T["Right-click to reset the size."] = "오른쪽 클릭하면 크기가 초기화됩니다."
 
 -- Map search
-T["Search dungeons and zones"] = "던전 및 지역 검색"
+T["Search dungeons, raids and zones"] = "던전, 공격대, 지역 검색"
 T["Zone"] = "지역"
 T["Nothing called that."] = "그런 이름은 없습니다."
 T["Enter or click: show it on the map. The arrow, or Shift-Enter: directions."] = "Enter 또는 클릭: 지도에 표시. 화살표 또는 Shift-Enter: 길 안내."

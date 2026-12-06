@@ -168,5 +168,13 @@ local learned
 for _, pin in ipairs(MS:EntrancePins(2500)) do if pin.raid then learned = pin end end
 check("the learned entrance on its map", learned and learned.dungeons[1].name == "Barrow Deeps")
 
+-- The map's search finds raids too: Onyxia's Lair by name or "ony", and an
+-- entrance learned.
+local h = MS:MapSearch("onyxia")[1]
+check("search: Onyxia's Lair", h and h.name == "Onyxia's Lair" and h.raid and h.size == 40 and h.map == 1445, h and h.name)
+check("search: ony", MS:MapSearch("ony")[1] and MS:MapSearch("ony")[1].name == "Onyxia's Lair")
+local bd = MS:MapSearch("barrow")[1]
+check("search: Barrow Deeps, its entrance learned", bd and bd.name == "Barrow Deeps" and bd.map == 2500, bd and bd.name)
+
 io.stdout:write("raidrun_tests: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

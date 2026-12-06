@@ -122,7 +122,8 @@ local function Paint()
             row.hit = hit
             row.name:SetText(hit.name)
             if hit.kind == "dungeon" then
-                row.kind:SetText(hit.lo and string.format(L["Levels %d-%d"], hit.lo, hit.hi) or "")
+                row.kind:SetText(hit.lo and string.format(L["Levels %d-%d"], hit.lo, hit.hi)
+                    or hit.size and string.format(L["%d players"], hit.size) or "")
             else
                 row.kind:SetText(L["Zone"])
             end
@@ -214,7 +215,7 @@ local function Build()
 
     local hint = Text(box, "regular", 12, P.ash, "LEFT")
     hint:SetPoint("LEFT", 26, 0); hint:SetPoint("RIGHT", -24, 0)
-    hint:SetText(L["Search dungeons and zones"])
+    hint:SetText(L["Search dungeons, raids and zones"])
     hint:SetWordWrap(false)
 
     local clear = Btn(box)

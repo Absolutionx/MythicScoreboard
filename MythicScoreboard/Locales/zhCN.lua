@@ -411,7 +411,7 @@ T["Done"] = "完成"
 T["Right-click to reset the size."] = "右键点击重置大小。"
 
 -- Map search
-T["Search dungeons and zones"] = "搜索地下城和区域"
+T["Search dungeons, raids and zones"] = "搜索地下城、团队副本和区域"
 T["Zone"] = "区域"
 T["Nothing called that."] = "没有这个名字的地方。"
 T["Enter or click: show it on the map. The arrow, or Shift-Enter: directions."] = "回车或点击：在地图上显示。箭头或Shift-回车：显示路线。"

@@ -37,6 +37,7 @@ local SHORT = {
     ["Scholomance"] = { "scholo" },
     ["Stratholme: Living"] = { "strat", "stratlive", "live" },
     ["Stratholme: Undead"] = { "strat", "stratud", "ud" },
+    ["Onyxia's Lair"] = { "ony" },
 }
 
 -- Lower case, apostrophes and the like dropped: "Krol'dok" is "kroldok".
@@ -143,6 +144,23 @@ function MS:MapSearch(query, limit)
             local lo, hi = Levels(e[1], e.levels)
             _ins(hits, { kind = "dungeon", name = e[1], map = e.map, x = e.x, y = e.y,
                 lo = lo, hi = hi, score = score })
+        end
+    end
+    -- Raids: their entrances, known and learned as you walked in (one per
+    -- raid and zone: Barrow Deeps has three).
+    local raids, seen = {}, {}
+    for _, e in ipairs(MS.ForeverData and MS.ForeverData.RAID_ENTRANCES or {}) do raids[#raids + 1] = e end
+    for _, d in ipairs(MS.RaidDoors and MS:RaidDoors() or {}) do
+        raids[#raids + 1] = { d.name, raid = d.raid, map = d.map, x = d.x, y = d.y }
+    end
+    for _, e in ipairs(raids) do
+        local spot = e[1] .. ":" .. tostring(e.map)
+        local score = not seen[spot] and Score(e[1], q, SHORT[e[1]])
+        if score then
+            seen[spot] = true
+            local def = MS.ForeverData.RAIDS and MS.ForeverData.RAIDS[e.raid or ""]
+            _ins(hits, { kind = "dungeon", raid = true, name = e[1], map = e.map, x = e.x, y = e.y,
+                size = def and def.size, score = score })
         end
     end
     for _, z in ipairs(MS:SearchableZones()) do
