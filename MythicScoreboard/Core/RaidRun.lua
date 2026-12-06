@@ -451,7 +451,7 @@ end
 
 function MS:CheckRaid()
     local name, size, instanceID = Here()
-    if not name then Stop(); return nil end
+    if not name or self:GetSetting("raidTracking") == false then Stop(); return nil end
     local key = self:RaidKeyFor(name, instanceID)
     if current and ((key and current.raid == key) or (not key and current.name == name)) then return current end
     Stop()
@@ -492,6 +492,7 @@ end
 function MS:CurrentRaid() return current end
 
 local function Check() pcall(MS.CheckRaid, MS) end
+MS:OnSettingChanged("raidTracking", Check)          -- (off: stops now; on: starts if you're in one)
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
     MS:On(ev, function() C_Timer.After(1, Check); C_Timer.After(4, Check) end)
 end

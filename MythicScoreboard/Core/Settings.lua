@@ -43,6 +43,8 @@ local DEFAULTS = {
     combatLog               = "off",
     combatLogWhere          = "raids",     -- raids | dungeons | all (raids and dungeons)
     combatLogACL            = true,        -- turn on Advanced Combat Logging when logging starts
+    raidTracking            = true,        -- WoW Forever: raids recorded (RaidRun.lua)
+    raidFrame               = true,        -- WoW Forever: the raid in-run frame, in a raid
     compactStyle            = "detailed",  -- the in-run frame: compact | detailed | minimal | off (not saved until picked)
     -- compactPos: no default (the frame starts near the top right)
     -- windowPos:  no default (the scoreboard window starts in the middle)
@@ -151,6 +153,8 @@ function MS:SetBlacklistShow(v) self:SetSetting("blacklistShow", BLACK_SHOW[v] a
 function MS:GetBlacklistHide() return self:GetBlacklistShow() == "hide" end
 function MS:SetBlacklistHide(on) self:SetBlacklistShow(on and "hide" or "mark") end
 MS.GetBlacklistDecline,     MS.SetBlacklistDecline     = Bool("blacklistDecline")
+MS.GetRaidTracking,         MS.SetRaidTracking         = Bool("raidTracking")
+MS.GetRaidFrame,            MS.SetRaidFrame            = Bool("raidFrame")
 function MS:GetCompactLocked() return self:GetSetting("compactLocked") == true end
 function MS:SetCompactLocked(v) self:SetSetting("compactLocked", v and true or false) end
 MS.GetCombatLogACL,         MS.SetCombatLogACL         = Bool("combatLogACL")

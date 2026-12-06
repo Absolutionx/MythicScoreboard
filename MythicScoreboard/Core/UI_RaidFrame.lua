@@ -235,7 +235,8 @@ local function Build(r)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
+    -- (locked with the in-run frame: Lock the in-run frame holds this one too)
+    f:SetScript("OnDragStart", function(self) if not MS:GetCompactLocked() then self:StartMoving() end end)
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); moved[self] = true end)
     UI.BuildChrome(f, 50)
 
@@ -317,6 +318,8 @@ function UI.ShowRaidFrame(r, window)
         shown:SetPoint("TOPLEFT", UIParent, "CENTER", 440, 300)
     end
     if window then shown:SetFrameLevel(window:GetFrameLevel() + 20) end
+    -- (on its own, in a raid: the in-run frame's size)
+    shown:SetScale(window and 1 or MS:GetCompactScale())
     shown:Show()
 end
 

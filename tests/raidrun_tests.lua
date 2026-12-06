@@ -187,5 +187,24 @@ check("search: ony", MS:MapSearch("ony")[1] and MS:MapSearch("ony")[1].name == "
 local bd = MS:MapSearch("barrow")[1]
 check("search: Barrow Deeps, its entrance learned", bd and bd.name == "Barrow Deeps" and bd.map == 2500, bd and bd.name)
 
+-- Settings: raids not recorded; the raid in-run frame off.
+M.instance = { "Barrow Deeps", "raid", 14 }
+MS:CheckRaid()
+check("recording: on by default", MS:CurrentRaid() ~= nil)
+MS:SetRaidTracking(false)
+check("Record raids off: stops at once", MS:CurrentRaid() == nil)
+M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
+check("Record raids off: nothing recorded going in", MS:CurrentRaid() == nil)
+MS:SetRaidTracking(true)
+check("on again: recording", MS:CurrentRaid() ~= nil)
+UI._RaidLiveRefresh()
+local key = "raid:" .. MS:CurrentRaid().id
+check("the raid in-run frame shows", UI.RaidFrames[key] and UI.RaidFrames[key]:IsShown())
+MS:SetCompactScale(1.3); UI._RaidLiveRefresh()
+check("at the in-run frame's size", math.abs(UI.RaidFrames[key]:GetScale() - 1.3) < 0.01, UI.RaidFrames[key]:GetScale())
+MS:SetRaidFrame(false); UI._RaidLiveRefresh()
+check("Raid in-run frame off: hidden", not UI.RaidFrames[key]:IsShown())
+MS:SetRaidFrame(true)
+
 io.stdout:write("raidrun_tests: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

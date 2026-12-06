@@ -231,7 +231,7 @@ local frameDue, windowDue, lastFrame, lastWindow = false, false, 0, 0
 local autoShown, refreshing = false, false
 
 local function FrameWanted()
-    return MS:GetSetting("compactStyle") ~= "off"
+    return MS:GetSetting("raidFrame") ~= false
 end
 
 local function RefreshFrame()
@@ -301,4 +301,10 @@ UI.HideRaidFrame = function(...)
     hideFrame(...)
     if not refreshing and MS.CurrentRaid and MS:CurrentRaid() then frameDue = true; pump:Show() end
 end
+MS:OnSettingChanged("raidFrame", function(on)
+    if not on and autoShown and not UI.RaidWindowShown() then UI.HideRaidFrame(); autoShown = false end
+    frameDue = true; pump:Show()
+end)
+-- (the in-run frame's size: the raid frame follows it too)
+MS:OnSettingChanged("compactScale", function() frameDue = true; pump:Show() end)
 UI._RaidLiveRefresh = function() RefreshFrame(); RefreshWindow() end     -- (for tests)

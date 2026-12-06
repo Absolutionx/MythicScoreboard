@@ -140,6 +140,15 @@ local PAGES = {
               LK("Log sites only take logs made with Advanced Combat Logging on. It's turned on when logging starts.")),
         } },
     } },
+    -- WoW Forever: raids (RaidRun.lua, UI_RaidLive.lua).
+    { title = LK("Raids"), shown = MS.RaidRuns ~= nil, groups = {
+        { title = LK("Raids"), rows = {
+            T(LK("Record raids"), "RaidTracking",
+              LK("Records each raid you go into: pulls, kills, wipes, deaths, everyone's numbers and loot, for the raid window.")),
+            T(LK("Raid in-run frame"), "RaidFrame",
+              LK("A small frame with the clock, the boss you're on and the bosses down while you're in a raid. It uses the in-run frame's size and lock.")),
+        } },
+    } },
     -- WoW Forever: the dungeon directions (UI_Navigate.lua) and the blacklist.
     -- WoW Forever: ways into the addon's group finder (UI_GroupFinder.lua).
     { title = LK("Group finder"), shown = MS.Flavor.name == "forever", groups = {
