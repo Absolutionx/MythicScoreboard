@@ -261,7 +261,6 @@ local function BuildHeader(f, r, t)
 
     -- A real raid: its lockout and what it needs to enter, after the bosses
     -- line (UI_RaidLive.lua).
-    if not r.sample and UI.RaidStatusTags then UI.RaidStatusTags(f, r, sub) end
     -- A work in progress, said where it can't be missed: an amber tag after
     -- the bosses line, saying these are sample raids; more on hover.
     local AMBER = { 1, 0.66, 0.2 }
@@ -273,8 +272,10 @@ local function BuildHeader(f, r, t)
     local ws = Text(wip, "medium", 13, P.ivory)
     ws:SetPoint("LEFT", wt, "RIGHT", 8, 0); ws:SetText(L["Showing sample raids, not yours"])
     -- (a fight's line is longer: then the tag alone, so it stays clear of the stats)
-    if r.focus then ws:Hide() end
-    wip:SetSize(22 + (wt:GetStringWidth() or 0) + (r.focus and 0 or 8 + (ws:GetStringWidth() or 0)) + 12, 22)
+    -- (and when the raid's own tags follow it: room for them)
+    local short = r.focus or (UI.RaidHasStatus and UI.RaidHasStatus(r))
+    if short then ws:Hide() end
+    wip:SetSize(22 + (wt:GetStringWidth() or 0) + (short and 0 or 8 + (ws:GetStringWidth() or 0)) + 12, 22)
     wip:SetPoint("LEFT", sub, "RIGHT", 16, 0)
     Outline(wip, AMBER, 0.9)
     Hover(wip, function(self)
@@ -295,6 +296,9 @@ local function BuildHeader(f, r, t)
     wip:SetScript("OnMouseUp", function() GameTooltip:Hide(); UI.ShowRaidLinks(wip) end)
     f.wipNote = wip
     if not r.sample then wip:Hide() end
+    -- Your lockout for this raid, and what it needs to enter (UI_RaidLive.lua):
+    -- on the samples too, after their tag. (Not on one fight's window: no room.)
+    if UI.RaidStatusTags and not r.focus then UI.RaidStatusTags(f, r, r.sample and wip or sub) end
     if r.focus then
         -- One fight: which, and how it ended.
         local p = r.pulls[r.focus]

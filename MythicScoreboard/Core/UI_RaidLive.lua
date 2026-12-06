@@ -187,9 +187,16 @@ local function Left(sec)
     return _fmt(L["%d h"], _max(1, _ceil(sec / 3600)))
 end
 
+-- Whether a raid's window has tags of its own to show.
+function UI.RaidHasStatus(r)
+    local key = r.raid or r.key
+    return (MS.RaidLockout and MS:RaidLockout(key) ~= nil) or (MS.RaidAttunement and MS:RaidAttunement(key) ~= nil)
+end
+
 function UI.RaidStatusTags(f, r, after)
     f.statusTags = {}
-    local lock = MS.RaidLockout and MS:RaidLockout(r.raid)
+    local key = r.raid or r.key                  -- (a sample's key is its raid's)
+    local lock = MS.RaidLockout and MS:RaidLockout(key)
     if lock then
         local t = Tag(f, after, _fmt(L["Saved, resets in %s"], Left(lock.reset)), P.verd, function()
             GameTooltip:SetText(_fmt(L["%d of %d bosses"], lock.killed, lock.total), 1, 1, 1)
@@ -201,10 +208,10 @@ function UI.RaidStatusTags(f, r, after)
         f.statusTags[#f.statusTags + 1] = t
         after = t
     end
-    local need = MS.RaidAttunement and MS:RaidAttunement(r.raid)
+    local need = MS.RaidAttunement and MS:RaidAttunement(key)
     if need then
         local name = (GetItemInfo and GetItemInfo(need.item)) or need.name
-        local has = MS:RaidAttuned(r.raid)
+        local has = MS:RaidAttuned(key)
         local t = Tag(f, after, has and _fmt(L["You carry %s"], name) or _fmt(L["You need %s to enter"], name),
             has and P.verd or P.bloodHi, function()
                 pcall(GameTooltip.SetItemByID, GameTooltip, need.item)

@@ -135,6 +135,11 @@ check("Onyxia: not attuned", MS:RaidAttuned("onyxia") == false and MS:RaidAttune
 check("the group finder: an Onyxia group says what you need", MS:RaidKeyFor("Onyxia's Lair") == "onyxia")
 have = 1
 check("Onyxia: attuned", MS:RaidAttuned("onyxia") == true)
+-- The sample windows show it too (no raids of your own yet).
+SlashCmdList["MYTHICSCOREBOARD"]("raid 40")
+local sw = UI.RaidWindowShown()
+check("the Onyxia sample: your amulet shown", sw and sw.statusTags and #sw.statusTags == 1, sw and sw.statusTags and #sw.statusTags)
+SlashCmdList["MYTHICSCOREBOARD"]("raid")
 
 -- Lockouts: the raids you're saved to.
 GetNumSavedInstances = function() return 1 end
