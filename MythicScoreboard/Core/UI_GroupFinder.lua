@@ -225,7 +225,7 @@ local function Sub(g)
     local key = MS.RaidKeyFor and (MS:RaidKeyFor(g.name) or (g.dungeon and MS:RaidKeyFor(g.dungeon)))
     local need = key and MS:RaidAttunement(key)
     if need and MS:RaidAttuned(key) == false then
-        parts[#parts + 1] = Coloured(_fmt(L["You need %s to enter"], (GetItemInfo and GetItemInfo(need.item)) or need.name), RED)
+        parts[#parts + 1] = Coloured(_fmt(L["You need %s to enter"], (((C_Item and C_Item.GetItemInfo) or GetItemInfo or function() end)(need.item)) or need.name), RED)
     end
     if #(g.played or {}) > 0 then
         local p = g.played[1]

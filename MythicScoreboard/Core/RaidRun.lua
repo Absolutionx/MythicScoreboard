@@ -598,7 +598,7 @@ function MS:AddRaidAttunementLine(key)
     local need = key and self:RaidAttunement(key)
     if not need then return end
     local L = MS.L
-    local name = (G("GetItemInfo") and GetItemInfo(need.item)) or need.name
+    local name = (((G("C_Item") and C_Item.GetItemInfo) or G("GetItemInfo") or function() end)(need.item)) or need.name
     local has = self:RaidAttuned(key)
     local c = has and GREEN or RED
     GameTooltip:AddLine(string.format(has and L["You carry %s"] or L["You need %s to enter"], name), c[1], c[2], c[3])

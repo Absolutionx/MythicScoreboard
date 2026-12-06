@@ -23,9 +23,15 @@ end
 
 -- An item from its link: name, quality, item level and icon (what the game
 -- has of it now; asked again next time if it hadn't it yet).
+-- (the item lookups where the game keeps them now, else the old names)
+local CItem = rawget(_G, "C_Item")
+local GetInfo = (CItem and CItem.GetItemInfo) or rawget(_G, "GetItemInfo")
+local GetInstant = (CItem and CItem.GetItemInfoInstant) or rawget(_G, "GetItemInfoInstant")
+local GetIcon = (CItem and CItem.GetItemIconByID) or rawget(_G, "GetItemIcon")
+
 local function Item(e)
     local out = { link = e.link, who = e.who, boss = e.boss }
-    local ok, name, _, q, ilvl, _, _, _, _, _, tex = pcall(GetItemInfo, e.link)
+    local ok, name, _, q, ilvl, _, _, _, _, _, tex = pcall(GetInfo or error, e.link)
     if ok and name then
         out.name, out.q, out.ilvl, out.tex = name, q, ilvl, tex
     else
@@ -34,13 +40,17 @@ local function Item(e)
         out.waiting = true                   -- (asked again when the game has it)
     end
     -- (the icon's always there, from the item's own number)
-    if not out.tex and GetItemInfoInstant then
-        local okI, _, _, _, _, icon = pcall(GetItemInfoInstant, e.link)
+    if not out.tex and GetInstant then
+        local okI, _, _, _, _, icon = pcall(GetInstant, e.link)
         if okI then out.tex = icon end
     end
+    local id = tonumber(e.link:match("item:(%d+)") or "")
+    if not out.tex and GetIcon and id then
+        local okG, icon = pcall(GetIcon, id)
+        if okG then out.tex = icon end
+    end
     -- (and the item level of this one, upgrades and all, when the game says)
-    local CI = rawget(_G, "C_Item")
-    local lvl = CI and CI.GetDetailedItemLevelInfo or rawget(_G, "GetDetailedItemLevelInfo")
+    local lvl = CItem and CItem.GetDetailedItemLevelInfo or rawget(_G, "GetDetailedItemLevelInfo")
     if lvl then
         local okL, il = pcall(lvl, e.link)
         if okL and type(il) == "number" and il > 0 then out.ilvl = il end
