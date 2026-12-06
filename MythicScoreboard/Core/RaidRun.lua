@@ -478,11 +478,16 @@ local function Stop()
     end
 end
 
+-- A raid whose run you deleted while in it: not recorded again until you leave.
+local deletedIn
+
 function MS:CheckRaid()
     local name, size, instanceID = Here()
+    if not name then deletedIn = nil end
     if not name or self:GetSetting("raidTracking") == false then Stop(); return nil end
     local key = self:RaidKeyFor(name, instanceID)
     if current and ((key and current.raid == key) or (not key and current.name == name)) then return current end
+    if deletedIn and deletedIn == (key or name) then return nil end
     Stop()
     local run = Continuing(key, name)
     if not run then
@@ -515,6 +520,28 @@ function MS:CheckRaid()
     ticker = ticker or C_Timer.NewTicker(TICK, function() pcall(Tick) end)
     RaidChanged("run")
     return run
+end
+
+-- Deleting a raid from the history (the one going on too: then nothing more
+-- is recorded in that raid until you leave it).
+function MS:DeleteRaidRun(run)
+    local runs = self:RaidRuns()
+    if run == current then
+        if ticker then ticker:Cancel(); ticker = nil end
+        fight, current = nil, nil
+        local name, _, instanceID = Here()
+        deletedIn = name and (self:RaidKeyFor(name, instanceID) or name)
+    end
+    for i = #runs, 1, -1 do if runs[i] == run then table.remove(runs, i) end end
+    RaidChanged("run"); RaidChanged("history")
+end
+
+-- All of it (a raid going on carries on, as the dungeons' history).
+function MS:ClearRaidHistory()
+    local runs = self:RaidRuns()
+    for i = #runs, 1, -1 do
+        if runs[i] ~= current then self:DeleteRaidRun(runs[i]) end
+    end
 end
 
 -- The raid being recorded now (you're in it), or nil.

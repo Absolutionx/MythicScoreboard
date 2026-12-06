@@ -243,6 +243,32 @@ M.instance = { "Onyxia's Lair", "raid", 14, 249 }
 local n0 = #MS:RaidRuns()
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("cleared, a /reload inside: the same run", MS:CurrentRaid() == ony and #MS:RaidRuns() == n0)
+-- Deleting from the history: the X, twice.
+UI.OpenRaidWindow(UI.RaidView(ony), true)
+local w = UI.RaidWindowShown()
+local function Click(b) b:GetScript("OnClick")(b) end
+Click(w.historyButton)
+local d = w.history
+local runsBefore = #MS:RaidRuns()
+local xrow
+for _, row in ipairs(d.rows) do if row.raid.run == ony then xrow = row end end
+local del
+for _, c in ipairs({ xrow:GetChildren() }) do del = c end
+check("the X on a recorded raid", del ~= nil and d.clearRow ~= nil)
+Click(del)
+check("one click: not yet", #MS:RaidRuns() == runsBefore)
+Click(del)
+check("two: gone from history", #MS:RaidRuns() == runsBefore - 1 and MS:CurrentRaid() == nil)
+M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
+check("deleted while in it: not recorded again until you leave", MS:CurrentRaid() == nil and #MS:RaidRuns() == runsBefore - 1)
+M.instance = { "Winterspring", "none", 0 }; MS:CheckRaid()
+M.instance = { "Onyxia's Lair", "raid", 14, 249 }; MS:CheckRaid()
+check("back in after leaving: recorded again", MS:CurrentRaid() ~= nil)
+w = UI.RaidWindowShown()
+Click(w.historyButton)
+Click(w.history.clearRow); Click(w.history.clearRow)
+check("clear all history (the raid going on kept)", #MS:RaidRuns() == 1 and MS:RaidRuns()[1] == MS:CurrentRaid())
+M.instance = { "Winterspring", "none", 0 }; MS:CheckRaid()
 rawset(_G, "UnitHealth", uh0); rawset(_G, "UnitHealthMax", uhm0)
 M.roster.boss1 = nil
 

@@ -1393,7 +1393,38 @@ local function OpenFromHistory(from, r)
     end
 end
 
-local function BuildHistory(f, anchor)
+-- Two clicks to delete (the first arms it for a few seconds, as on the
+-- dungeon scoreboard's history).
+local function TwoClicks(btn, arm, disarm, act)
+    local armed, timer = false, nil
+    local function Off()
+        armed = false
+        if timer then timer:Cancel(); timer = nil end
+        disarm()
+    end
+    btn:SetScript("OnClick", function()
+        if armed then Off(); act(); return end
+        armed = true
+        arm()
+        timer = C_Timer.NewTimer(3, Off)
+    end)
+    return function() return armed end
+end
+
+local BuildHistory
+-- After a delete: the list drawn again, and the window on another raid if it
+-- showed the one deleted.
+local function AfterDelete(f, gone)
+    if f.history then f.history:Hide(); f.history = nil end
+    local base = f.run and (f.run.base or f.run)
+    if gone == nil or (base and base.run == gone) then
+        local list = UI.RaidHistory and UI.RaidHistory() or {}
+        local next = (UI.RaidCurrentView and UI.RaidCurrentView()) or list[1] or UI.RaidDemo("10")
+        OpenFromHistory(f, next)
+    end
+end
+
+BuildHistory = function(f, anchor)
     local d = CreateFrame("Frame", nil, f)
     d:SetFrameStrata("DIALOG")
     d:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
@@ -1401,7 +1432,8 @@ local function BuildHistory(f, anchor)
     d:EnableMouse(true)
     d.rows = {}
     local list = UI.RaidHistory and UI.RaidHistory() or {}
-    local w = 440
+    local w = 470
+    local real = 0
     for i, r in ipairs(list) do
         local row = Btn(d)
         row:SetSize(w - 8, HIST_ROW); row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * HIST_ROW)
@@ -1412,16 +1444,76 @@ local function BuildHistory(f, anchor)
         idx:SetText(tostring(i))
         local name = Text(row, "medium", 13, P.ivory); name:SetPoint("LEFT", 34, 0); name:SetText(r.name)
         local size = Text(row, "medium", 12, P.ash); size:SetPoint("LEFT", 170, 0); size:SetText(_fmt(L["%d players"], r.size))
-        local tm = Text(row, "medium", 13, P.ash, "RIGHT"); tm:SetPoint("RIGHT", row, "RIGHT", -110, 0); tm:SetText(Clock(r.time))
+        local tm = Text(row, "medium", 13, P.ash, "RIGHT"); tm:SetPoint("RIGHT", row, "RIGHT", -136, 0); tm:SetText(Clock(r.time))
         local res, rc = RaidResult(r)
-        local rt = Text(row, "medium", 13, rc, "RIGHT"); rt:SetPoint("RIGHT", row, "RIGHT", -8, 0); rt:SetText(res)
+        local rt = Text(row, "medium", 13, rc, "RIGHT"); rt:SetPoint("RIGHT", row, "RIGHT", -30, 0); rt:SetText(res)
         row.raid, row.hov, row.mark = r, hov, mark
         row:SetScript("OnEnter", function() hov:Show() end)
         row:SetScript("OnLeave", function() if not row.selected then hov:Hide() end end)
         row:SetScript("OnClick", function() d:Hide(); OpenFromHistory(f, r) end)
+        -- (a recorded raid: its X deletes it)
+        if r.run and not r.sample then
+            real = real + 1
+            local del = Btn(row)
+            del:SetSize(22, HIST_ROW); del:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+            del:SetFrameLevel(row:GetFrameLevel() + 2)
+            local ic = Art(del, "Close", "OVERLAY"); ic:SetSize(12, 12); ic:SetPoint("CENTER")
+            UI.Tint(ic, P.ash2 or P.ash)
+            local armed
+            local function Tip()
+                GameTooltip:SetOwner(del, "ANCHOR_RIGHT")
+                GameTooltip:SetText(armed() and L["Click again to delete"] or L["Delete run"],
+                    P.bloodHi[1], P.bloodHi[2], P.bloodHi[3])
+                GameTooltip:Show()
+            end
+            armed = TwoClicks(del, function()
+                UI.Tint(ic, P.bloodHi); rt:SetText(L["Delete?"]); rt:SetTextColor(P.bloodHi[1], P.bloodHi[2], P.bloodHi[3])
+                Tip()
+            end, function()
+                UI.Tint(ic, del:IsMouseOver() and P.bloodHi or (P.ash2 or P.ash))
+                rt:SetText(res); rt:SetTextColor(rc[1], rc[2], rc[3])
+                if GameTooltip:IsOwned(del) then Tip() end
+            end, function()
+                GameTooltip:Hide()
+                MS:DeleteRaidRun(r.run)
+                AfterDelete(f, r.run)
+                -- (the list open again, for the next one)
+                local win = UI.RaidWindowShown and UI.RaidWindowShown()
+                local hb = win and win.historyButton
+                if hb and hb:GetScript("OnClick") then hb:GetScript("OnClick")(hb) end
+            end)
+            del:SetScript("OnEnter", function() hov:Show(); UI.Tint(ic, P.bloodHi); Tip() end)
+            del:SetScript("OnLeave", function()
+                if not armed() then UI.Tint(ic, P.ash2 or P.ash) end
+                if not row.selected then hov:Hide() end
+                GameTooltip:Hide()
+            end)
+        end
         d.rows[i] = row
     end
-    d:SetSize(w, #list * HIST_ROW + 8)
+    local h = #list * HIST_ROW + 8
+    -- Clear all (two clicks), under the list.
+    if real > 0 then
+        local cr = Btn(d)
+        cr:SetSize(w - 8, HIST_ROW); cr:SetPoint("TOPLEFT", 4, -4 - #list * HIST_ROW)
+        local sep = Solid(cr, "ARTWORK", 0, P.line[1], P.line[2], P.line[3], 1)
+        sep:SetPoint("TOPLEFT"); sep:SetPoint("TOPRIGHT"); sep:SetHeight(1)
+        local bg = Solid(cr, "BACKGROUND", 1, P.blood[1], P.blood[2], P.blood[3], 0); bg:SetAllPoints()
+        local t = Text(cr, "medium", 13, P.blood, "CENTER"); t:SetAllPoints(); t:SetText(L["Clear all history"])
+        local armed = TwoClicks(cr, function()
+            t:SetText(L["Click again to delete"]); bg:SetColorTexture(P.blood[1], P.blood[2], P.blood[3], 0.35)
+        end, function()
+            t:SetText(L["Clear all history"]); bg:SetColorTexture(P.blood[1], P.blood[2], P.blood[3], 0)
+        end, function()
+            MS:ClearRaidHistory()
+            AfterDelete(f, nil)
+        end)
+        cr:SetScript("OnEnter", function() bg:SetColorTexture(P.blood[1], P.blood[2], P.blood[3], armed() and 0.35 or 0.15) end)
+        cr:SetScript("OnLeave", function() if not armed() then bg:SetColorTexture(P.blood[1], P.blood[2], P.blood[3], 0) end end)
+        d.clearRow = cr
+        h = h + HIST_ROW
+    end
+    d:SetSize(w, h)
     -- A click anywhere else closes it (its own button toggles it).
     d:SetScript("OnEvent", function(self, event)
         if event == "GLOBAL_MOUSE_DOWN" and not self:IsMouseOver() and not anchor:IsMouseOver() then self:Hide() end
