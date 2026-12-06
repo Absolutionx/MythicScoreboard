@@ -9,6 +9,7 @@
   - Numbers and the time keep up while you raid, no `/reload` needed.
   - A `/reload` or a disconnect keeps the same raid, even after the last boss is down. A pull it interrupted carries on if the fight is still going.
   - **Run history** lists your raids. Delete one with its X (two clicks), or **Clear all history**.
+  - With no raids yet, the window is empty, as the dungeon scoreboard is, with **Show a sample raid** to see how it looks.
 - **The raid in-run frame** follows the night beside you:
   - Between pulls: bosses down, wipes, who's alive, your lockout.
   - In a fight: the boss's health bar as it drops, the fight's timer and deaths this pull.
