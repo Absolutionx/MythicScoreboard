@@ -48,6 +48,7 @@ local DEFAULTS = {
     raidFrame               = true,        -- WoW Forever: the raid in-run frame, in a raid
     compactStyle            = "detailed",  -- the in-run frame: compact | detailed | minimal | off (not saved until picked)
     -- compactPos: no default (the frame starts near the top right)
+    -- raidFramePos: no default (the raid in-run frame starts beside the raid window)
     -- windowPos:  no default (the scoreboard window starts in the middle)
     -- navPos:     no default (the arrow starts just above your character)
     -- limitPanelPos: no default (WoW Forever's instance limit countdown starts near the top)

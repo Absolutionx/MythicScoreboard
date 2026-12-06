@@ -278,7 +278,12 @@ local function Build(r)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     -- (locked with the in-run frame: Lock the in-run frame holds this one too)
     f:SetScript("OnDragStart", function(self) if not MS:GetCompactLocked() then self:StartMoving() end end)
-    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); moved[self] = true end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing(); moved[self] = true
+        -- (kept for next time, a /reload too: its top left, on the screen)
+        local l, t, es = self:GetLeft(), self:GetTop(), self:GetEffectiveScale()
+        if l and t and es then MS:SetSetting("raidFramePos", { _floor(l * es + 0.5), _floor(t * es + 0.5) }) end
+    end)
     UI.BuildChrome(f, 50)
 
     local y = Header(f, r)
@@ -355,6 +360,11 @@ function UI.ShowRaidFrame(r, window)
         if not ok then MS:ReportError("Raid", f); return end
         f.rev = r.rev
         frames[r.key] = f
+        -- (where you last put it: placed once its size is known, below)
+        local saved = not keep and MS:GetSetting("raidFramePos")
+        if type(saved) == "table" and tonumber(saved[1]) and tonumber(saved[2]) then
+            moved[f], f.savedAt = true, saved
+        end
         if keep then
             f:ClearAllPoints(); f:SetPoint(unpack(keep.point))
             moved[f] = keep.moved
@@ -380,6 +390,12 @@ function UI.ShowRaidFrame(r, window)
             shown:ClearAllPoints()
             shown:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * was / now, t * was / now)
         end
+    end
+    if shown.savedAt then
+        local at, es = shown.savedAt, shown:GetEffectiveScale()
+        shown.savedAt = nil
+        shown:ClearAllPoints()
+        shown:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at[1] / es, at[2] / es)
     end
     shown:Show()
 end

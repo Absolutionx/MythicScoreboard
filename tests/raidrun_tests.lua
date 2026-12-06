@@ -250,6 +250,13 @@ M.instance = { "Onyxia's Lair", "raid", 14, 249 }
 local n0 = #MS:RaidRuns()
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("cleared, a /reload inside: the same run", MS:CurrentRaid() == ony and #MS:RaidRuns() == n0)
+-- The in-run frame dragged: where it's put is kept (a /reload too).
+local of = UI.RaidFrames["raid:" .. ony.id]
+of:GetScript("OnDragStop")(of)
+local pos = MS:GetSetting("raidFramePos")
+check("the in-run frame's place saved", type(pos) == "table" and pos[1] ~= nil)
+MS:SetSetting("raidFramePos", nil)
+
 -- Deleting from the history: the X, twice.
 UI.OpenRaidWindow(UI.RaidView(ony), true)
 local w = UI.RaidWindowShown()
