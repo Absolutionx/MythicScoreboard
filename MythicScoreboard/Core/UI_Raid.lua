@@ -1365,7 +1365,9 @@ local function SwitchButton(parent, label, tip, onClick)
     b.label = t
     b:HookScript("OnEnter", function(self)
         t:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3])
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(tip); GameTooltip:Show()
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        if type(tip) == "function" then tip() else GameTooltip:SetText(tip) end
+        GameTooltip:Show()
     end)
     b:HookScript("OnLeave", function() t:SetTextColor(P.ash[1], P.ash[2], P.ash[3]); GameTooltip:Hide() end)
     b:SetScript("OnClick", onClick)
@@ -1466,7 +1468,12 @@ end
 local function AddDungeonSwitch()
     local sb = UI.frame
     if not sb or sb.raidButton or not sb.CloseButton then return end
-    local b = SwitchButton(sb.CloseButton:GetParent(), L["Raids"], L["Open the raid scoreboard"], function()
+    -- (hover: the raids this week, and what Onyxia's Lair needs: UI_RaidLive.lua)
+    local tip = function()
+        GameTooltip:SetText(L["Open the raid scoreboard"])
+        if UI.RaidsSummary then UI.RaidsSummary() end
+    end
+    local b = SwitchButton(sb.CloseButton:GetParent(), L["Raids"], tip, function()
         sb:Hide()
         local list = UI.RaidHistory and UI.RaidHistory() or {}
         OpenRaid((UI.RaidCurrentView and UI.RaidCurrentView()) or lastRaid or list[1] or UI.RaidDemo("10"), true)

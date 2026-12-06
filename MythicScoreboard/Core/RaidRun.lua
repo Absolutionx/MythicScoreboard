@@ -548,3 +548,16 @@ function MS:RaidAttuned(key)
 end
 -- The item a raid needs, or nil.
 function MS:RaidAttunement(key) return RAIDS[key] and RAIDS[key].attunement end
+
+-- What a raid needs to enter, as a line on the tooltip showing: green if
+-- you carry it, red if not. Nothing for a raid that needs nothing.
+local GREEN, RED = { 0.47, 0.78, 0.42 }, { 0.95, 0.35, 0.3 }
+function MS:AddRaidAttunementLine(key)
+    local need = key and self:RaidAttunement(key)
+    if not need then return end
+    local L = MS.L
+    local name = (G("GetItemInfo") and GetItemInfo(need.item)) or need.name
+    local has = self:RaidAttuned(key)
+    local c = has and GREEN or RED
+    GameTooltip:AddLine(string.format(has and L["You carry %s"] or L["You need %s to enter"], name), c[1], c[2], c[3])
+end

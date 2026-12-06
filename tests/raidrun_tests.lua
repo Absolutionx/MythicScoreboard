@@ -135,11 +135,20 @@ check("Onyxia: not attuned", MS:RaidAttuned("onyxia") == false and MS:RaidAttune
 check("the group finder: an Onyxia group says what you need", MS:RaidKeyFor("Onyxia's Lair") == "onyxia")
 have = 1
 check("Onyxia: attuned", MS:RaidAttuned("onyxia") == true)
--- The sample windows show it too (no raids of your own yet).
-SlashCmdList["MYTHICSCOREBOARD"]("raid 40")
-local sw = UI.RaidWindowShown()
-check("the Onyxia sample: your amulet shown", sw and sw.statusTags and #sw.statusTags == 1, sw and sw.statusTags and #sw.statusTags)
-SlashCmdList["MYTHICSCOREBOARD"]("raid")
+-- Before you go: the map's marker and the Raids button say so.
+local got = {}
+local add0, dbl0 = GameTooltip.AddLine, GameTooltip.AddDoubleLine
+GameTooltip.AddLine = function(_, t) got[#got + 1] = tostring(t) end
+GameTooltip.AddDoubleLine = function(_, a, b) got[#got + 1] = tostring(a) .. "=" .. tostring(b) end
+MS:AddRaidAttunementLine("onyxia")
+local lines = table.concat(got, "|")
+check("a tooltip line: you carry the amulet", lines:find("You carry Drakefire Amulet", 1, true), lines)
+got = {}
+UI.RaidsSummary()
+lines = table.concat(got, "|")
+check("the raids this week, and Onyxia's amulet", lines:find("Barrow Deeps", 1, true) and lines:find("Not saved", 1, true)
+    and lines:find("Drakefire", 1, true), lines)
+GameTooltip.AddLine, GameTooltip.AddDoubleLine = add0, dbl0
 
 -- Lockouts: the raids you're saved to.
 GetNumSavedInstances = function() return 1 end

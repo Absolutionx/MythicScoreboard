@@ -168,7 +168,7 @@ function UI.RaidHistory()
     return out
 end
 
--- ── The window's tags: the lockout, and what it needs to enter ────────────
+-- ── The window's tag: your lockout ─────────────────────────────────────────
 local function Tag(f, anchor, text, col, tip)
     local t = CreateFrame("Frame", nil, f)
     local s = Text(t, "semibold", 13, col)
@@ -190,7 +190,7 @@ end
 -- Whether a raid's window has tags of its own to show.
 function UI.RaidHasStatus(r)
     local key = r.raid or r.key
-    return (MS.RaidLockout and MS:RaidLockout(key) ~= nil) or (MS.RaidAttunement and MS:RaidAttunement(key) ~= nil)
+    return MS.RaidLockout and MS:RaidLockout(key) ~= nil
 end
 
 function UI.RaidStatusTags(f, r, after)
@@ -206,17 +206,23 @@ function UI.RaidStatusTags(f, r, after)
             end
         end)
         f.statusTags[#f.statusTags + 1] = t
-        after = t
     end
-    local need = MS.RaidAttunement and MS:RaidAttunement(key)
-    if need then
-        local name = (GetItemInfo and GetItemInfo(need.item)) or need.name
-        local has = MS:RaidAttuned(key)
-        local t = Tag(f, after, has and _fmt(L["You carry %s"], name) or _fmt(L["You need %s to enter"], name),
-            has and P.verd or P.bloodHi, function()
-                pcall(GameTooltip.SetItemByID, GameTooltip, need.item)
-            end)
-        f.statusTags[#f.statusTags + 1] = t
+end
+
+-- ── Before you go: lockouts and what a raid needs ──────────────────────────
+-- (what a raid needs to enter, a tooltip line: MS:AddRaidAttunementLine)
+UI.RaidAttunementLine = function(key) MS:AddRaidAttunementLine(key) end
+-- Each raid, this week: saved (and when it resets) or not; and what it needs.
+function UI.RaidsSummary()
+    GameTooltip:AddLine(" ")
+    for _, key in ipairs(MS.ForeverData.RAID_ORDER or {}) do
+        local def = MS.ForeverData.RAIDS[key]
+        local lock = MS:RaidLockout(key)
+        local right = lock and (_fmt(L["%d of %d bosses"], lock.killed, lock.total) .. "  ·  " .. _fmt(L["Saved, resets in %s"], Left(lock.reset)))
+            or L["Not saved"]
+        local c = lock and P.verd or P.ash
+        GameTooltip:AddDoubleLine(def.name, right, 0.85, 0.82, 0.75, c[1], c[2], c[3])
+        UI.RaidAttunementLine(key)
     end
 end
 

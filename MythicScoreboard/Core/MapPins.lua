@@ -124,6 +124,10 @@ local function OnEnter(self)
             GameTooltip:AddDoubleLine(l[1], l[2], 1, 0.82, 0, 0.8, 0.8, 0.8)
         end
     end
+    -- (a raid's: what it needs to enter, and whether you carry it)
+    if self.pin.raid and MS.AddRaidAttunementLine then
+        MS:AddRaidAttunementLine(MS:RaidKeyFor(self.pin.dungeons[1].name))
+    end
     if MS.ToggleNavigation then
         GameTooltip:AddLine(L["Click: the way to the entrance (Shift-click the arrow to stop)"], 0.6, 0.6, 0.6, true)
     end
