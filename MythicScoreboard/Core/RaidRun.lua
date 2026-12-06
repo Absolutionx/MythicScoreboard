@@ -355,7 +355,7 @@ local function FightStart(encounterID, name)
     if not boss then return end
     BossIndex(run, boss)
     ReadMeter(run)
-    local p = { s = Now(run), name = boss, encounter = Num(encounterID), pull = PullCount(run, boss) + 1 }
+    local p = { s = Now(run), name = boss, encounter = Num(encounterID), pull = PullCount(run, boss) + 1, phase = 1 }
     _ins(run.pulls, p)
     fight = { pull = p, before = Snapshot(run) }
     run.lastAt = time()
@@ -406,7 +406,7 @@ local function Looted(who, link)
     if q and q < 2 then return end
     local p = MS:PlayerByName(who, { players = byName })
     local name = p and p.name or who
-    local key = name .. link
+    local key = name .. (link:match("item:(%d+)") or link)       -- (the game's line and chat's: one item)
     if recentLoot[key] and GetTime() - recentLoot[key] < 15 then return end
     recentLoot[key] = GetTime()
     local boss = run.lastKillAt and GetTime() - run.lastKillAt <= BOSS_WINDOW and run.lastKill or nil
@@ -442,7 +442,24 @@ local function Tick()
     if not run then return end
     run.lastAt, run.time = time(), Now(run)
     LookAtDeaths(run)
-    if fight then run._pct = BossHealth() or run._pct end
+    if fight then
+        local pct = BossHealth()
+        run._pct = pct or run._pct
+        -- A boss with phases (Onyxia): the phase she's in, by her health, and
+        -- when each began.
+        local def = RAIDS[run.raid]
+        if pct and def and def.phases then
+            local phase = 1
+            for _, at in ipairs(def.phases) do if pct <= at then phase = phase + 1 end end
+            local p = fight.pull
+            if phase > (p.phase or 1) then
+                p.phaseAt = p.phaseAt or {}
+                for k = (p.phase or 1) + 1, phase do p.phaseAt[k] = Now(run) end
+                p.phase = phase
+                RaidChanged("run")
+            end
+        end
+    end
     if GetTime() - meterAt >= METER_EVERY then
         meterAt = GetTime()
         ReadMeter(run)

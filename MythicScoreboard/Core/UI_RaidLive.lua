@@ -31,6 +31,19 @@ local function Item(e)
     else
         out.name = e.link:match("%[(.-)%]") or "?"
         out.q = MS._LootQuality and MS._LootQuality(e.link) or 2
+        out.waiting = true                   -- (asked again when the game has it)
+    end
+    -- (the icon's always there, from the item's own number)
+    if not out.tex and GetItemInfoInstant then
+        local okI, _, _, _, _, icon = pcall(GetItemInfoInstant, e.link)
+        if okI then out.tex = icon end
+    end
+    -- (and the item level of this one, upgrades and all, when the game says)
+    local CI = rawget(_G, "C_Item")
+    local lvl = CI and CI.GetDetailedItemLevelInfo or rawget(_G, "GetDetailedItemLevelInfo")
+    if lvl then
+        local okL, il = pcall(lvl, e.link)
+        if okL and type(il) == "number" and il > 0 then out.ilvl = il end
     end
     return out
 end
@@ -65,7 +78,26 @@ local function FrameOf(run, v)
     for _, p in ipairs(run.players) do deaths = deaths + (p.deaths or 0) end
     fr.deaths = deaths
     fr.alive = run.live and Alive(run.size) or run.size
-    if run.live and last and not last.e then
+    local def = MS.ForeverData.RAIDS and MS.ForeverData.RAIDS[run.raid or ""]
+    if run.live and last and not last.e and def and def.phases then
+        -- A boss with phases (Onyxia): the phase, its health, each phase's time.
+        fr.mode = "phases"
+        fr.pull, fr.phase, fr.fightTime = last.pull or 1, last.phase or 1, _max(0, now - last.s)
+        fr.health = MS._RaidBossHealth and MS._RaidBossHealth() or nil
+        fr.nextPhaseAt = def.phases[fr.phase]
+        fr.phases = {}
+        local at = last.phaseAt or {}
+        local from = last.s
+        for k = 2, fr.phase do
+            fr.phases[k - 1] = (at[k] or from) - from
+            from = at[k] or from
+        end
+        local n = 0
+        for _, p in ipairs(run.players) do
+            for _, d in ipairs(p.deathLog or {}) do if d.t >= last.s then n = n + 1 end end
+        end
+        fr.pullDeaths = n
+    elseif run.live and last and not last.e then
         fr.mode = "fight"
         fr.fightBoss, fr.fightPull, fr.fightTime = BossIndex(run, last.name), last.pull or 1, _max(0, now - last.s)
         fr.health = MS._RaidBossHealth and MS._RaidBossHealth() or 100
@@ -115,6 +147,15 @@ local function FrameOf(run, v)
         fr.list[#fr.list + 1] = { more = #more, list = more }
     else
         for _, e in ipairs(rest) do fr.list[#fr.list + 1] = e end
+    end
+    -- A raid of one boss: its pulls instead of a list of bosses.
+    if #(run.bossNames or {}) == 1 then
+        fr.list, fr.tries = nil, {}
+        for _, q in ipairs(run.pulls) do
+            if not q.e then fr.tries[#fr.tries + 1] = { pull = q.pull or 1, fighting = true }
+            elseif q.kill then fr.tries[#fr.tries + 1] = { pull = q.pull or 1, kill = true, t = Clock(q.e) }
+            else fr.tries[#fr.tries + 1] = { pull = q.pull or 1, phase = q.phase, at = q.at } end
+        end
     end
     local lock = MS.RaidLockout and MS:RaidLockout(run.raid)
     if lock then fr.resetDays = _max(1, _ceil(lock.reset / 86400)) end
@@ -307,4 +348,19 @@ MS:OnSettingChanged("raidFrame", function(on)
 end)
 -- (the in-run frame's size: the raid frame follows it too)
 MS:OnSettingChanged("compactScale", function() frameDue = true; pump:Show() end)
+-- An item the game didn't have yet when a raid was drawn: drawn again.
+local itemsFor = CreateFrame("Frame", nil, UIParent)
+pcall(itemsFor.RegisterEvent, itemsFor, "GET_ITEM_INFO_RECEIVED")
+local itemsDue = false
+itemsFor:SetScript("OnEvent", function()
+    if itemsDue then return end
+    itemsDue = true
+    C_Timer.After(1, function()
+        itemsDue = false
+        for id, v in pairs(views) do
+            for _, e in ipairs(v.loot or {}) do if e.waiting then stale[id] = true end end
+        end
+        windowDue = true; pump:Show()
+    end)
+end)
 UI._RaidLiveRefresh = function() RefreshFrame(); RefreshWindow() end     -- (for tests)

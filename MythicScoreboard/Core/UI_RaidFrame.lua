@@ -82,14 +82,52 @@ local function Panel(f, y, h, active)
     return box
 end
 
+-- The boss's health: a bar the game fills itself, so it shows even where
+-- the game hides the numbers from addons (retail).
 local function HealthBar(box, y, pct)
     local track = Solid(box, "ARTWORK", 0, P.stoneBot[1], P.stoneBot[2], P.stoneBot[3], 1)
     track:SetPoint("TOPLEFT", 8, y); track:SetPoint("TOPRIGHT", -8, y); track:SetHeight(8)
-    local fill = Solid(box, "ARTWORK", 1, P.blood[1], P.blood[2], P.blood[3], 1)
-    fill:SetPoint("TOPLEFT", track, "TOPLEFT"); fill:SetHeight(8)
-    fill:SetWidth(_max(1, (W - 2 * PAD - 16) * (pct or 100) / 100))
-    box:GetParent().healthFill = fill
+    local bar = CreateFrame("StatusBar", nil, box)
+    bar:SetPoint("TOPLEFT", track, "TOPLEFT"); bar:SetPoint("BOTTOMRIGHT", track, "BOTTOMRIGHT")
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(P.blood[1], P.blood[2], P.blood[3], 1)
+    bar:SetMinMaxValues(0, 100); bar:SetValue(pct or 100)
+    box:GetParent().healthBar = bar
     return y - 14
+end
+
+-- The boss being fought now: a boss frame's unit, or what you're targeting.
+local function BossUnit()
+    for i = 1, 5 do
+        local u = "boss" .. i
+        if UnitExists(u) then return u end
+    end
+    if UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") then return "target" end
+end
+
+-- The bar and its "Health 63%" kept up with the boss, a few times a second.
+local Secret = MS.IsSecret or function() return false end
+local function LiveHealth(f)
+    local u = BossUnit()
+    if not (u and f.healthBar) then return end
+    local G = function(n) return rawget(_G, n) end
+    local okC, hp = pcall(G("UnitHealth"), u)
+    local okM, max = pcall(G("UnitHealthMax"), u)
+    if okC and okM then
+        pcall(f.healthBar.SetMinMaxValues, f.healthBar, 0, max)
+        pcall(f.healthBar.SetValue, f.healthBar, hp)
+    end
+    if not f.healthText then return end
+    if okC and okM and not Secret(hp) and not Secret(max) and type(hp) == "number" and type(max) == "number" and max > 0 then
+        f.healthText:SetText(_fmt(L["Health %d%%"], _floor(hp / max * 100 + 0.5)))
+    elseif G("UnitHealthPercent") then
+        -- (hidden: the game writes the number into the text itself)
+        local cc = G("CurveConstants")
+        local okP, pct = pcall(G("UnitHealthPercent"), u, true, cc and cc.ScaleTo100)
+        if okP and pct ~= nil then
+            pcall(f.healthText.SetFormattedText, f.healthText, (L["Health %d%%"]:gsub("%%d", "%%.0f")), pct)
+        end
+    end
 end
 
 local function BoxRow(box, y, left, right, lcol, rcol, lkind)
@@ -108,7 +146,7 @@ local function FightPanel(f, y, r)
         P.ivory, P.bronzeHi, "semibold")
     f.fightTimer, f.fightBase = timer, fr.fightTime
     yy = HealthBar(box, yy + 2, fr.health)
-    local _, hl = BoxRow(box, yy, fr.health and _fmt(L["Health %d%%"], fr.health) or "",
+    local _, hl = BoxRow(box, yy, _fmt(L["Health %d%%"], fr.health or 100),
         fr.lastWipeAt and _fmt(L["Last pull: wipe at %d%%"], fr.lastWipeAt) or "", P.ash, P.ash)
     f.healthText = hl
     yy = yy - 18
@@ -157,13 +195,16 @@ local function PhasePanel(f, y, r)
     local yy, _, timer = BoxRow(box, -8, _fmt(L["%s, phase %d"], "Onyxia", fr.phase), "", P.ivory, P.bronzeHi, "semibold")
     f.fightTimer, f.fightBase = timer, fr.fightTime
     yy = HealthBar(box, yy + 2, fr.health)
-    yy = BoxRow(box, yy, _fmt(L["Health %d%%"], fr.health), _fmt(L["Phase %d at %d%%"], fr.phase + 1, fr.nextPhaseAt), P.ash, P.ash)
+    local hl
+    yy, hl = BoxRow(box, yy, _fmt(L["Health %d%%"], fr.health or 100),
+        fr.nextPhaseAt and _fmt(L["Phase %d at %d%%"], fr.phase + 1, fr.nextPhaseAt) or "", P.ash, P.ash)
+    f.healthText = hl
     -- Three tiles, outlined only: done (green, its time), now (bronze), to come (grey).
     local tw = _floor((W - 2 * PAD - 16 - 8) / 3)
     for i = 1, 3 do
         local tile = CreateFrame("Frame", nil, box)
         tile:SetSize(tw, 36); tile:SetPoint("TOPLEFT", 8 + (i - 1) * (tw + 4), yy)
-        local now, done = i == fr.phase, i < fr.phase
+        local now, done = i == fr.phase, i < fr.phase and fr.phases[i] ~= nil
         local col = done and P.verd or now and P.ivory or P.ash
         Outline(tile, done and P.verd or now and P.bronze or P.line, 1)
         local n = Text(tile, "medium", 11, col); n:SetPoint("TOPLEFT", 6, -4); n:SetText(_fmt(L["Phase %d"], i))
@@ -177,7 +218,7 @@ local function PhasePanel(f, y, r)
     end
     yy = yy - 42
     yy = BoxRow(box, yy, L["Alive"], _fmt(L["%d of %d"], fr.alive, r.size))
-    BoxRow(box, yy, L["Deaths this pull"], tostring(fr.pullDeaths), P.ash, P.bloodHi)
+    BoxRow(box, yy, L["Deaths this pull"], tostring(fr.pullDeaths or 0), P.ash, P.bloodHi)
     return y - 150 - 10
 end
 
@@ -251,8 +292,10 @@ local function Build(r)
     elseif fr.tries then
         y = SectionTitle(f, y, L["Pulls"])
         for _, e in ipairs(fr.tries) do
-            local right = e.fighting and L["fighting"] or _fmt(L["Wipe in phase %d at %d%%"], e.phase, e.at)
-            y = Row(f, y, _fmt(L["Pull %d"], e.pull), right, P.ivory, e.fighting and P.bronzeHi or P.bloodHi, 13)
+            local right = e.fighting and L["fighting"] or e.kill and (L["Kill"] .. " " .. (e.t or ""))
+                or (e.phase and e.at) and _fmt(L["Wipe in phase %d at %d%%"], e.phase, e.at) or L["Wipe"]
+            y = Row(f, y, _fmt(L["Pull %d"], e.pull), right, P.ivory,
+                e.fighting and P.bronzeHi or e.kill and P.verd or P.bloodHi, 13)
         end
     end
 
@@ -270,20 +313,19 @@ local function Build(r)
     -- The clock and the fight's timer count up.
     local start, last = GetTime(), -1
     f:SetScript("OnShow", function() start, last = GetTime(), -1 end)
+    local hpAt = 0
     f:SetScript("OnUpdate", function()
+        -- (the boss's health: five times a second)
+        if r.live and (fr.mode == "fight" or fr.mode == "phases") and GetTime() - hpAt >= 0.2 then
+            hpAt = GetTime()
+            LiveHealth(f)
+        end
         local s = _floor(GetTime() - start)
         if s == last then return end
         last = s
         f.clock:SetText(Clock(fr.clock + s))
         if f.fightTimer then f.fightTimer:SetText(Clock(f.fightBase + s)) end
         -- (a real fight: the boss's health as it goes)
-        if r.live and fr.mode == "fight" and f.healthFill and MS._RaidBossHealth then
-            local pct = MS._RaidBossHealth()
-            if pct then
-                f.healthFill:SetWidth(_max(1, (W - 2 * PAD - 16) * pct / 100))
-                if f.healthText then f.healthText:SetText(_fmt(L["Health %d%%"], pct)) end
-            end
-        end
         if f.phaseTimer then f.phaseTimer:SetText(Clock(f.fightBase - f.phaseDone + s)) end
     end)
     f:Hide()
@@ -330,15 +372,6 @@ end
 -- (bar and percent); at the end, a kill or a wipe. It also says in chat what
 -- the game gave it (plain numbers, hidden ones, or nothing), once a pull.
 local liveF, liveOn, livePull, liveStart, liveSaid = nil, false, 0, nil, false
-local Secret = MS.IsSecret or function() return false end
-
-local function BossUnit()
-    for i = 1, 5 do
-        local u = "boss" .. i
-        if UnitExists(u) then return u end
-    end
-    if UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") then return "target" end
-end
 
 local function BuildLive()
     local f = CreateFrame("Frame", "MythicScoreboardRaidLive", UIParent)

@@ -53,6 +53,8 @@ D.RAIDS = {
     },
     onyxia = {
         name = "Onyxia's Lair", size = 40, final = "Onyxia", instanceID = 249,
+        -- Her phases, by her health: 2 at 65% (she takes to the air), 3 at 40%.
+        phases = { 65, 40 },
         bosses = {
             { name = "Onyxia", npc = 10184, encounter = 1084 },
         },

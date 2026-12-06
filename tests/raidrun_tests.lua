@@ -103,7 +103,7 @@ check("the in-run frame: a fight", v.frame.mode == "fight" and v.frame.fightPull
     and run.bossNames[v.frame.fightBoss] == "Khalith the Dreadspinner")
 UI._RaidLiveRefresh()
 local fr = UI.RaidFrames["raid:" .. run.id]
-check("the in-run frame built, showing the fight", fr and fr:IsShown() and fr.healthFill ~= nil)
+check("the in-run frame built, showing the fight", fr and fr:IsShown() and fr.healthBar ~= nil)
 M.Fire("ENCOUNTER_END", 3489, "Khalith the Dreadspinner", 14, 10, 0)
 win:Hide()
 UI._RaidLiveRefresh()
@@ -212,6 +212,33 @@ check("two raids kept so far", n0 == 2, n0)
 MS:SetRaidHistoryLimit(1)
 check("Raids to keep 1: the oldest gone, yours kept", #MS:RaidRuns() == 1 and MS:RaidRuns()[1] == MS:CurrentRaid())
 MS:SetRaidHistoryLimit(20)
+
+-- Onyxia: her phases, by her health; her pulls listed (a raid of one boss).
+local hp = 100
+M.roster.boss1 = { name = "Onyxia", guid = "Creature-0-1-249-1-10184-AAAA", npc = true, hostile = true }
+local uh0, uhm0 = rawget(_G, "UnitHealth"), rawget(_G, "UnitHealthMax")
+rawset(_G, "UnitHealth", function(u) if u == "boss1" then return hp end return uh0 and uh0(u) or 100 end)
+rawset(_G, "UnitHealthMax", function(u) if u == "boss1" then return 100 end return uhm0 and uhm0(u) or 100 end)
+M.instance = { "Onyxia's Lair", "raid", 14, 249 }
+M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
+local ony = MS:CurrentRaid()
+check("Onyxia's Lair: a run", ony and ony.raid == "onyxia")
+M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
+wait(20); hp = 60; wait(2)
+check("phase 2 at 65%", ony.pulls[1].phase == 2 and ony.pulls[1].phaseAt[2] ~= nil)
+local ov = UI.RaidView(ony)
+check("the in-run frame: phases, phase 2, the next at 40%", ov.frame.mode == "phases" and ov.frame.phase == 2
+    and ov.frame.nextPhaseAt == 40 and ov.frame.phases[1] ~= nil, ov.frame.mode)
+check("her pulls listed, not bosses", ov.frame.tries and ov.frame.tries[1].fighting and not ov.frame.list)
+UI._RaidLiveRefresh()
+check("the frame drawn in phases", UI.RaidFrames["raid:" .. ony.id] and UI.RaidFrames["raid:" .. ony.id]:IsShown())
+hp = 1; wait(1)
+check("phase 3 (one shot down to 1)", ony.pulls[1].phase == 3)
+M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 1)
+ov = UI.RaidView(ony)
+check("the kill in her pulls", ov.frame.tries[1].kill == true)
+rawset(_G, "UnitHealth", uh0); rawset(_G, "UnitHealthMax", uhm0)
+M.roster.boss1 = nil
 
 io.stdout:write("raidrun_tests: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)
