@@ -206,5 +206,12 @@ MS:SetRaidFrame(false); UI._RaidLiveRefresh()
 check("Raid in-run frame off: hidden", not UI.RaidFrames[key]:IsShown())
 MS:SetRaidFrame(true)
 
+-- Raids to keep: fewer, the oldest go (the one you're in stays).
+local n0 = #MS:RaidRuns()
+check("two raids kept so far", n0 == 2, n0)
+MS:SetRaidHistoryLimit(1)
+check("Raids to keep 1: the oldest gone, yours kept", #MS:RaidRuns() == 1 and MS:RaidRuns()[1] == MS:CurrentRaid())
+MS:SetRaidHistoryLimit(20)
+
 io.stdout:write("raidrun_tests: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

@@ -113,12 +113,14 @@ local PAGES = {
         } },
     } },
     { title = LK("Run history"), groups = {
-        { title = LK("Run history"), rows = { { kind = "limit" } } },
+        { title = LK("Run history"), rows = { { kind = "limit" }, { kind = "raidLimit", shown = MS.RaidRuns ~= nil } } },
         -- Difficulty choices (Forever has one difficulty, so none to choose).
         { title = LK("Track these difficulties"), rows = { { kind = "difficulties" } },
           shown = MS.Flavor.difficulties },
         -- When a run counts as cleared (Forever: no Mythic+ completion event).
-        { title = LK("Mark a run cleared when"), rows = { { kind = "clear" } }, shown = MS.CLEAR_RULES ~= nil },
+        { title = LK("Mark a run cleared when"), rows = { { kind = "clear" },
+            { kind = "note", text = LK("For dungeons. A raid counts as cleared once all its bosses are down."), shown = MS.RaidRuns ~= nil } },
+          shown = MS.CLEAR_RULES ~= nil },
     } },
     -- Turning the game's combat logging on (UI_CombatLog.lua), for log sites.
     { title = LK("Combat logging"), shown = rawget(_G, "LoggingCombat") ~= nil, groups = {
@@ -233,8 +235,14 @@ local function StepperRow(settPop, yOff, label, valueText, step)
 end
 
 local function HistoryLimitRow(settPop, yOff)
-    return StepperRow(settPop, yOff, L["Runs to keep"], function() return MS:GetHistoryLimit() end,
+    -- (WoW Forever keeps raids too: this one is the dungeons')
+    return StepperRow(settPop, yOff, MS.GetRaidHistoryLimit and MS.RaidRuns and L["Dungeon runs to keep"] or L["Runs to keep"],
+        function() return MS:GetHistoryLimit() end,
         function(d) MS:SetHistoryLimit(MS:GetHistoryLimit() + d) end)
+end
+local function RaidLimitRow(settPop, yOff)
+    return StepperRow(settPop, yOff, L["Raids to keep"], function() return MS:GetRaidHistoryLimit() end,
+        function(d) MS:SetRaidHistoryLimit(MS:GetRaidHistoryLimit() + d) end)
 end
 
 -- The window's size, 5% a click (from the nearest 5%).
@@ -434,6 +442,7 @@ end
 -- Places a group's rows on a page, from yOff down; returns where it ended.
 local function PlaceRows(page, yOff, rows, refreshers)
     for _, r in ipairs(rows) do
+        if r.shown == false then r = { kind = "none" } end          -- (left out on this client)
         if r.kind == "toggle" and r[4] ~= false then
             local name = r[2]
             _ins(refreshers, MakeToggleRow(page, yOff, L[r[1]],
@@ -454,6 +463,8 @@ local function PlaceRows(page, yOff, rows, refreshers)
             _ins(refreshers, ScaleRow(page, yOff)); yOff = yOff - SROW
         elseif r.kind == "limit" then
             _ins(refreshers, HistoryLimitRow(page, yOff)); yOff = yOff - SROW
+        elseif r.kind == "raidLimit" then
+            _ins(refreshers, RaidLimitRow(page, yOff)); yOff = yOff - SROW
         elseif r.kind == "difficulties" then
             for _, grp in ipairs(MS.DIFF_GROUPS) do
                 local key = grp.key

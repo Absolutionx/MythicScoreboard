@@ -12,7 +12,7 @@
 -- Times (s, e, t) are seconds from the run's start. A pull's stats are each
 -- player's numbers in that fight: the damage meter's totals at its end less
 -- those at its start. Kept per character, newest first (MythicScoreboardDB
--- .raidRuns, the last KEEP). Going back into the same raid before it resets
+-- .raidRuns, as many as Raids to keep says). Going back into the same raid before it resets
 -- (and within CONTINUE_WITHIN) carries on the same run.
 --
 -- Also: the raids you're saved to this week (MS:RaidLockouts), whether you
@@ -25,7 +25,6 @@ local Readable, Num = MS.Readable, MS.ReadableNumber
 local _floor, _max, _ins = math.floor, math.max, table.insert
 local function G(n) return rawget(_G, n) end
 
-local KEEP            = 20             -- raids kept per character
 local CONTINUE_WITHIN = 6 * 3600       -- seconds: back in the same raid within this, the same run
 local METER_EVERY     = 5              -- seconds between damage meter readings
 local TICK            = 1              -- seconds between looks at who's dead, while in a raid
@@ -104,6 +103,8 @@ local function ResetIn()
     return s and s > 0 and s or 7 * 86400
 end
 
+local current                               -- the run being recorded, while in its raid
+
 local function NewRun(key, name, size)
     local def = RAIDS[key]
     local names = {}
@@ -117,8 +118,19 @@ local function NewRun(key, name, size)
     }
     local runs = MS:RaidRuns()
     _ins(runs, 1, run)
-    for i = #runs, KEEP + 1, -1 do runs[i] = nil end
+    MS:TrimRaids()
     return run
+end
+
+-- Raids kept: the setting's number (Raids to keep), the oldest go. The raid
+-- you're in stays whatever the number.
+function MS:TrimRaids()
+    local runs, keep = self:RaidRuns(), self:GetRaidHistoryLimit()
+    local i = #runs
+    while #runs > keep and i >= 1 do
+        if runs[i] ~= current then table.remove(runs, i) end
+        i = i - 1
+    end
 end
 
 -- The run to carry on in this raid, or nil: the latest of this raid, if
@@ -312,7 +324,6 @@ local function LookAtDeaths(run, prime)
 end
 
 -- ── Fights ─────────────────────────────────────────────────────────────────
-local current                               -- the run being recorded, while in its raid
 local fight                                 -- the pull going on: { pull, before }
 
 local function PullCount(run, name)
@@ -492,7 +503,8 @@ end
 function MS:CurrentRaid() return current end
 
 local function Check() pcall(MS.CheckRaid, MS) end
-MS:OnSettingChanged("raidTracking", Check)          -- (off: stops now; on: starts if you're in one)
+MS:OnSettingChanged("raidTracking", Check)
+MS:OnSettingChanged("raidHistoryLimit", function() MS:TrimRaids(); RaidChanged("history") end)          -- (off: stops now; on: starts if you're in one)
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
     MS:On(ev, function() C_Timer.After(1, Check); C_Timer.After(4, Check) end)
 end

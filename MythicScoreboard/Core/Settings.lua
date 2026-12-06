@@ -43,7 +43,8 @@ local DEFAULTS = {
     combatLog               = "off",
     combatLogWhere          = "raids",     -- raids | dungeons | all (raids and dungeons)
     combatLogACL            = true,        -- turn on Advanced Combat Logging when logging starts
-    raidTracking            = true,        -- WoW Forever: raids recorded (RaidRun.lua)
+    raidTracking            = true,
+    raidHistoryLimit        = 20,          -- WoW Forever: raids kept per character (RaidRun.lua)        -- WoW Forever: raids recorded (RaidRun.lua)
     raidFrame               = true,        -- WoW Forever: the raid in-run frame, in a raid
     compactStyle            = "detailed",  -- the in-run frame: compact | detailed | minimal | off (not saved until picked)
     -- compactPos: no default (the frame starts near the top right)
@@ -232,6 +233,15 @@ end
 function MS:SetHistoryLimit(value)
     value = _max(HISTORY_MIN, _min(HISTORY_MAX, _floor(tonumber(value) or DEFAULTS.historyLimit)))
     self:SetSetting("historyLimit", value)
+end
+
+-- Raids kept (WoW Forever), 1 to 30 as runs are.
+function MS:GetRaidHistoryLimit()
+    return _max(HISTORY_MIN, _min(HISTORY_MAX, tonumber(self:GetSetting("raidHistoryLimit")) or DEFAULTS.raidHistoryLimit))
+end
+function MS:SetRaidHistoryLimit(value)
+    value = _max(HISTORY_MIN, _min(HISTORY_MAX, _floor(tonumber(value) or DEFAULTS.raidHistoryLimit)))
+    self:SetSetting("raidHistoryLimit", value)
 end
 
 -- When a run counts as cleared, on clients that offer a choice
