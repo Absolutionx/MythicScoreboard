@@ -55,6 +55,8 @@ local function Item(e)
         local okL, il = pcall(lvl, e.link)
         if okL and type(il) == "number" and il > 0 then out.ilvl = il end
     end
+    -- (an item level is for gear: not on a quest item or a bag)
+    if MS._LootIsGear and not MS._LootIsGear(e.link) then out.ilvl = nil end
     return out
 end
 

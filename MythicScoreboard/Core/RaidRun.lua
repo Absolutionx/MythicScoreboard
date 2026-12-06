@@ -407,9 +407,12 @@ local recentLoot = {}
 local function Looted(who, link)
     local run = current
     if not run or type(who) ~= "string" or type(link) ~= "string" or Secret(who) or Secret(link) then return end
-    if MS._LootIsGear and not MS._LootIsGear(link) then return end
+    -- (gear from green up; anything else from blue up: Onyxia's head, a
+    -- bag, a sack of gems; not the greys and the white trade goods)
     local q = MS._LootQuality and MS._LootQuality(link)
-    if q and q < 2 then return end
+    local gear = not MS._LootIsGear or MS._LootIsGear(link)
+    if q and q < (gear and 2 or 3) then return end
+    if not q and not gear then return end
     local p = MS:PlayerByName(who, { players = byName })
     local name = p and p.name or who
     local key = name .. (link:match("item:(%d+)") or link)       -- (the game's line and chat's: one item)

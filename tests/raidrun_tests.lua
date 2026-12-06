@@ -82,6 +82,11 @@ check("the kill", run.killed == 1 and run.pulls[2].kill and run.pulls[2].pull ==
 M.Fire("ENCOUNTER_LOOT_RECEIVED", 3491, 290001, "|cnIQ4:|Hitem:290001::::::::60:::::|h[Chillhowl's Fang]|h|r", 1, "Akasha", "MAGE")
 check("everyone's loot, with its boss", #run.loot == 1 and run.loot[1].boss == "Chillhowl" and run.loot[1].who:match("^Akasha"),
     run.loot[1] and run.loot[1].who)
+-- Not gear, but kept from blue up (Onyxia's head, a bag); a white trade good isn't.
+M.Fire("ENCOUNTER_LOOT_RECEIVED", 3491, 290002, "|cnIQ4:|Hitem:290002::::::::60:::::|h[Head of Chillhowl]|h|r", 1, "Akasha", "MAGE")
+M.Fire("ENCOUNTER_LOOT_RECEIVED", 3491, 290003, "|cnIQ1:|Hitem:290003::::::::60:::::|h[Frosty Pelt]|h|r", 1, "Akasha", "MAGE")
+check("the head kept, the pelt not", #run.loot == 2 and run.loot[2].link:match("Head of Chillhowl") ~= nil, #run.loot .. " " .. tostring(run.loot[2] and run.loot[2].link))
+table.remove(run.loot, 2)
 -- An encounter the list has no ID for: learned by its name.
 M.Fire("ENCOUNTER_START", 3999, "Elder Tangleclaw", 14, 10)
 M.Fire("ENCOUNTER_END", 3999, "Elder Tangleclaw", 14, 10, 1)
