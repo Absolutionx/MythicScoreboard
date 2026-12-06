@@ -59,6 +59,10 @@ D.RAIDS = {
         -- health the backup (other languages, or a yell missed). Phase 3
         -- begins when she lands, which can be a little after 40%.
         phaseYells = { [2] = "from above", [3] = "another lesson" },
+        -- Where the game hides a yell's words from addons (retail), her yells
+        -- are counted: in a pull she yells three times, in this order (the
+        -- pull itself, then phase 2, then phase 3 as she lands).
+        phaseByYellCount = { 1, 2, 3 },
         bosses = {
             { name = "Onyxia", npc = 10184, encounter = 1084 },
         },

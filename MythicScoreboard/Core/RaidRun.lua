@@ -576,11 +576,20 @@ end)
 -- A boss's yell as a phase begins (Onyxia: "...from above!", "It seems
 -- you'll need another lesson").
 MS:On("CHAT_MSG_MONSTER_YELL", function(_, text)
-    if not (current and fight) or type(text) ~= "string" or Secret(text) then return end
+    if not (current and fight) then return end
     local def = RAIDS[current.raid]
-    for phase, words in pairs(def and def.phaseYells or {}) do
-        if text:find(words, 1, true) then ToPhase(current, phase) end
+    if not def then return end
+    if type(text) == "string" and not Secret(text) then
+        for phase, words in pairs(def.phaseYells or {}) do
+            if text:find(words, 1, true) then ToPhase(current, phase) end
+        end
+        return
     end
+    -- (the words hidden by the game: her yells counted instead)
+    local order = def.phaseByYellCount
+    if not order then return end
+    fight.yells = (fight.yells or 0) + 1
+    if order[fight.yells] then ToPhase(current, order[fight.yells]) end
 end)
 MS:On("CHAT_MSG_LOOT", function(_, text)
     if not current or not MS._ParseLootMessage then return end

@@ -253,6 +253,20 @@ M.instance = { "Onyxia's Lair", "raid", 14, 249 }
 local n0 = #MS:RaidRuns()
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("cleared, a /reload inside: the same run", MS:CurrentRaid() == ony and #MS:RaidRuns() == n0)
+-- Retail: her health and her yells' words hidden. Her three yells counted:
+-- the pull, phase 2, phase 3.
+local S = { __secret = true }
+rawset(_G, "UnitHealth", function(u) if u == "boss1" then return S end return 100 end)
+M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
+local yp = ony.pulls[#ony.pulls]
+M.Fire("CHAT_MSG_MONSTER_YELL", S, S); wait(1)
+check("hidden yell 1 (the pull): phase 1", yp.phase == 1)
+wait(10); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
+check("hidden yell 2: phase 2", yp.phase == 2 and yp.phaseAt[2] ~= nil)
+wait(10); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
+check("hidden yell 3: phase 3", yp.phase == 3)
+M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
+rawset(_G, "UnitHealth", function(u) if u == "boss1" then return hp end return uh0 and uh0(u) or 100 end)
 -- A player with more than three items: the rest on hovering "+N".
 for i = 1, 4 do table.insert(ony.loot, { link = "|cnIQ4:|Hitem:29000" .. i .. "::::::::60:::::|h[Scale " .. i .. "]|h|r", who = ony.players[1].name, t = 1 }) end
 UI.OpenRaidWindow(UI.RaidView(ony), true)
