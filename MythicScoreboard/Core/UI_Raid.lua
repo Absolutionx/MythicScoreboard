@@ -806,6 +806,25 @@ local function LootIcons(row, x, list, p)
         local more = Text(row, "medium", 12, P.ash)
         more:SetPoint("LEFT", row, "LEFT", x + 3 * 26, 0); more:SetText("+" .. (#list - 3))
         row.lootMore = more
+        -- (hover: the rest of what they got, one line each)
+        local hit = CreateFrame("Frame", nil, row)
+        hit:SetPoint("TOPLEFT", more, "TOPLEFT", -3, 4); hit:SetPoint("BOTTOMRIGHT", more, "BOTTOMRIGHT", 3, -4)
+        hit:SetFrameLevel(row:GetFrameLevel() + 3)
+        hit:EnableMouse(true)
+        hit:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L["Loot"])
+            for i = 4, #list do
+                local e = list[i]
+                local qr, qg, qb = UI.QualityColor(e.q)
+                local icon = e.tex and ("|T" .. e.tex .. ":16:16:0:0:64:64:5:59:5:59|t ") or ""
+                GameTooltip:AddDoubleLine(icon .. (e.name or "?"), e.ilvl and tostring(e.ilvl) or "",
+                    qr, qg, qb, 1, 0.82, 0)
+            end
+            GameTooltip:Show()
+        end)
+        hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.lootMoreHit = hit
     elseif #list == 0 then
         local none = Text(row, "medium", 15, P.ash)
         none:SetPoint("LEFT", row, "LEFT", x + 4, 0); none:SetText("-")

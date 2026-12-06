@@ -231,7 +231,10 @@ M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 local ony = MS:CurrentRaid()
 check("Onyxia's Lair: a run", ony and ony.raid == "onyxia")
 M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
-wait(20); hp = 60; wait(2)
+wait(20)
+M.Fire("CHAT_MSG_MONSTER_YELL", "This meaningless exertion bores me. I'll incinerate you all from above!", "Onyxia")
+check("phase 2 by her yell (her health still 100%)", ony.pulls[1].phase == 2 and ony.pulls[1].phaseAt[2] == 20, ony.pulls[1].phaseAt and ony.pulls[1].phaseAt[2])
+hp = 60; wait(2)
 check("phase 2 at 65%", ony.pulls[1].phase == 2 and ony.pulls[1].phaseAt[2] ~= nil)
 local ov = UI.RaidView(ony)
 check("the in-run frame: phases, phase 2, the next at 40%", ov.frame.mode == "phases" and ov.frame.phase == 2
@@ -250,6 +253,24 @@ M.instance = { "Onyxia's Lair", "raid", 14, 249 }
 local n0 = #MS:RaidRuns()
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("cleared, a /reload inside: the same run", MS:CurrentRaid() == ony and #MS:RaidRuns() == n0)
+-- A player with more than three items: the rest on hovering "+N".
+for i = 1, 4 do table.insert(ony.loot, { link = "|cnIQ4:|Hitem:29000" .. i .. "::::::::60:::::|h[Scale " .. i .. "]|h|r", who = ony.players[1].name, t = 1 }) end
+UI.OpenRaidWindow(UI.RaidView(ony), true)
+local hitRow
+local ww = UI.RaidWindowShown()
+local function FindHit(fr)
+    if fr.lootMoreHit then hitRow = fr; return end
+    for _, c in ipairs({ fr:GetChildren() }) do if not hitRow then FindHit(c) end end
+end
+FindHit(ww)
+local lines = {}
+local add = GameTooltip.AddDoubleLine
+GameTooltip.AddDoubleLine = function(_, l) lines[#lines + 1] = l end
+if hitRow then hitRow.lootMoreHit:GetScript("OnEnter")(hitRow.lootMoreHit) end
+GameTooltip.AddDoubleLine = add
+check("hovering +1: the item not shown", hitRow ~= nil and #lines == 1 and lines[1]:find("Scale 4", 1, true) ~= nil, #lines)
+for _ = 1, 4 do table.remove(ony.loot) end
+
 -- The in-run frame dragged: where it's put is kept (a /reload too).
 local of = UI.RaidFrames["raid:" .. ony.id]
 of:GetScript("OnDragStop")(of)

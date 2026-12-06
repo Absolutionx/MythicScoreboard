@@ -331,6 +331,7 @@ end
 
 -- ── Fights ─────────────────────────────────────────────────────────────────
 local fight                                 -- the pull going on: { pull, before }
+local ToPhase
 
 local function PullCount(run, name)
     local n = 0
@@ -446,6 +447,16 @@ end
 
 -- ── In a raid, or not ──────────────────────────────────────────────────────
 local ticker, meterAt = nil, 0
+-- The pull going on moved on to a phase (never back).
+ToPhase = function(run, phase)
+    local p = fight and fight.pull
+    if not p or phase <= (p.phase or 1) then return end
+    p.phaseAt = p.phaseAt or {}
+    for k = (p.phase or 1) + 1, phase do p.phaseAt[k] = Now(run) end
+    p.phase = phase
+    RaidChanged("run")
+end
+
 local function Tick()
     local run = current
     if not run then return end
@@ -460,13 +471,7 @@ local function Tick()
         if pct and def and def.phases then
             local phase = 1
             for _, at in ipairs(def.phases) do if pct <= at then phase = phase + 1 end end
-            local p = fight.pull
-            if phase > (p.phase or 1) then
-                p.phaseAt = p.phaseAt or {}
-                for k = (p.phase or 1) + 1, phase do p.phaseAt[k] = Now(run) end
-                p.phase = phase
-                RaidChanged("run")
-            end
+            ToPhase(run, phase)
         end
     end
     if GetTime() - meterAt >= METER_EVERY then
@@ -567,6 +572,15 @@ MS:On("GROUP_ROSTER_UPDATE", function() if current then Roster(current) end end)
 MS:On("ENCOUNTER_START", function(_, encounterID, name) if current then FightStart(encounterID, name) end end)
 MS:On("ENCOUNTER_END", function(_, encounterID, name, _, _, success)
     if current then FightEnd(encounterID, name, success) end
+end)
+-- A boss's yell as a phase begins (Onyxia: "...from above!", "It seems
+-- you'll need another lesson").
+MS:On("CHAT_MSG_MONSTER_YELL", function(_, text)
+    if not (current and fight) or type(text) ~= "string" or Secret(text) then return end
+    local def = RAIDS[current.raid]
+    for phase, words in pairs(def and def.phaseYells or {}) do
+        if text:find(words, 1, true) then ToPhase(current, phase) end
+    end
 end)
 MS:On("CHAT_MSG_LOOT", function(_, text)
     if not current or not MS._ParseLootMessage then return end

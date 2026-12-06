@@ -55,6 +55,10 @@ D.RAIDS = {
         name = "Onyxia's Lair", size = 40, final = "Onyxia", instanceID = 249,
         -- Her phases, by her health: 2 at 65% (she takes to the air), 3 at 40%.
         phases = { 65, 40 },
+        -- Her yells as each phase begins (English): the surest sign, her
+        -- health the backup (other languages, or a yell missed). Phase 3
+        -- begins when she lands, which can be a little after 40%.
+        phaseYells = { [2] = "from above", [3] = "another lesson" },
         bosses = {
             { name = "Onyxia", npc = 10184, encounter = 1084 },
         },
