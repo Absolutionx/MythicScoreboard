@@ -340,6 +340,8 @@ end
 
 -- Beside the raid scoreboard (its top right), above it, unless dragged away.
 function UI.ShowRaidFrame(r, window)
+    -- (already on screen: it stays where it is, the window opening or not)
+    local onScreen = shown and shown:IsShown() and frames[r.key] == shown
     UI.HideRaidFrame()
     -- (a real raid's frame is built again with more to show: in the same place)
     local had, keep = frames[r.key], nil
@@ -359,6 +361,7 @@ function UI.ShowRaidFrame(r, window)
         end
     end
     shown = frames[r.key]
+    if onScreen then moved[shown] = true end
     if window and not moved[shown] then
         shown:ClearAllPoints()
         shown:SetPoint("TOPLEFT", window, "TOPRIGHT", 10, 0)
@@ -367,7 +370,17 @@ function UI.ShowRaidFrame(r, window)
     end
     if window then shown:SetFrameLevel(window:GetFrameLevel() + 20) end
     -- (on its own, in a raid: the in-run frame's size)
-    shown:SetScale(window and 1 or MS:GetCompactScale())
+    -- (its size changing, its top left corner stays put on the screen)
+    local scale = window and 1 or MS:GetCompactScale()
+    if shown:GetScale() ~= scale then
+        local l, t, was = shown:GetLeft(), shown:GetTop(), shown:GetEffectiveScale()
+        shown:SetScale(scale)
+        if l and t and moved[shown] then
+            local now = shown:GetEffectiveScale()
+            shown:ClearAllPoints()
+            shown:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * was / now, t * was / now)
+        end
+    end
     shown:Show()
 end
 

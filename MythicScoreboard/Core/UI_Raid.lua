@@ -317,6 +317,18 @@ local function BuildHeader(f, r, t)
         lbl:SetPoint("TOPRIGHT", x, -20); lbl:SetText(stats[i][1])
         local val = Text(f, "semibold", 24, stats[i][3], "RIGHT")
         val:SetPoint("TOPRIGHT", x, -38); val:SetText(stats[i][2])
+        if i == 1 then f.timeValue = val end
+    end
+    -- A raid going on: its time counts up (by the clock) while the window's open.
+    local live = not r.focus and r.run and r.run.live and r.run
+    if live then
+        local tick = CreateFrame("Frame", nil, f)
+        local shown = -1
+        tick:SetScript("OnUpdate", function()
+            if not live.live then return end
+            local s = _max(0, time() - (live.startedAt or time()))
+            if s ~= shown then shown = s; f.timeValue:SetText(Clock(s)) end
+        end)
     end
 
     local close = Box(Btn(f), true)
