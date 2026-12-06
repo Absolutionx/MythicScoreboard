@@ -54,7 +54,7 @@ D.RAIDS = {
     onyxia = {
         name = "Onyxia's Lair", size = 40, final = "Onyxia", instanceID = 249,
         bosses = {
-            { name = "Onyxia", npc = 10184 },
+            { name = "Onyxia", npc = 10184, encounter = 1084 },
         },
         -- Carried by every raider (not equipped) to enter.
         attunement = { item = 16309, name = "Drakefire Amulet" },
