@@ -119,6 +119,17 @@ check("left: the in-run frame put away", not (UI.RaidFrames["raid:" .. run.id] a
 M.instance = { "Barrow Deeps", "raid", 14 }
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("back the same night: the same run", MS:CurrentRaid() == run and #MS:RaidRuns() == 1)
+-- A /reload in a fight: the pull isn't left open for ever.
+M.Fire("ENCOUNTER_START", 3484, "Amethrax", 14, 10)
+local open = run.pulls[#run.pulls]
+M.instance = { "Winterspring", "none", 0 }
+MS:CheckRaid()                               -- (out: the fight ends with it)
+check("left in a fight: that pull closed", open.e ~= nil and not open.kill)
+open.e = nil                                 -- (as a /reload in it would leave it)
+M.instance = { "Barrow Deeps", "raid", 14 }
+local wipes0 = run.wipes
+MS:CheckRaid()
+check("back, the fight over: closed as a wipe", open.e ~= nil and run.wipes == wipes0 + 1)
 -- The history: real raids now, not the samples.
 local hist = UI.RaidHistory()
 check("history: your raids", #hist == 1 and hist[1].run == run)

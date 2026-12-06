@@ -468,6 +468,18 @@ function MS:CheckRaid()
     run.live = true
     Index(run)
     Roster(run)
+    -- A pull left open (a /reload or a disconnect in the fight): still going,
+    -- it carries on (its numbers from now); over, it's closed as a wipe.
+    local last = run.pulls[#run.pulls]
+    if last and not last.e then
+        local busy = G("IsEncounterInProgress")
+        if busy and busy() then
+            fight = { pull = last, before = Snapshot(run) }
+        else
+            last.e = _max(last.s, (run.lastAt or time()) - run.startedAt)
+            run.wipes = (run.wipes or 0) + 1
+        end
+    end
     wipe(wasDead)
     LookAtDeaths(run, true)                  -- (dead coming in: not a new death)
     meterAt = 0
