@@ -139,8 +139,9 @@ local function Continuing(key, name)
     local now = time()
     for _, run in ipairs(MS:RaidRuns()) do
         if (key and run.raid == key) or (not key and run.name == name) then
-            if now - (run.lastAt or 0) <= CONTINUE_WITHIN and now < (run.resetAt or 0)
-                    and (run.killed or 0) < (run.bosses or 1) then
+            -- (cleared or not: the same lockout's the same run, a /reload after
+            -- the last boss included)
+            if now - (run.lastAt or 0) <= CONTINUE_WITHIN and now < (run.resetAt or 0) then
                 return run
             end
             return nil

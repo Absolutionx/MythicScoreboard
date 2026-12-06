@@ -237,6 +237,12 @@ check("phase 3 (one shot down to 1)", ony.pulls[1].phase == 3)
 M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 1)
 ov = UI.RaidView(ony)
 check("the kill in her pulls", ov.frame.tries[1].kill == true)
+-- A /reload in her lair after the kill: the same run, not a new one.
+M.instance = { "Winterspring", "none", 0 }; MS:CheckRaid()
+M.instance = { "Onyxia's Lair", "raid", 14, 249 }
+local n0 = #MS:RaidRuns()
+M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
+check("cleared, a /reload inside: the same run", MS:CurrentRaid() == ony and #MS:RaidRuns() == n0)
 rawset(_G, "UnitHealth", uh0); rawset(_G, "UnitHealthMax", uhm0)
 M.roster.boss1 = nil
 
