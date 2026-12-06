@@ -1350,11 +1350,12 @@ function UI.RaidFocus(r, p)
 end
 
 -- Your raid to show: the one you're in, else the one open last, else your
--- latest. Nil when you have none (the empty window, then).
+-- latest. Nil when you have none (the empty window, then). A sample is
+-- only shown when asked for: it's never the one gone back to.
 local function YourRaid()
     local live = UI.RaidCurrentView and UI.RaidCurrentView()
     if live then return live end
-    if lastRaid then return lastRaid end
+    if lastRaid and not (lastRaid.base or lastRaid).sample then return lastRaid end
     local runs = MS.RaidRuns and MS:RaidRuns() or {}
     return runs[1] and UI.RaidView and UI.RaidView(runs[1]) or nil
 end

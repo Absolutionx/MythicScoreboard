@@ -204,13 +204,9 @@ local gi, iii = GetInstanceInfo, IsInInstance
 M.instance = { "Onyxia's Lair", "raid", 1, 249 }
 GetInstanceInfo = function() return "Onyxia's Lair", "raid", 1, "Normal", 40, 0, false, 249 end
 slash("")
-check("/sb in a raid, none of yours: the raid looked at last (a sample)", win("hyjal")._shown and not (UI.frame and UI.frame._shown))
-check("  on Overview", win("hyjal").views.overview._shown)
--- No raids of yours and none looked at: empty, as the dungeon scoreboard.
-UI.OpenRaidEmpty()
-slash("")
 local ew = UI.RaidEmptyWindow()
-check("/sb in a raid with no raids yet: the empty raid window", ew and ew._shown and not win("hyjal")._shown)
+check("/sb in a raid, none of yours: empty, not the sample looked at last", ew and ew._shown and not win("hyjal")._shown
+    and not (UI.frame and UI.frame._shown))
 ew.sampleButton:GetScript("OnClick")(ew.sampleButton)
 check("its Show a sample raid: the sample, the empty window put away", win("onyxia")._shown and not ew._shown)
 win("onyxia"):Hide()
@@ -226,10 +222,11 @@ check("Dungeons button: in the tab row, at the right", bat[1] == "TOPRIGHT" and 
     tostring(bat[1]) .. " " .. tostring(bat[3]))
 local rat = UI.frame.raidButton._at
 check("Raids button: under the close button", rat[1] == "TOPRIGHT" and rat[2] == UI.frame.CloseButton and rat[3] == "BOTTOMRIGHT")
-check("Raids button: back to the last raid", w._shown and not UI.frame._shown)
-w:Hide()
+check("Raids button, no raids of yours: empty again, not the sample", ew._shown and not w._shown and not UI.frame._shown)
+ew:Hide()
 slash("")
-check("/sb outside: the raid, used last", w._shown and not UI.frame._shown)
+check("/sb outside: the raid board, used last (empty)", ew._shown and not UI.frame._shown)
+slash("raid 40")
 w.dungeonButton:GetScript("OnClick")(w.dungeonButton)
 check("Dungeons button: the dungeon scoreboard", UI.frame._shown and not w._shown)
 UI.frame:Hide()
