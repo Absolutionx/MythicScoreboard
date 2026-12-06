@@ -863,3 +863,9 @@ T["A small frame with the clock, the boss you're on and the bosses down while yo
 T["Dungeon runs to keep"] = "Gespeicherte Dungeonläufe"
 T["Raids to keep"] = "Gespeicherte Schlachtzüge"
 T["For dungeons. A raid counts as cleared once all its bosses are down."] = "Für Dungeons. Ein Schlachtzug gilt als abgeschlossen, sobald alle Bosse besiegt sind."
+
+-- The raid scoreboard with no raids yet
+T["Raid Scoreboard"] = "Schlachtzug-Anzeigetafel"
+T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "Noch keine Schlachtzüge. Betritt einen Schlachtzug, und die Anzeigetafel füllt sich beim Spielen."
+T["Show a sample raid"] = "Beispiel-Schlachtzug zeigen"
+T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Ein erfundener Schlachtzug, um zu sehen, wie die Schlachtzug-Anzeigetafel aussieht. Nicht gespeichert."

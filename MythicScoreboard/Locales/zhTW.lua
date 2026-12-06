@@ -863,3 +863,9 @@ T["A small frame with the clock, the boss you're on and the bosses down while yo
 T["Dungeon runs to keep"] = "保留的地城記錄"
 T["Raids to keep"] = "保留的團隊副本記錄"
 T["For dungeons. A raid counts as cleared once all its bosses are down."] = "適用於地城。團隊副本在所有首領被擊敗後算作通關。"
+
+-- The raid scoreboard with no raids yet
+T["Raid Scoreboard"] = "團隊副本記分板"
+T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "還沒有團隊副本紀錄。進入團隊副本後，記分板會在遊戲過程中自動填入。"
+T["Show a sample raid"] = "顯示範例團隊副本"
+T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "一個虛構的團隊副本，用來查看團隊副本記分板的樣子。不會儲存。"

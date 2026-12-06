@@ -1240,8 +1240,10 @@ local function Build(r)
     return f
 end
 
+local emptyWin, OpenEmpty               -- (no raids yet: below)
 local function HideAll()
     for _, f in pairs(windows) do f:Hide() end
+    if emptyWin then emptyWin:Hide() end
 end
 
 -- Which window /sb opens out of an instance: the one used last.
@@ -1347,14 +1349,18 @@ function UI.RaidFocus(r, p)
     return f
 end
 
--- The raid for where you are. There's no raid tracking yet, so for now it's
--- the sample nearest the instance's size.
-local function RaidHere()
+-- Your raid to show: the one you're in, else the one open last, else your
+-- latest. Nil when you have none (the empty window, then).
+local function YourRaid()
     local live = UI.RaidCurrentView and UI.RaidCurrentView()
     if live then return live end
-    local maxPlayers = select(5, GetInstanceInfo()) or 10
-    return UI.RaidDemo(maxPlayers > 25 and "40" or maxPlayers > 10 and "20" or "10")
+    if lastRaid then return lastRaid end
+    local runs = MS.RaidRuns and MS:RaidRuns() or {}
+    return runs[1] and UI.RaidView and UI.RaidView(runs[1]) or nil
 end
+
+-- The raid for where you are: the one being recorded, else yours.
+local function RaidHere() return YourRaid() end
 
 -- /sb: the raid window in a raid, the dungeon scoreboard in a dungeon, and
 -- elsewhere whichever was open last.
@@ -1362,9 +1368,14 @@ function MS:OpenBoard()
     local inInst, kind = IsInInstance()
     if inInst and kind == "raid" then
         local r = RaidHere()
-        if r then OpenRaid(r) return end
+        if r then OpenRaid(r) else OpenEmpty() end
+        return
     end
-    if not inInst and lastBoard == "raid" and lastRaid then OpenRaid(lastRaid, true) return end
+    if not inInst and lastBoard == "raid" then
+        local r = YourRaid()
+        if r then OpenRaid(r, true) else OpenEmpty() end
+        return
+    end
     OpenDungeon()
 end
 
@@ -1404,6 +1415,58 @@ local function SwitchButton(parent, label, tip, onClick)
     b:SetScript("OnClick", onClick)
     return b
 end
+
+-- ── No raids yet ───────────────────────────────────────────────────────────
+-- As the dungeon scoreboard with no runs: the window, empty, saying how it
+-- fills in, with a sample raid to look at for now.
+OpenEmpty = function(from)
+    HideAll()
+    if not emptyWin then
+        local f = CreateFrame("Frame", "MythicScoreboardRaidEmpty", UIParent)
+        f:SetSize(W, 230)
+        f:SetPoint("CENTER", UIParent, "CENTER", -150, 30)
+        f:SetFrameStrata("HIGH"); f:SetClampedToScreen(true)
+        f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", function(self) if not MS:GetWindowLocked() then self:StartMoving() end end)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        UI.BuildChrome(f, 90)
+        local title = Text(f, "title", 24, P.ivory)
+        title:SetPoint("TOPLEFT", PAD, -17); title:SetText(L["Raid Scoreboard"])
+        title:SetShadowOffset(0, -2); title:SetShadowColor(0, 0, 0, 1)
+        local sub = Text(f, "medium", 14, P.ash)
+        sub:SetPoint("TOPLEFT", PAD, -56)
+        sub:SetText(L["No raids yet. Enter a raid and the scoreboard fills in as you play."])
+        local close = Box(Btn(f), true)
+        close:SetSize(24, 24); close:SetPoint("TOPRIGHT", -12, -14)
+        local x = Text(close, "semibold", 14, P.ash, "CENTER")
+        x:SetPoint("CENTER", 0, 1); x:SetText("x")
+        close:SetScript("OnClick", function() f:Hide() end)
+        local dungeons = SwitchButton(f, L["Dungeons"], L["Open the dungeon scoreboard"], OpenDungeon)
+        dungeons:SetPoint("TOPRIGHT", -PAD, -52)
+        local sample = SwitchButton(f, L["Show a sample raid"], L["A made-up raid, to see how the raid scoreboard looks. Not saved."], function()
+            local r = UI.RaidDemo("40")
+            if r then
+                local pt, rel, rp, px, py = f:GetPoint()
+                local w = OpenRaid(r)
+                if w and pt then w:ClearAllPoints(); w:SetPoint(pt, rel, rp, px, py) end
+            end
+        end)
+        sample:SetPoint("CENTER", f, "CENTER", 0, -30)
+        f.sampleButton = sample
+        tinsert(UISpecialFrames, f:GetName())
+        emptyWin = f
+    end
+    if from and from ~= emptyWin then
+        local pt, rel, rp, px, py = from:GetPoint()
+        if pt then emptyWin:ClearAllPoints(); emptyWin:SetPoint(pt, rel, rp, px, py) end
+    end
+    if UI.frame and UI.frame:IsShown() then UI.frame:Hide() end
+    emptyWin:Show()
+    lastBoard, lastRaid = "raid", nil
+    return emptyWin
+end
+UI.OpenRaidEmpty = function() return OpenEmpty() end
+UI.RaidEmptyWindow = function() return emptyWin end
 
 -- ── Raid history ───────────────────────────────────────────────────────────
 -- (Closes with the window.)
@@ -1449,9 +1512,10 @@ local function AfterDelete(f, gone)
     if f.history then f.history:Hide(); f.history = nil end
     local base = f.run and (f.run.base or f.run)
     if gone == nil or (base and base.run == gone) then
-        local list = UI.RaidHistory and UI.RaidHistory() or {}
-        local next = (UI.RaidCurrentView and UI.RaidCurrentView()) or list[1] or UI.RaidDemo("10")
-        OpenFromHistory(f, next)
+        -- (none left: the empty window)
+        local runs = MS:RaidRuns()
+        local next = (UI.RaidCurrentView and UI.RaidCurrentView()) or (runs[1] and UI.RaidView(runs[1]))
+        if next then OpenFromHistory(f, next) else f:Hide(); OpenEmpty(f) end
     end
 end
 
@@ -1598,8 +1662,8 @@ local function AddDungeonSwitch()
     end
     local b = SwitchButton(sb.CloseButton:GetParent(), L["Raids"], tip, function()
         sb:Hide()
-        local list = UI.RaidHistory and UI.RaidHistory() or {}
-        OpenRaid((UI.RaidCurrentView and UI.RaidCurrentView()) or lastRaid or list[1] or UI.RaidDemo("10"), true)
+        local r = YourRaid()
+        if r then OpenRaid(r, true) else OpenEmpty() end
     end)
     -- Under the gear and close buttons, as wide as the two.
     b:SetSize(68, 24)

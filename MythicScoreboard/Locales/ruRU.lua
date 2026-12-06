@@ -882,3 +882,9 @@ T["A small frame with the clock, the boss you're on and the bosses down while yo
 T["Dungeon runs to keep"] = "Хранить забегов в подземелья"
 T["Raids to keep"] = "Хранить рейдов"
 T["For dungeons. A raid counts as cleared once all its bosses are down."] = "Для подземелий. Рейд считается пройденным, когда убиты все боссы."
+
+-- The raid scoreboard with no raids yet
+T["Raid Scoreboard"] = "Табло рейдов"
+T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "Рейдов пока нет. Зайдите в рейд, и табло заполнится по ходу игры."
+T["Show a sample raid"] = "Показать пример рейда"
+T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Выдуманный рейд, чтобы посмотреть, как выглядит табло рейдов. Не сохраняется."

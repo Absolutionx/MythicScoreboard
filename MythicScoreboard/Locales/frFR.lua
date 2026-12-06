@@ -863,3 +863,9 @@ T["A small frame with the clock, the boss you're on and the bosses down while yo
 T["Dungeon runs to keep"] = "Donjons à garder"
 T["Raids to keep"] = "Raids à garder"
 T["For dungeons. A raid counts as cleared once all its bosses are down."] = "Pour les donjons. Un raid compte comme terminé une fois tous ses boss vaincus."
+
+-- The raid scoreboard with no raids yet
+T["Raid Scoreboard"] = "Tableau des raids"
+T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "Aucun raid pour l'instant. Entrez dans un raid et le tableau se remplit pendant que vous jouez."
+T["Show a sample raid"] = "Afficher un raid d'exemple"
+T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Un raid inventé, pour voir à quoi ressemble le tableau des raids. Non enregistré."

@@ -863,3 +863,9 @@ T["A small frame with the clock, the boss you're on and the bosses down while yo
 T["Dungeon runs to keep"] = "Spedizioni da tenere"
 T["Raids to keep"] = "Incursioni da tenere"
 T["For dungeons. A raid counts as cleared once all its bosses are down."] = "Per le spedizioni. Un'incursione conta come completata quando tutti i boss sono sconfitti."
+
+-- The raid scoreboard with no raids yet
+T["Raid Scoreboard"] = "Tabellone delle incursioni"
+T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "Ancora nessuna incursione. Entra in un'incursione e il tabellone si riempie mentre giochi."
+T["Show a sample raid"] = "Mostra un'incursione d'esempio"
+T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Un'incursione inventata, per vedere com'è il tabellone delle incursioni. Non salvata."

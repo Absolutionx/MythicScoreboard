@@ -34,3 +34,4 @@ chat: [MythicScoreboard] vtest  Commands: /sb, /sb stats, /sb abandon, /sb clear
 chat: [MythicScoreboard] The search didn't go through. Try Refresh again.
 chat: [MythicScoreboard] The search didn't go through. Try Refresh again.
 chat: [MythicScoreboard] Tick at least one dungeon.
+chat: [MythicScoreboard] A sample raid, not saved. Type /sb raid to close it.

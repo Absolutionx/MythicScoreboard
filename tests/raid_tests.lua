@@ -204,17 +204,22 @@ local gi, iii = GetInstanceInfo, IsInInstance
 M.instance = { "Onyxia's Lair", "raid", 1, 249 }
 GetInstanceInfo = function() return "Onyxia's Lair", "raid", 1, "Normal", 40, 0, false, 249 end
 slash("")
-check("/sb in a 40-player raid: the 40 window", win("onyxia")._shown and not (UI.frame and UI.frame._shown))
-check("  on Overview", win("onyxia").views.overview._shown)
-GetInstanceInfo = function() return "Somewhere", "raid", 1, "Normal", 20, 0, false, 1 end
+check("/sb in a raid, none of yours: the raid looked at last (a sample)", win("hyjal")._shown and not (UI.frame and UI.frame._shown))
+check("  on Overview", win("hyjal").views.overview._shown)
+-- No raids of yours and none looked at: empty, as the dungeon scoreboard.
+UI.OpenRaidEmpty()
 slash("")
-check("/sb in a 20-player raid: the 20 window", win("hyjal")._shown and not win("onyxia")._shown)
+local ew = UI.RaidEmptyWindow()
+check("/sb in a raid with no raids yet: the empty raid window", ew and ew._shown and not win("hyjal")._shown)
+ew.sampleButton:GetScript("OnClick")(ew.sampleButton)
+check("its Show a sample raid: the sample, the empty window put away", win("onyxia")._shown and not ew._shown)
+win("onyxia"):Hide()
 M.instance = { "Deadmines", "party", 1, 36 }
 GetInstanceInfo = gi
 slash("")
 check("/sb in a dungeon: the dungeon scoreboard", UI.frame._shown and not win("hyjal")._shown)
 M.instance = { "", "none", 0, 0 }
-w = win("hyjal")
+w = win("onyxia")   -- (the sample opened last)
 UI.frame.raidButton:GetScript("OnClick")(UI.frame.raidButton)
 local bat, tat = w.dungeonButton._at, w.tabs[1]._at      -- (point, x, y) as set
 check("Dungeons button: in the tab row, at the right", bat[1] == "TOPRIGHT" and bat[3] == tat[3],

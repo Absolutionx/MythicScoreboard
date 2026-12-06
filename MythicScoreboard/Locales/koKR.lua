@@ -863,3 +863,9 @@ T["A small frame with the clock, the boss you're on and the bosses down while yo
 T["Dungeon runs to keep"] = "보관할 던전 기록"
 T["Raids to keep"] = "보관할 공격대 기록"
 T["For dungeons. A raid counts as cleared once all its bosses are down."] = "던전용입니다. 공격대는 모든 우두머리를 처치하면 완료로 칩니다."
+
+-- The raid scoreboard with no raids yet
+T["Raid Scoreboard"] = "공격대 점수판"
+T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "아직 공격대 기록이 없습니다. 공격대에 들어가면 플레이하는 동안 점수판이 채워집니다."
+T["Show a sample raid"] = "예시 공격대 보기"
+T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "공격대 점수판이 어떻게 보이는지 확인하기 위한 가상의 공격대입니다. 저장되지 않습니다."
