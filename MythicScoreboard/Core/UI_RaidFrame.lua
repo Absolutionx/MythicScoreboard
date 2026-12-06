@@ -435,7 +435,7 @@ local function BuildLive()
     f.note = Text(box, "medium", 12, P.ash); f.note:SetPoint("TOPLEFT", 8, -60)
     f.who:SetText("Waiting for a boss pull...")
     f.pct:SetText("")
-    f.note:SetText("Pull a dungeon boss to test.")
+    f.note:SetText("Pull a boss to test.")
     f:Hide()
     return f
 end
@@ -471,12 +471,23 @@ local function UpdateLive()
     end
 end
 
+local liveYellSaid = false
 local function LiveEvent(_, event, ...)
     if not liveOn then return end
+    if event == "CHAT_MSG_MONSTER_YELL" then
+        -- (a boss's yell: whether the game lets an addon read it, once a pull)
+        if liveYellSaid or not liveStart then return end
+        liveYellSaid = true
+        local text, who = ...
+        local hidden = Secret(text) or type(text) ~= "string"
+        MS.Say(_fmt("Raid live test: boss yell %s%s.", hidden and "hidden by the game" or "readable",
+            (not hidden and not Secret(who) and type(who) == "string") and (" (" .. who .. ")") or ""))
+        return
+    end
     if event == "ENCOUNTER_START" then
         local _, name = ...
         livePull = livePull + 1
-        liveStart, liveSaid = GetTime(), false
+        liveStart, liveSaid, liveYellSaid = GetTime(), false, false
         liveF.who:SetText(_fmt(L["%s, pull %d"], tostring(name), livePull))
         liveF.note:SetText(""); liveF.bar:SetValue(0)
         liveF.bar:SetMinMaxValues(0, 1); liveF.bar:SetValue(1)
@@ -499,12 +510,13 @@ function UI.RaidLiveTest()
             liveF.events:SetScript("OnEvent", LiveEvent)
         end
         liveF.events:RegisterEvent("ENCOUNTER_START"); liveF.events:RegisterEvent("ENCOUNTER_END")
+        liveF.events:RegisterEvent("CHAT_MSG_MONSTER_YELL")
         liveF:SetScript("OnUpdate", function(self, el)
             self.acc = (self.acc or 0) + el
             if self.acc >= 0.2 then self.acc = 0; UpdateLive() end
         end)
         liveF:Show()
-        MS.Say("Raid live test on: pull a boss in a dungeon. /sb raid live again turns it off.")
+        MS.Say("Raid live test on: pull a boss (a dungeon or a raid). /sb raid live again turns it off.")
     else
         liveF.events:UnregisterAllEvents()
         liveF:SetScript("OnUpdate", nil)
