@@ -51,8 +51,14 @@ local function search(text)
     box:SetText(text); box:Fire("OnTextChanged"); M.RunTimers(1)
 end
 
--- The map is never turned (that's what got the game's own markers blocked
--- in combat): the game's waypoint goes on the entrance instead.
+-- Out in the world, out of combat: the map turns at once.
+M.instance = { "Durotar", "none", 0, 0 }
+search("Ragefire")
+box:Fire("OnEnterPressed"); M.RunTimers(1)
+check("out of combat, in the world: the map turns", #turnedTo == 1, #turnedTo)
+
+-- In combat or inside an instance it's never turned (the game's own
+-- markers get blocked there): the game's waypoint on the entrance instead.
 local marked = {}
 C_Map = C_Map or {}
 C_Map.SetUserWaypoint = function(pt) marked[#marked + 1] = pt end
@@ -62,18 +68,21 @@ UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, x
 local tracked = false
 C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) tracked = v end }
 local said0 = #M.printed
-search("Ragefire")
-box:Fire("OnEnterPressed"); M.RunTimers(1)
-check("not turned; the entrance marked with the game's waypoint, tracked", #turnedTo == 0 and #marked == 1
-    and marked[1].uiMapID ~= nil and tracked, #turnedTo .. "/" .. #marked)
-check("  chat says where", #M.printed > said0 and M.printed[#M.printed]:find("Ragefire", 1, true) ~= nil, M.printed[#M.printed])
 inCombat = true
 search("Wailing")
 box:Fire("OnEnterPressed"); M.RunTimers(1)
-check("in combat too: marked, the map not turned", #turnedTo == 0 and #marked == 2, #turnedTo .. "/" .. #marked)
+check("in combat: not turned; the entrance marked with the game's waypoint, tracked", #turnedTo == 1 and #marked == 1
+    and marked[1].uiMapID ~= nil and tracked, #turnedTo .. "/" .. #marked)
+check("  chat says where", #M.printed > said0 and M.printed[#M.printed]:find("Wailing", 1, true) ~= nil, M.printed[#M.printed])
 inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED"); M.RunTimers(1)
-check("after the fight: still not turned", #turnedTo == 0)
+check("after the fight: not turned later either", #turnedTo == 1)
+local ii = IsInInstance
+IsInInstance = function() return true end
+search("Ragefire")
+box:Fire("OnEnterPressed"); M.RunTimers(1)
+check("inside an instance: not turned, marked", #turnedTo == 1 and #marked == 2, #turnedTo .. "/" .. #marked)
+IsInInstance = ii
 
 local function errorsPrinted()
     for _, p in ipairs(M.printed) do if p:find("rror") then return p end end
