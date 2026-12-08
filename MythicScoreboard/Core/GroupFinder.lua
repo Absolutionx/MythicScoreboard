@@ -2165,7 +2165,7 @@ local function YesNo(v) return v and "|cff40ff40yes|r" or "|cffff4040no|r" end
 -- /sb groups test search: every word of every description in the last
 -- search, searched for, to see what the search box finds and what it
 -- misses (and why: not read, not matched, or hidden by a filter).
-function MS:GroupSearchTest()
+function MS:GroupSearchTest(leader)
     local C = LFG()
     local okR, a, b = pcall(C.GetSearchResults)
     local ids = okR and (type(a) == "table" and a or type(b) == "table" and b) or {}
@@ -2255,6 +2255,15 @@ function MS:GroupSearchTest()
         if seen == 0 then TP("  No held listing's description has \"%s\" in it right now.", text) end
         -- The group last hovered: the same one the search looks through?
         local h = self._lastHoveredGroup
+        -- (/sb groups test search Wagyu: that leader's group instead)
+        if leader then
+            h = nil
+            local l = leader:lower()
+            for _, g in ipairs(held) do
+                if type(g.leader) == "string" and g.leader:lower():find(l, 1, true) then h = g break end
+            end
+            if not h then TP("  No group led by \"%s\" in what the window holds.", leader) end
+        end
         if h then
             local inHeld = false
             for _, g in ipairs(held) do if g == h then inHeld = true break end end
@@ -2272,7 +2281,7 @@ function MS:GroupSearchTest()
                 twin and twin ~= h and (" (desc \"" .. tostring(twin.comment) .. "\")") or "",
                 YesNo(MS.GroupMatches(h, text)), YesNo(inList))
         else
-            TP("  (hover a group first, then type, then run this)")
+            if not leader then TP("  (hover a group first, or name its leader: /sb groups test search Name)") end
         end
     end
 end

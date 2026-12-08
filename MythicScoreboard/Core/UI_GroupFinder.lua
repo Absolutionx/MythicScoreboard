@@ -1846,10 +1846,11 @@ function MS:GroupsCommand(arg)
     if place then MS:GroupWhereCheck(place) return end
     if arg == "trace" then MS:GroupTrace() return end
     if arg == "listeners" then MS:GroupListeners() return end
-    if arg == "test search" then
+    local who = arg and arg:match("^test search%s*(.*)$")
+    if who then
         MS._groupWindowListings = function() return frame and frame.listings end
         MS._groupWindowText = function() return frame and frame.searchBox and frame.searchBox:GetText() end
-        MS:GroupSearchTest()
+        MS:GroupSearchTest(who ~= "" and who or nil)
         return
     end
     if arg == "test" or arg == "test invite" or arg == "test accept" then MS:GroupJoinTest(arg:match("^test (%a+)")) return end
