@@ -2186,7 +2186,6 @@ function MS:GroupSearchTest()
             local g = byId[id]
             if not g then
                 notRead = notRead + 1
-                Example("not read", nil, "", raw)
             else
                 local n = 0
                 for w in raw:gmatch("%w+") do
@@ -2218,9 +2217,25 @@ function MS:GroupSearchTest()
         local shown = {}
         for _, x in ipairs(self:GroupFinderList(held, text)) do shown[x] = true end
         local q = text:lower()
-        local lockedHeld = 0
-        for _, g in ipairs(held) do if MS.IsSecret(g.comment) then lockedHeld = lockedHeld + 1 end end
-        TP("  Descriptions the window holds locked: %d.", lockedHeld)
+        local lockedHeld, readHeld, noneHeld, hasQ, sameId = 0, 0, 0, 0, 0
+        for _, g in ipairs(held) do
+            if MS.IsSecret(g.comment) then lockedHeld = lockedHeld + 1
+            elseif type(g.comment) == "string" and g.comment ~= "" then
+                readHeld = readHeld + 1
+                if g.comment:lower():find(q, 1, true) then hasQ = hasQ + 1 end
+            else noneHeld = noneHeld + 1 end
+            local okI, info = pcall(C.GetSearchResultInfo, g.id)
+            if okI and type(info) == "table" and R(info.leaderName) == g.leader then sameId = sameId + 1 end
+        end
+        TP("  The window's descriptions: %d readable, %d locked, %d empty; %d with \"%s\" in them.",
+            readHeld, lockedHeld, noneHeld, hasQ, text)
+        TP("  Its listings the game still has the same leader for: %d of %d.", sameId, #held)
+        for _, g in ipairs(held) do
+            if type(g.comment) == "string" and not MS.IsSecret(g.comment) and g.comment:lower():find(q, 1, true) then
+                TP("  Held: %s's \"%s\": matches %s.", tostring(g.leader), g.comment, YesNo(MS.GroupMatches(g, text)))
+                break
+            end
+        end
         TP("  The window: %d listings held, \"%s\" typed, %d shown.", #held, text,
             (function() local n = 0 for _ in pairs(shown) do n = n + 1 end return n end)())
         local seen = 0
