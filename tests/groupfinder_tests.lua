@@ -704,6 +704,19 @@ do
     check("the window: a description's word shows its group", table.concat(shown, ","):find("Corvan") ~= nil, table.concat(shown, ","))
     typed("")
 end
+-- Enter on a description's word: searched here, the game not asked again
+-- (a new search could bring a different 200 and lose the group).
+do
+    MS._GroupSearchReset()
+    typed("chill"); sent = nil
+    f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
+    check("Enter on a description's word: no new search", sent == nil)
+    typed("Shadowfang"); sent = nil
+    f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
+    check("Enter on a dungeon's name: searched for it", sent ~= nil)
+    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+    typed(""); MS._GroupSearchReset()
+end
 -- /sb groups test search: every description word tried.
 do
     local p0 = #M.printed

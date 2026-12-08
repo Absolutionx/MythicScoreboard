@@ -962,9 +962,15 @@ local function BuildFind(f)
         f.typedAt = GetTime()
     end)
     sbx:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+    -- Enter asks the game again only for a dungeon's name (then all of its
+    -- groups come, not just those among the 200 a search holds at most).
+    -- Words from a description or a leader's name search what's already
+    -- here: a new search brings a different 200, and could lose the group.
     sbx:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
-        f.refresh:GetScript("OnClick")(f.refresh)
+        local _, _, narrowed = MS:GroupSearchIDs(self:GetText())
+        if narrowed then f.refresh:GetScript("OnClick")(f.refresh)
+        else f.typedAt = 0; UI.RefreshGroupFinder() end
     end)
     f.searchBox = sbx
 
