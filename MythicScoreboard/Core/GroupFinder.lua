@@ -2144,6 +2144,57 @@ local joinTest                               -- { got = {}, whisper = }
 local TEST_WHISPER = "MythicScoreboard test whisper (ignore)"
 local function TP(fmt, ...) print("|cffd4a85aMS|r " .. _fmt(fmt, ...)) end
 local function YesNo(v) return v and "|cff40ff40yes|r" or "|cffff4040no|r" end
+-- /sb groups test search: every word of every description in the last
+-- search, searched for, to see what the search box finds and what it
+-- misses (and why: not read, not matched, or hidden by a filter).
+function MS:GroupSearchTest()
+    local C = LFG()
+    local okR, a, b = pcall(C.GetSearchResults)
+    local ids = okR and (type(a) == "table" and a or type(b) == "table" and b) or {}
+    local all = self:GroupListings()
+    local byId = {}
+    for _, g in ipairs(all) do byId[g.id] = g end
+    local withDesc, notRead, secret, words, ok, noMatch, filtered = 0, 0, 0, 0, 0, 0, 0
+    local examples = {}
+    local function Example(kind, g, w, d)
+        if #examples < 6 then examples[#examples + 1] = _fmt("%s: \"%s\" in %s's: %s", kind, w, tostring(g and g.leader or "?"), d) end
+    end
+    for _, id in ipairs(ids) do
+        local okI, info = pcall(C.GetSearchResultInfo, id)
+        local raw = okI and type(info) == "table" and info.comment
+        if MS.IsSecret(raw) then secret = secret + 1
+        elseif type(raw) == "string" and raw ~= "" then
+            withDesc = withDesc + 1
+            local g = byId[id]
+            if not g then
+                notRead = notRead + 1
+                Example("not read", nil, "", raw)
+            else
+                local n = 0
+                for w in raw:gmatch("%w+") do
+                    if #w >= 3 and n < 3 then
+                        n = n + 1; words = words + 1
+                        local m = MS.GroupMatches(g, w) or (g.other and OtherMatches(g, w))
+                        if not m then
+                            noMatch = noMatch + 1; Example("no match", g, w, raw)
+                        else
+                            local shown = false
+                            for _, x in ipairs(self:GroupFinderList(all, w)) do if x == g then shown = true break end end
+                            if shown then ok = ok + 1 else filtered = filtered + 1; Example("hidden by a filter", g, w, raw) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    TP("Search test: %d listings from the game, %d read by the addon.", #ids, #all)
+    TP("  With a description: %d (hidden by the game: %d; not read by the addon: %d).", withDesc, secret, notRead)
+    TP("  Words tried: %d. Found: %s. Not matched: %s. Matched but hidden by a filter: %d.", words,
+        YesNo(ok == words) .. " " .. ok, (noMatch == 0 and "|cff40ff40" or "|cffff4040") .. noMatch .. "|r", filtered)
+    for _, e in ipairs(examples) do TP("  %s", e) end
+    if #ids == 0 then TP("  (no listings: Refresh the group finder first)") end
+end
+
 function MS:GroupJoinTest(arg)
     if arg == "accept" then
         -- (the next invite, from anyone, accepted as a join accepts it)

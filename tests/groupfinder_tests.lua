@@ -674,6 +674,22 @@ f.refresh:GetScript("OnClick")(f.refresh)
 check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 typed("")
+-- Typed words from a description: that group shown.
+do
+    typed("chill")
+    local list = MS:GroupFinderList(f.listings, "chill")
+    local found = false
+    for _, g in ipairs(list) do if g.leader == "Corvan" then found = true end end
+    check("typed a description's word: its group listed", found, #list)
+    typed("")
+end
+-- /sb groups test search: every description word tried.
+do
+    local p0 = #M.printed
+    MS:GroupSearchTest()
+    local out = table.concat({ unpack(M.printed, p0 + 1) }, "\n")
+    check("search test: reports words found", out:find("Words tried") ~= nil and out:find("Not matched: |cff40ff400") ~= nil, out)
+end
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
 do
