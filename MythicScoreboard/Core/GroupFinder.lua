@@ -2208,6 +2208,31 @@ function MS:GroupSearchTest()
         YesNo(ok == words) .. " " .. ok, (noMatch == 0 and "|cff40ff40" or "|cffff4040") .. noMatch .. "|r", filtered)
     for _, e in ipairs(examples) do TP("  %s", e) end
     if #ids == 0 then TP("  (no listings: Refresh the group finder first)") end
+    -- What's typed in the window's search box, against what the window holds.
+    local held, text = self._groupWindowListings and self._groupWindowListings()
+    text = self._groupWindowText and self._groupWindowText() or ""
+    if text ~= "" and held then
+        local shown = {}
+        for _, x in ipairs(self:GroupFinderList(held, text)) do shown[x] = true end
+        local q = text:lower()
+        TP("  The window: %d listings held, \"%s\" typed, %d shown.", #held, text,
+            (function() local n = 0 for _ in pairs(shown) do n = n + 1 end return n end)())
+        local seen = 0
+        for _, g in ipairs(held) do
+            local okI, info = pcall(C.GetSearchResultInfo, g.id)
+            local live = okI and type(info) == "table" and info.comment
+            local mine = g.comment
+            local lc = type(live) == "string" and not MS.IsSecret(live) and live:lower() or ""
+            if lc:find(q, 1, true) and seen < 6 then
+                seen = seen + 1
+                TP("  %s's: live %s / held %s / matches %s / shown %s", tostring(g.leader or "solo"),
+                    MS.IsSecret(live) and "hidden" or ("\"" .. tostring(live) .. "\""),
+                    MS.IsSecret(mine) and "hidden" or ("\"" .. tostring(mine) .. "\""),
+                    YesNo(MS.GroupMatches(g, text)), YesNo(shown[g]))
+            end
+        end
+        if seen == 0 then TP("  No held listing's description has \"%s\" in it right now.", text) end
+    end
 end
 
 function MS:GroupJoinTest(arg)

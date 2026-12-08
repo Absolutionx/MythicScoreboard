@@ -695,6 +695,15 @@ do
     RES[11].info.comment = was
     f.listings = nil
 end
+-- Through the window itself: typed, and its group drawn.
+do
+    f.listings = nil; UI.RefreshGroupFinder()
+    typed("chill")
+    local shown = {}
+    for _, c in ipairs(f.rows) do if c._shown and c.group then shown[#shown + 1] = tostring(c.group.leader) end end
+    check("the window: a description's word shows its group", table.concat(shown, ","):find("Corvan") ~= nil, table.concat(shown, ","))
+    typed("")
+end
 -- /sb groups test search: every description word tried.
 do
     local p0 = #M.printed
