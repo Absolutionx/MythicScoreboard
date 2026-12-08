@@ -243,12 +243,20 @@ end
 local function Tip(self)
     local g = self.group
     if not g then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(self, "ANCHOR_CURSOR")                -- (at your mouse)
     GameTooltip:SetText(g.name, 1, 1, 1)
     if g.lo and g.hi then
         GameTooltip:AddLine(_fmt("%d-%d  ·  %s", g.lo, g.hi, L[FIT_TEXT[g.fit] or FIT_TEXT.fits]), 0.8, 0.8, 0.8)
     end
     for i = 2, #(g.activities or {}) do GameTooltip:AddLine(g.activities[i].name, 0.8, 0.8, 0.8) end
+    -- The listing's description (shown even when the game keeps it from addons).
+    local has = not rawequal(g.comment, nil)
+        and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
+    if has then
+        GameTooltip:AddLine(" ")
+        pcall(GameTooltip.AddLine, GameTooltip, g.comment, P.ivory[1], P.ivory[2], P.ivory[3], true)
+        GameTooltip:AddLine(" ")
+    end
     for _, p in ipairs(g.played or {}) do
         GameTooltip:AddLine(_fmt(L["%s: %d runs together, %d cleared."], p.name, p.runs or 0, p.cleared or 0),
             P.bronzeHi[1], P.bronzeHi[2], P.bronzeHi[3], true)
