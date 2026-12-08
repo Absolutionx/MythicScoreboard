@@ -674,97 +674,12 @@ f.refresh:GetScript("OnClick")(f.refresh)
 check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 typed("")
--- Typed words from a description: that group shown.
-do
-    typed("chill")
-    local list = MS:GroupFinderList(f.listings, "chill")
-    local found = false
-    for _, g in ipairs(list) do if g.leader == "Corvan" then found = true end end
-    check("typed a description's word: its group listed", found, #list)
-    typed("")
-end
--- A description the game filled in after the results were read: still found.
-do
-    local was = RES[11].info.comment
-    RES[11].info.comment = nil
-    f.listings = MS:GroupListings()
-    RES[11].info.comment = "Weekly dungeon - starting BMH"
-    local found = false
-    for _, g in ipairs(MS:GroupFinderList(f.listings, "weekly")) do if g.leader == "Corvan" then found = true end end
-    check("a description filled in late: found", found)
-    RES[11].info.comment = was
-    f.listings = nil
-end
--- Through the window itself: typed, and its group drawn.
-do
-    f.listings = nil; UI.RefreshGroupFinder()
-    typed("chill")
-    local shown = {}
-    for _, c in ipairs(f.rows) do if c._shown and c.group then shown[#shown + 1] = tostring(c.group.leader) end end
-    check("the window: a description's word shows its group", table.concat(shown, ","):find("Corvan") ~= nil, table.concat(shown, ","))
-    typed("")
-end
--- Enter on a description's word: searched here, the game not asked again
--- (a new search could bring a different 200 and lose the group).
-do
-    MS._GroupSearchReset()
-    typed("chill"); sent = nil
-    f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
-    check("Enter on a description's word: no new search", sent == nil)
-    typed("Shadowfang"); sent = nil
-    f.searchBox:GetScript("OnEnterPressed")(f.searchBox)
-    check("Enter on a dungeon's name: searched for it", sent ~= nil)
-    f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
-    typed(""); MS._GroupSearchReset()
-end
--- A description locked when the results came, readable now: found.
-do
-    local S = setmetatable({}, { __secret = true })
-    local was = RES[11].info.comment
-    local isS = MS.IsSecret
-    MS.IsSecret = function(v) return v == S or isS(v) end
-    RES[11].info.comment = S
-    f.listings = MS:GroupListings()
-    RES[11].info.comment = "FULL PUMPER UBRS - Need Key"
-    local found = false
-    for _, g in ipairs(MS:GroupFinderList(f.listings, "pumper")) do if g.leader == "Corvan" then found = true end end
-    check("a description locked at first, readable later: found", found)
-    MS.IsSecret = isS
-    RES[11].info.comment = was
-    f.listings = nil
-end
--- /sb groups test typing: words typed into the real box, rows checked.
-do
-    f.listings = nil; UI.RefreshGroupFinder()
-    local p0 = #M.printed
-    UI.GroupTypingTest()
-    local out = table.concat({ unpack(M.printed, p0 + 1) }, "\n")
-    check("typing test: every group found", out:find("1 groups tried, 1 found") ~= nil, out)
-end
--- /sb groups test search: every description word tried.
-do
-    local p0 = #M.printed
-    MS:GroupSearchTest()
-    local out = table.concat({ unpack(M.printed, p0 + 1) }, "\n")
-    check("search test: reports words found", out:find("Words tried") ~= nil and out:find("Not matched: |cff40ff400") ~= nil, out)
-end
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
 do
     local g = { activities = { { name = "Stratholme", info = { fullName = "Stratholme (Main Gate)" } } }, name = "Stratholme" }
     check("search: the game's full name matches", MS.GroupMatches(g, "Stratholme (Main Gate)")
         and MS.GroupMatchedActivity(g, "Stratholme (Main Gate)") and not MS.GroupMatches(g, "Stratholme (Service Gate)"))
-end
--- By the description too, and every word typed in any order.
-do
-    local g = { activities = { { name = "Upper Blackrock Spire", info = { fullName = "Upper Blackrock Spire" } } },
-        name = "Upper Blackrock Spire", leader = "Jay-Breezy", comment = "LF healer, last boss only! 0.5 boss after" }
-    check("search: the description", MS.GroupMatches(g, "last boss only") and MS.GroupMatches(g, "0.5 boss"))
-    check("search: words in any order, with the dungeon", MS.GroupMatches(g, "ubrs last boss") == false
-        and MS.GroupMatches(g, "spire last boss") and MS.GroupMatches(g, "boss last"))
-    check("search: not when a word isn't there", not MS.GroupMatches(g, "last boss tank"))
-    g.comment = nil
-    check("search: no description (or hidden), no match on it", not MS.GroupMatches(g, "last boss"))
 end
 -- Too fast: a few searches in a row, then held with a wait on Refresh.
 do

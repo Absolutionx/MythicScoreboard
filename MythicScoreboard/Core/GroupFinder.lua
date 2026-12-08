@@ -333,7 +333,6 @@ local function ReadListing(C, id, ctx, anyActivity)
         id = id, activity = act, activities = acts, dungeon = act.dungeon, other = other,
         name = (title and title ~= "" and title) or act.name, size = size,
         lo = act.lo, hi = act.hi, comment = info.comment, age = RN(info.age), leader = R(info.leaderName),
-        title = R(info.name),                      -- (what they typed as its title: searched too)
         numMembers = n, solo = n == 1, seenAt = GetTime(),
         mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
     }
@@ -534,36 +533,6 @@ local function OtherMatches(g, query)
 end
 MS._GroupOtherMatches = OtherMatches
 
--- A listing's description and title, read again when they weren't there
--- yet: the game fills them in a moment after a search's results arrive.
-local function Described(g)
-    if R(g.comment) == nil or R(g.title) == nil then
-        local C = LFG()
-        local okI, info = pcall(C and C.GetSearchResultInfo, g.id)
-        if okI and type(info) == "table" then
-            -- (locked when first read, as it can be the moment results
-            -- arrive: readable now, it's kept readable)
-            if R(g.comment) == nil and (R(info.comment) or not MS.IsSecret(g.comment)) then g.comment = info.comment end
-            if R(g.title) == nil then g.title = R(info.name) end
-            g._reread = (g._reread or 0) + 1
-        end
-    end
-    return R(g.comment), R(g.title)
-end
-MS._GroupDescribed = Described
-
--- Its description too ("0.5 boss", "last boss only"), when the game lets
--- it be read; and every word typed found somewhere in the listing, in any
--- order ("ubrs last boss", "boss last").
-local function Everything(g)
-    local comment, title = Described(g)
-    local parts = { g.name or "", R(g.leader) or "", comment or "", title or "" }
-    for _, a in ipairs(g.activities or {}) do
-        parts[#parts + 1] = a.name or ""
-        parts[#parts + 1] = a.info and R(a.info.fullName) or ""
-    end
-    return Flat(table.concat(parts, " "))
-end
 function MS.GroupMatches(g, query)
     local q = Flat(query)
     if q == "" then return true end
@@ -572,18 +541,7 @@ function MS.GroupMatches(g, query)
     end
     if Flat(g.name):find(q, 1, true) then return true end
     if g.leader and Flat(g.leader):find(q, 1, true) then return true end
-    local comment, title = Described(g)
-    if comment and Flat(comment):find(q, 1, true) then return true end
-    if title and Flat(title):find(q, 1, true) then return true end
-    local all, words = Everything(g), 0
-    for w in tostring(query):gmatch("%S+") do
-        local fw = Flat(w)
-        if fw ~= "" then
-            words = words + 1
-            if not all:find(fw, 1, true) then return false end
-        end
-    end
-    return words > 1
+    return false
 end
 
 -- Returns the list, and how many listings there were before filtering.
@@ -2162,130 +2120,6 @@ local joinTest                               -- { got = {}, whisper = }
 local TEST_WHISPER = "MythicScoreboard test whisper (ignore)"
 local function TP(fmt, ...) print("|cffd4a85aMS|r " .. _fmt(fmt, ...)) end
 local function YesNo(v) return v and "|cff40ff40yes|r" or "|cffff4040no|r" end
--- /sb groups test search: every word of every description in the last
--- search, searched for, to see what the search box finds and what it
--- misses (and why: not read, not matched, or hidden by a filter).
-function MS:GroupSearchTest(leader)
-    local C = LFG()
-    local okR, a, b = pcall(C.GetSearchResults)
-    local ids = okR and (type(a) == "table" and a or type(b) == "table" and b) or {}
-    local all = self:GroupListings()
-    local byId = {}
-    for _, g in ipairs(all) do byId[g.id] = g end
-    local withDesc, notRead, secret, words, ok, noMatch, filtered = 0, 0, 0, 0, 0, 0, 0
-    local examples = {}
-    local function Example(kind, g, w, d)
-        if #examples < 6 then examples[#examples + 1] = _fmt("%s: \"%s\" in %s's: %s", kind, w, tostring(g and g.leader or "?"), d) end
-    end
-    for _, id in ipairs(ids) do
-        local okI, info = pcall(C.GetSearchResultInfo, id)
-        local raw = okI and type(info) == "table" and info.comment
-        if MS.IsSecret(raw) then secret = secret + 1
-        elseif type(raw) == "string" and raw ~= "" then
-            withDesc = withDesc + 1
-            local g = byId[id]
-            if not g then
-                notRead = notRead + 1
-            else
-                local n = 0
-                for w in raw:gmatch("%w+") do
-                    if #w >= 3 and n < 3 then
-                        n = n + 1; words = words + 1
-                        local m = MS.GroupMatches(g, w) or (g.other and OtherMatches(g, w))
-                        if not m then
-                            noMatch = noMatch + 1; Example("no match", g, w, raw)
-                        else
-                            local shown = false
-                            for _, x in ipairs(self:GroupFinderList(all, w)) do if x == g then shown = true break end end
-                            if shown then ok = ok + 1 else filtered = filtered + 1; Example("hidden by a filter", g, w, raw) end
-                        end
-                    end
-                end
-            end
-        end
-    end
-    TP("Search test: %d listings from the game, %d read by the addon.", #ids, #all)
-    TP("  With a description: %d (hidden by the game: %d; not read by the addon: %d).", withDesc, secret, notRead)
-    TP("  Words tried: %d. Found: %s. Not matched: %s. Matched but hidden by a filter: %d.", words,
-        YesNo(ok == words) .. " " .. ok, (noMatch == 0 and "|cff40ff40" or "|cffff4040") .. noMatch .. "|r", filtered)
-    for _, e in ipairs(examples) do TP("  %s", e) end
-    if #ids == 0 then TP("  (no listings: Refresh the group finder first)") end
-    -- What's typed in the window's search box, against what the window holds.
-    local held, text = self._groupWindowListings and self._groupWindowListings()
-    text = self._groupWindowText and self._groupWindowText() or ""
-    if text ~= "" and held then
-        local shown = {}
-        for _, x in ipairs(self:GroupFinderList(held, text)) do shown[x] = true end
-        local q = text:lower()
-        local lockedHeld, readHeld, noneHeld, hasQ, sameId = 0, 0, 0, 0, 0
-        for _, g in ipairs(held) do
-            if MS.IsSecret(g.comment) then lockedHeld = lockedHeld + 1
-            elseif type(g.comment) == "string" and g.comment ~= "" then
-                readHeld = readHeld + 1
-                if g.comment:lower():find(q, 1, true) then hasQ = hasQ + 1 end
-            else noneHeld = noneHeld + 1 end
-            local okI, info = pcall(C.GetSearchResultInfo, g.id)
-            if okI and type(info) == "table" and R(info.leaderName) == g.leader then sameId = sameId + 1 end
-        end
-        TP("  The window's descriptions: %d readable, %d locked, %d empty; %d with \"%s\" in them.",
-            readHeld, lockedHeld, noneHeld, hasQ, text)
-        TP("  Its listings the game still has the same leader for: %d of %d.", sameId, #held)
-        for _, g in ipairs(held) do
-            if type(g.comment) == "string" and not MS.IsSecret(g.comment) and g.comment:lower():find(q, 1, true) then
-                TP("  Held: %s's \"%s\": matches %s.", tostring(g.leader), g.comment, YesNo(MS.GroupMatches(g, text)))
-                break
-            end
-        end
-        TP("  The window: %d listings held, \"%s\" typed, %d shown.", #held, text,
-            (function() local n = 0 for _ in pairs(shown) do n = n + 1 end return n end)())
-        local seen = 0
-        for _, g in ipairs(held) do
-            local okI, info = pcall(C.GetSearchResultInfo, g.id)
-            local live = okI and type(info) == "table" and info.comment
-            local mine = g.comment
-            local lc = type(live) == "string" and not MS.IsSecret(live) and live:lower() or ""
-            if lc:find(q, 1, true) and seen < 6 then
-                seen = seen + 1
-                TP("  %s's: live %s / held %s / matches %s / shown %s", tostring(g.leader or "solo"),
-                    MS.IsSecret(live) and "hidden" or ("\"" .. tostring(live) .. "\""),
-                    MS.IsSecret(mine) and "hidden" or ("\"" .. tostring(mine) .. "\""),
-                    YesNo(MS.GroupMatches(g, text)), YesNo(shown[g]))
-            end
-        end
-        if seen == 0 then TP("  No held listing's description has \"%s\" in it right now.", text) end
-        -- The group last hovered: the same one the search looks through?
-        local h = self._lastHoveredGroup
-        -- (/sb groups test search Wagyu: that leader's group instead)
-        if leader then
-            h = nil
-            local l = leader:lower()
-            for _, g in ipairs(held) do
-                if type(g.leader) == "string" and g.leader:lower():find(l, 1, true) then h = g break end
-            end
-            if not h then TP("  No group led by \"%s\" in what the window holds.", leader) end
-        end
-        if h then
-            local inHeld = false
-            for _, g in ipairs(held) do if g == h then inHeld = true break end end
-            local twin
-            for _, g in ipairs(held) do if g.id == h.id then twin = g break end end
-            local okI, info = pcall(C.GetSearchResultInfo, h.id)
-            local live = okI and type(info) == "table" and info.comment
-            local inList = false
-            for _, x in ipairs(self:GroupFinderList(held, text)) do if x == h then inList = true break end end
-            TP("  Hovered: %s (%s), id %s. Its description: \"%s\"; the game's now: \"%s\".",
-                tostring(h.leader or "solo"), tostring(h.name), tostring(h.id),
-                MS.IsSecret(h.comment) and "locked" or tostring(h.comment), MS.IsSecret(live) and "locked" or tostring(live))
-            TP("  Hovered: the same copy the search holds %s; one with its id %s%s; matches %s; listed %s.",
-                YesNo(inHeld), YesNo(twin ~= nil),
-                twin and twin ~= h and (" (desc \"" .. tostring(twin.comment) .. "\")") or "",
-                YesNo(MS.GroupMatches(h, text)), YesNo(inList))
-        else
-            if not leader then TP("  (hover a group first, or name its leader: /sb groups test search Name)") end
-        end
-    end
-end
-
 function MS:GroupJoinTest(arg)
     if arg == "accept" then
         -- (the next invite, from anyone, accepted as a join accepts it)

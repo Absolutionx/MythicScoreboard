@@ -243,7 +243,6 @@ end
 local function Tip(self)
     local g = self.group
     if not g then return end
-    MS._lastHoveredGroup = g                       -- (for /sb groups test search)
     GameTooltip:SetOwner(self, "ANCHOR_CURSOR")                -- (at your mouse)
     GameTooltip:SetText(g.name, 1, 1, 1)
     if g.lo and g.hi then
@@ -251,7 +250,6 @@ local function Tip(self)
     end
     for i = 2, #(g.activities or {}) do GameTooltip:AddLine(g.activities[i].name, 0.8, 0.8, 0.8) end
     -- The listing's description (shown even when the game keeps it from addons).
-    if MS._GroupDescribed then MS._GroupDescribed(g) end
     local has = not rawequal(g.comment, nil)
         and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
     if has then
@@ -444,7 +442,6 @@ local function Paint(c, g, open)
     if open then
         y = y - 4 - _min(#g.members, MEMBER_LINES) * MEMBER_H - 6
         -- The comment (the game may keep its text to itself: then just shown).
-        if MS._GroupDescribed then MS._GroupDescribed(g) end
         local has = not rawequal(g.comment, nil)
             and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
         c.comment:ClearAllPoints(); c.comment:SetPoint("TOPLEFT", 18, y)
@@ -946,7 +943,7 @@ local function BuildFind(f)
     glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon"); glass:SetSize(14, 14); glass:SetPoint("LEFT", 6, -1)
     glass:SetVertexColor(P.ash[1], P.ash[2], P.ash[3])
     local hint = Text(sbx, "medium", 12, P.ash2 or P.ash); hint:SetPoint("LEFT", 24, 0)
-    hint:SetText(L["Search dungeons, leaders or descriptions"])
+    hint:SetText(L["Search dungeons or leaders"])
     sbx:SetScript("OnTextChanged", function(self)
         local text = self:GetText()
         hint:SetShown(text == "")
@@ -963,15 +960,9 @@ local function BuildFind(f)
         f.typedAt = GetTime()
     end)
     sbx:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
-    -- Enter asks the game again only for a dungeon's name (then all of its
-    -- groups come, not just those among the 200 a search holds at most).
-    -- Words from a description or a leader's name search what's already
-    -- here: a new search brings a different 200, and could lose the group.
     sbx:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
-        local _, _, narrowed = MS:GroupSearchIDs(self:GetText())
-        if narrowed then f.refresh:GetScript("OnClick")(f.refresh)
-        else f.typedAt = 0; UI.RefreshGroupFinder() end
+        f.refresh:GetScript("OnClick")(f.refresh)
     end)
     f.searchBox = sbx
 
@@ -1840,82 +1831,12 @@ end
 function MS:ToggleGroupFinder()
     if frame and frame:IsShown() then frame:Hide() else MS:ShowGroupFinder() end
 end
--- /sb groups test typing: for groups the window holds with a description,
--- a word from it typed into the real search box, and whether that group's
--- row is then on screen (the whole path, as when you type).
-function UI.GroupTypingTest()
-    local f = frame
-    local function Say(fmt, ...) print("|cffd4a85aMS|r " .. _fmt(fmt, ...)) end
-    if not (f and f:IsShown() and f.listings) then Say("Open the group finder (and Refresh) first.") return end
-    local before = f.searchBox:GetText()
-    local tried, okN, fails = 0, 0, {}
-    local held = {}
-    for _, g in ipairs(f.listings) do held[#held + 1] = g end
-    for _, g in ipairs(held) do
-        if tried >= 15 then break end
-        if MS._GroupDescribed then MS._GroupDescribed(g) end
-        local d = g.comment
-        if type(d) == "string" and not MS.IsSecret(d) then
-            local word
-            for w in d:gmatch("%a+") do if #w >= 4 then word = w break end end
-            if word then
-                tried = tried + 1
-                f.searchBox:SetText(word)
-                f.typedAt = nil
-                UI.RefreshGroupFinder()
-                local shown, rows = false, 0
-                for _, c in ipairs(f.rows) do
-                    if c:IsShown() and c.group then
-                        rows = rows + 1
-                        if c.group == g then shown = true end
-                    end
-                end
-                local same = false
-                for _, x in ipairs(f.listings or {}) do if x == g then same = true break end end
-                if shown then okN = okN + 1
-                elseif #fails < 6 then
-                    fails[#fails + 1] = _fmt("\"%s\" from %s's \"%s\": %d rows, still held %s, matches %s",
-                        word, tostring(g.leader or "solo"), d, rows, same and "yes" or "no",
-                        MS.GroupMatches(g, word) and "yes" or "no")
-                end
-            end
-        end
-    end
-    f.searchBox:SetText(before or ""); f.typedAt = nil; UI.RefreshGroupFinder()
-    -- (what the descriptions held are, when nothing could be tried)
-    local kinds = {}
-    for _, g in ipairs(held) do
-        local d = g.comment
-        local k = MS.IsSecret(d) and "locked" or d == nil and "none" or d == "" and "empty"
-            or type(d) == "string" and "text" or type(d)
-        kinds[k] = (kinds[k] or 0) + 1
-    end
-    local parts = {}
-    for k, n in pairs(kinds) do parts[#parts + 1] = k .. " " .. n end
-    Say("Typing test: %d groups held; their descriptions: %s.", #held, table.concat(parts, ", "))
-    for i = 1, 3 do
-        local g = held[i]
-        if g then Say("  %s: %s, id %s, description %s", tostring(g.leader or "solo"), tostring(g.name), tostring(g.id),
-            MS.IsSecret(g.comment) and "locked" or ("\"" .. tostring(g.comment) .. "\"")) end
-    end
-    Say("Typing test: %d groups tried, %d found by typing a word from their description.", tried, okN)
-    for _, l in ipairs(fails) do Say("  Missed: %s", l) end
-end
-
 function MS:GroupsCommand(arg)
     if arg == "dump" then MS:GroupFinderDump() return end
     local place = arg and arg:match("^where%s+(.+)$")
     if place then MS:GroupWhereCheck(place) return end
     if arg == "trace" then MS:GroupTrace() return end
     if arg == "listeners" then MS:GroupListeners() return end
-    if arg == "test typing" then UI.GroupTypingTest() return end
-    local who = arg and arg:match("^test search%s*(.*)$")
-    if who then
-        MS._groupWindowListings = function() return frame and frame.listings end
-        MS._groupWindowText = function() return frame and frame.searchBox and frame.searchBox:GetText() end
-        MS:GroupSearchTest(who ~= "" and who or nil)
-        return
-    end
     if arg == "test" or arg == "test invite" or arg == "test accept" then MS:GroupJoinTest(arg:match("^test (%a+)")) return end
     if arg == "listeners all" then MS:AllListeners() return end
     if arg == "test" then
