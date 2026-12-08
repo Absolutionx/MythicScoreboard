@@ -1882,6 +1882,22 @@ function UI.GroupTypingTest()
         end
     end
     f.searchBox:SetText(before or ""); f.typedAt = nil; UI.RefreshGroupFinder()
+    -- (what the descriptions held are, when nothing could be tried)
+    local kinds = {}
+    for _, g in ipairs(held) do
+        local d = g.comment
+        local k = MS.IsSecret(d) and "locked" or d == nil and "none" or d == "" and "empty"
+            or type(d) == "string" and "text" or type(d)
+        kinds[k] = (kinds[k] or 0) + 1
+    end
+    local parts = {}
+    for k, n in pairs(kinds) do parts[#parts + 1] = k .. " " .. n end
+    Say("Typing test: %d groups held; their descriptions: %s.", #held, table.concat(parts, ", "))
+    for i = 1, 3 do
+        local g = held[i]
+        if g then Say("  %s: %s, id %s, description %s", tostring(g.leader or "solo"), tostring(g.name), tostring(g.id),
+            MS.IsSecret(g.comment) and "locked" or ("\"" .. tostring(g.comment) .. "\"")) end
+    end
     Say("Typing test: %d groups tried, %d found by typing a word from their description.", tried, okN)
     for _, l in ipairs(fails) do Say("  Missed: %s", l) end
 end
