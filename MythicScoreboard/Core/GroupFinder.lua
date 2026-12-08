@@ -534,11 +534,27 @@ local function OtherMatches(g, query)
 end
 MS._GroupOtherMatches = OtherMatches
 
+-- A listing's description and title, read again when they weren't there
+-- yet: the game fills them in a moment after a search's results arrive.
+local function Described(g)
+    if R(g.comment) == nil or R(g.title) == nil then
+        local C = LFG()
+        local okI, info = pcall(C and C.GetSearchResultInfo, g.id)
+        if okI and type(info) == "table" then
+            if R(g.comment) == nil and not MS.IsSecret(g.comment) then g.comment = info.comment end
+            if R(g.title) == nil then g.title = R(info.name) end
+        end
+    end
+    return R(g.comment), R(g.title)
+end
+MS._GroupDescribed = Described
+
 -- Its description too ("0.5 boss", "last boss only"), when the game lets
 -- it be read; and every word typed found somewhere in the listing, in any
 -- order ("ubrs last boss", "boss last").
 local function Everything(g)
-    local parts = { g.name or "", R(g.leader) or "", R(g.comment) or "", R(g.title) or "" }
+    local comment, title = Described(g)
+    local parts = { g.name or "", R(g.leader) or "", comment or "", title or "" }
     for _, a in ipairs(g.activities or {}) do
         parts[#parts + 1] = a.name or ""
         parts[#parts + 1] = a.info and R(a.info.fullName) or ""
@@ -553,9 +569,8 @@ function MS.GroupMatches(g, query)
     end
     if Flat(g.name):find(q, 1, true) then return true end
     if g.leader and Flat(g.leader):find(q, 1, true) then return true end
-    local comment = R(g.comment)
+    local comment, title = Described(g)
     if comment and Flat(comment):find(q, 1, true) then return true end
-    local title = R(g.title)
     if title and Flat(title):find(q, 1, true) then return true end
     local all, words = Everything(g), 0
     for w in tostring(query):gmatch("%S+") do

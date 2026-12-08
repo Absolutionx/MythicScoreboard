@@ -683,6 +683,18 @@ do
     check("typed a description's word: its group listed", found, #list)
     typed("")
 end
+-- A description the game filled in after the results were read: still found.
+do
+    local was = RES[11].info.comment
+    RES[11].info.comment = nil
+    f.listings = MS:GroupListings()
+    RES[11].info.comment = "Weekly dungeon - starting BMH"
+    local found = false
+    for _, g in ipairs(MS:GroupFinderList(f.listings, "weekly")) do if g.leader == "Corvan" then found = true end end
+    check("a description filled in late: found", found)
+    RES[11].info.comment = was
+    f.listings = nil
+end
 -- /sb groups test search: every description word tried.
 do
     local p0 = #M.printed

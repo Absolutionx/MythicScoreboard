@@ -250,6 +250,7 @@ local function Tip(self)
     end
     for i = 2, #(g.activities or {}) do GameTooltip:AddLine(g.activities[i].name, 0.8, 0.8, 0.8) end
     -- The listing's description (shown even when the game keeps it from addons).
+    if MS._GroupDescribed then MS._GroupDescribed(g) end
     local has = not rawequal(g.comment, nil)
         and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
     if has then
@@ -442,6 +443,7 @@ local function Paint(c, g, open)
     if open then
         y = y - 4 - _min(#g.members, MEMBER_LINES) * MEMBER_H - 6
         -- The comment (the game may keep its text to itself: then just shown).
+        if MS._GroupDescribed then MS._GroupDescribed(g) end
         local has = not rawequal(g.comment, nil)
             and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
         c.comment:ClearAllPoints(); c.comment:SetPoint("TOPLEFT", 18, y)
