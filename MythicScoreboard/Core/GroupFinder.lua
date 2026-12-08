@@ -333,6 +333,7 @@ local function ReadListing(C, id, ctx, anyActivity)
         id = id, activity = act, activities = acts, dungeon = act.dungeon, other = other,
         name = (title and title ~= "" and title) or act.name, size = size,
         lo = act.lo, hi = act.hi, comment = info.comment, age = RN(info.age), leader = R(info.leaderName),
+        title = R(info.name),                      -- (what they typed as its title: searched too)
         numMembers = n, solo = n == 1, seenAt = GetTime(),
         mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
     }
@@ -537,7 +538,7 @@ MS._GroupOtherMatches = OtherMatches
 -- it be read; and every word typed found somewhere in the listing, in any
 -- order ("ubrs last boss", "boss last").
 local function Everything(g)
-    local parts = { g.name or "", R(g.leader) or "", R(g.comment) or "" }
+    local parts = { g.name or "", R(g.leader) or "", R(g.comment) or "", R(g.title) or "" }
     for _, a in ipairs(g.activities or {}) do
         parts[#parts + 1] = a.name or ""
         parts[#parts + 1] = a.info and R(a.info.fullName) or ""
@@ -554,6 +555,8 @@ function MS.GroupMatches(g, query)
     if g.leader and Flat(g.leader):find(q, 1, true) then return true end
     local comment = R(g.comment)
     if comment and Flat(comment):find(q, 1, true) then return true end
+    local title = R(g.title)
+    if title and Flat(title):find(q, 1, true) then return true end
     local all, words = Everything(g), 0
     for w in tostring(query):gmatch("%S+") do
         local fw = Flat(w)
