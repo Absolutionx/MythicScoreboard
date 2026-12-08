@@ -2253,6 +2253,27 @@ function MS:GroupSearchTest()
             end
         end
         if seen == 0 then TP("  No held listing's description has \"%s\" in it right now.", text) end
+        -- The group last hovered: the same one the search looks through?
+        local h = self._lastHoveredGroup
+        if h then
+            local inHeld = false
+            for _, g in ipairs(held) do if g == h then inHeld = true break end end
+            local twin
+            for _, g in ipairs(held) do if g.id == h.id then twin = g break end end
+            local okI, info = pcall(C.GetSearchResultInfo, h.id)
+            local live = okI and type(info) == "table" and info.comment
+            local inList = false
+            for _, x in ipairs(self:GroupFinderList(held, text)) do if x == h then inList = true break end end
+            TP("  Hovered: %s (%s), id %s. Its description: \"%s\"; the game's now: \"%s\".",
+                tostring(h.leader or "solo"), tostring(h.name), tostring(h.id),
+                MS.IsSecret(h.comment) and "locked" or tostring(h.comment), MS.IsSecret(live) and "locked" or tostring(live))
+            TP("  Hovered: the same copy the search holds %s; one with its id %s%s; matches %s; listed %s.",
+                YesNo(inHeld), YesNo(twin ~= nil),
+                twin and twin ~= h and (" (desc \"" .. tostring(twin.comment) .. "\")") or "",
+                YesNo(MS.GroupMatches(h, text)), YesNo(inList))
+        else
+            TP("  (hover a group first, then type, then run this)")
+        end
     end
 end
 

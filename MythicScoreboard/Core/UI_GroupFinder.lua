@@ -243,6 +243,7 @@ end
 local function Tip(self)
     local g = self.group
     if not g then return end
+    MS._lastHoveredGroup = g                       -- (for /sb groups test search)
     GameTooltip:SetOwner(self, "ANCHOR_CURSOR")                -- (at your mouse)
     GameTooltip:SetText(g.name, 1, 1, 1)
     if g.lo and g.hi then
