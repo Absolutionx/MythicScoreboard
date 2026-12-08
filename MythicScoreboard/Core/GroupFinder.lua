@@ -541,8 +541,11 @@ local function Described(g)
         local C = LFG()
         local okI, info = pcall(C and C.GetSearchResultInfo, g.id)
         if okI and type(info) == "table" then
-            if R(g.comment) == nil and not MS.IsSecret(g.comment) then g.comment = info.comment end
+            -- (locked when first read, as it can be the moment results
+            -- arrive: readable now, it's kept readable)
+            if R(g.comment) == nil and (R(info.comment) or not MS.IsSecret(g.comment)) then g.comment = info.comment end
             if R(g.title) == nil then g.title = R(info.name) end
+            g._reread = (g._reread or 0) + 1
         end
     end
     return R(g.comment), R(g.title)
@@ -2215,6 +2218,9 @@ function MS:GroupSearchTest()
         local shown = {}
         for _, x in ipairs(self:GroupFinderList(held, text)) do shown[x] = true end
         local q = text:lower()
+        local lockedHeld = 0
+        for _, g in ipairs(held) do if MS.IsSecret(g.comment) then lockedHeld = lockedHeld + 1 end end
+        TP("  Descriptions the window holds locked: %d.", lockedHeld)
         TP("  The window: %d listings held, \"%s\" typed, %d shown.", #held, text,
             (function() local n = 0 for _ in pairs(shown) do n = n + 1 end return n end)())
         local seen = 0

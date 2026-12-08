@@ -717,6 +717,22 @@ do
     f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
     typed(""); MS._GroupSearchReset()
 end
+-- A description locked when the results came, readable now: found.
+do
+    local S = setmetatable({}, { __secret = true })
+    local was = RES[11].info.comment
+    local isS = MS.IsSecret
+    MS.IsSecret = function(v) return v == S or isS(v) end
+    RES[11].info.comment = S
+    f.listings = MS:GroupListings()
+    RES[11].info.comment = "FULL PUMPER UBRS - Need Key"
+    local found = false
+    for _, g in ipairs(MS:GroupFinderList(f.listings, "pumper")) do if g.leader == "Corvan" then found = true end end
+    check("a description locked at first, readable later: found", found)
+    MS.IsSecret = isS
+    RES[11].info.comment = was
+    f.listings = nil
+end
 -- /sb groups test search: every description word tried.
 do
     local p0 = #M.printed
