@@ -655,7 +655,7 @@ T["Directions to %s."] = "前往%s的路线。"
 T["Message"] = "消息"
 T["Has a tank"] = "有坦克"
 T["Has a healer"] = "有治疗"
-T["Search dungeons or leaders"] = "搜索地下城或队长"
+T["Search dungeons, leaders or descriptions"] = "搜索地下城、队长或描述"
 
 -- Group finder window
 T["%d clears, best %s"] = "通关%d次，最快%s"

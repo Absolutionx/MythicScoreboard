@@ -671,7 +671,7 @@ T["Directions to %s."] = "Маршрут до %s."
 T["Message"] = "Сообщение"
 T["Has a tank"] = "Есть танк"
 T["Has a healer"] = "Есть лекарь"
-T["Search dungeons or leaders"] = "Поиск подземелий или лидеров"
+T["Search dungeons, leaders or descriptions"] = "Поиск подземелий, лидеров или описаний"
 
 -- Group finder window
 T["%d clears, best %s"] = "%d зачисток, лучшее %s"

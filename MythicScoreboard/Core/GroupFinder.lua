@@ -533,6 +533,17 @@ local function OtherMatches(g, query)
 end
 MS._GroupOtherMatches = OtherMatches
 
+-- Its description too ("0.5 boss", "last boss only"), when the game lets
+-- it be read; and every word typed found somewhere in the listing, in any
+-- order ("ubrs last boss", "boss last").
+local function Everything(g)
+    local parts = { g.name or "", R(g.leader) or "", R(g.comment) or "" }
+    for _, a in ipairs(g.activities or {}) do
+        parts[#parts + 1] = a.name or ""
+        parts[#parts + 1] = a.info and R(a.info.fullName) or ""
+    end
+    return Flat(table.concat(parts, " "))
+end
 function MS.GroupMatches(g, query)
     local q = Flat(query)
     if q == "" then return true end
@@ -541,7 +552,17 @@ function MS.GroupMatches(g, query)
     end
     if Flat(g.name):find(q, 1, true) then return true end
     if g.leader and Flat(g.leader):find(q, 1, true) then return true end
-    return false
+    local comment = R(g.comment)
+    if comment and Flat(comment):find(q, 1, true) then return true end
+    local all, words = Everything(g), 0
+    for w in tostring(query):gmatch("%S+") do
+        local fw = Flat(w)
+        if fw ~= "" then
+            words = words + 1
+            if not all:find(fw, 1, true) then return false end
+        end
+    end
+    return words > 1
 end
 
 -- Returns the list, and how many listings there were before filtering.

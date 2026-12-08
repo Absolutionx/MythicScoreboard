@@ -681,6 +681,17 @@ do
     check("search: the game's full name matches", MS.GroupMatches(g, "Stratholme (Main Gate)")
         and MS.GroupMatchedActivity(g, "Stratholme (Main Gate)") and not MS.GroupMatches(g, "Stratholme (Service Gate)"))
 end
+-- By the description too, and every word typed in any order.
+do
+    local g = { activities = { { name = "Upper Blackrock Spire", info = { fullName = "Upper Blackrock Spire" } } },
+        name = "Upper Blackrock Spire", leader = "Jay-Breezy", comment = "LF healer, last boss only! 0.5 boss after" }
+    check("search: the description", MS.GroupMatches(g, "last boss only") and MS.GroupMatches(g, "0.5 boss"))
+    check("search: words in any order, with the dungeon", MS.GroupMatches(g, "ubrs last boss") == false
+        and MS.GroupMatches(g, "spire last boss") and MS.GroupMatches(g, "boss last"))
+    check("search: not when a word isn't there", not MS.GroupMatches(g, "last boss tank"))
+    g.comment = nil
+    check("search: no description (or hidden), no match on it", not MS.GroupMatches(g, "last boss"))
+end
 -- Too fast: a few searches in a row, then held with a wait on Refresh.
 do
     MS.GroupSearchReadyIn = realReady; MS._GroupSearchReset()
