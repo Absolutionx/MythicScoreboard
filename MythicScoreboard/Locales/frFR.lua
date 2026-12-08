@@ -869,3 +869,7 @@ T["Raid Scoreboard"] = "Tableau des raids"
 T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "Aucun raid pour l'instant. Entrez dans un raid et le tableau se remplit pendant que vous jouez."
 T["Show a sample raid"] = "Afficher un raid d'exemple"
 T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Un raid inventé, pour voir à quoi ressemble le tableau des raids. Non enregistré."
+
+-- The map search, without turning the map
+T["%s: its entrance is marked on the map, in %s."] = "%s : son entrée est marquée sur la carte, en %s."
+T["Open %s on the world map."] = "Ouvrez %s sur la carte du monde."

@@ -869,3 +869,7 @@ T["Raid Scoreboard"] = "團隊副本記分板"
 T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "還沒有團隊副本紀錄。進入團隊副本後，記分板會在遊戲過程中自動填入。"
 T["Show a sample raid"] = "顯示範例團隊副本"
 T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "一個虛構的團隊副本，用來查看團隊副本記分板的樣子。不會儲存。"
+
+-- The map search, without turning the map
+T["%s: its entrance is marked on the map, in %s."] = "%s：入口已在地圖上標記，位於%s。"
+T["Open %s on the world map."] = "在世界地圖上打開%s。"

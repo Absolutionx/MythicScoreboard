@@ -68,32 +68,32 @@ local function HideList()
     if list then list:Hide() end
 end
 
--- Turning the world map to another zone from here makes the game's own
--- markers set themselves up under this addon's name, and in combat one of
--- them does what only the game may do then (blocked, and blamed on us). So
--- in combat the map turns once the fight's over, if it's still open.
-local pendingMap
+-- Turning the world map from here makes the game's own markers set
+-- themselves up under this addon's name, and later, in combat, the game
+-- refuses them (blocked, and blamed on us). So the map is never turned:
+-- a dungeon on the map you're looking at pulses; anywhere else, the game's
+-- own waypoint goes on its entrance, and chat says which zone to open.
 local function ShowMap(hit, directions)
     local map = Map()
-    if not (map and map.SetMapID) then return end
-    if InCombatLockdown() then pendingMap = { hit = hit, directions = directions }; return end
-    pendingMap = nil
-    pcall(map.SetMapID, map, hit.map)
-    if hit.kind == "dungeon" and not directions then
-        -- The map adds its markers as it opens: look once they're there.
-        C_Timer.After(0, function()
-            if MS._EntranceLayout then pcall(MS._EntranceLayout) end
+    local here = map and map.IsShown and map:IsShown() and map.GetMapID and map:GetMapID()
+    if hit.kind == "dungeon" and here == hit.map then
+        if not directions then
             local pin = PinFor(hit.name)
             if pin then Pulse(pin) end
-        end)
+        end
+        return
     end
+    local CM, ST, UMP = rawget(_G, "C_Map"), rawget(_G, "C_SuperTrack"), rawget(_G, "UiMapPoint")
+    local info = CM and CM.GetMapInfo and CM.GetMapInfo(hit.map)
+    local zone = info and info.name or "?"
+    if hit.kind == "dungeon" and hit.x and hit.y and CM and CM.SetUserWaypoint and UMP and UMP.CreateFromCoordinates
+            and (not CM.CanSetUserWaypointOnMap or CM.CanSetUserWaypointOnMap(hit.map)) then
+        local ok = pcall(CM.SetUserWaypoint, UMP.CreateFromCoordinates(hit.map, hit.x, hit.y))
+        if ok and ST and ST.SetSuperTrackedUserWaypoint then pcall(ST.SetSuperTrackedUserWaypoint, true) end
+        if ok then MS.Say(string.format(L["%s: its entrance is marked on the map, in %s."], hit.name, zone)) return end
+    end
+    MS.Say(string.format(L["Open %s on the world map."], hit.kind == "dungeon" and zone or hit.name))
 end
-MS:On("PLAYER_REGEN_ENABLED", function()
-    local p = pendingMap
-    pendingMap = nil
-    local map = Map()
-    if p and map and map.IsShown and map:IsShown() then ShowMap(p.hit, p.directions) end
-end)
 
 local function Choose(hit, directions)
     if not hit then return end

@@ -869,3 +869,7 @@ T["Raid Scoreboard"] = "공격대 점수판"
 T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "아직 공격대 기록이 없습니다. 공격대에 들어가면 플레이하는 동안 점수판이 채워집니다."
 T["Show a sample raid"] = "예시 공격대 보기"
 T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "공격대 점수판이 어떻게 보이는지 확인하기 위한 가상의 공격대입니다. 저장되지 않습니다."
+
+-- The map search, without turning the map
+T["%s: its entrance is marked on the map, in %s."] = "%s: 입구가 지도에 표시되었습니다 (%s)."
+T["Open %s on the world map."] = "세계 지도에서 %s 지역을 여세요."

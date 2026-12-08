@@ -51,30 +51,29 @@ local function search(text)
     box:SetText(text); box:Fire("OnTextChanged"); M.RunTimers(1)
 end
 
--- Out of combat: the map turns at once.
+-- The map is never turned (that's what got the game's own markers blocked
+-- in combat): the game's waypoint goes on the entrance instead.
+local marked = {}
+C_Map = C_Map or {}
+C_Map.SetUserWaypoint = function(pt) marked[#marked + 1] = pt end
+C_Map.CanSetUserWaypointOnMap = function() return true end
+C_Map.GetMapInfo = C_Map.GetMapInfo or function(id) return { name = "Zone " .. id } end
+UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, x = x, y = y } end }
+local tracked = false
+C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) tracked = v end }
+local said0 = #M.printed
 search("Ragefire")
 box:Fire("OnEnterPressed"); M.RunTimers(1)
-check("out of combat: the map turns", #turnedTo == 1, #turnedTo)
-
--- In combat: it waits for the fight to end.
+check("not turned; the entrance marked with the game's waypoint, tracked", #turnedTo == 0 and #marked == 1
+    and marked[1].uiMapID ~= nil and tracked, #turnedTo .. "/" .. #marked)
+check("  chat says where", #M.printed > said0 and M.printed[#M.printed]:find("Ragefire", 1, true) ~= nil, M.printed[#M.printed])
 inCombat = true
 search("Wailing")
 box:Fire("OnEnterPressed"); M.RunTimers(1)
-check("in combat: the map isn't touched", #turnedTo == 1, #turnedTo)
+check("in combat too: marked, the map not turned", #turnedTo == 0 and #marked == 2, #turnedTo .. "/" .. #marked)
 inCombat = false
 M.Fire("PLAYER_REGEN_ENABLED"); M.RunTimers(1)
-check("after the fight: it turns", #turnedTo == 2, #turnedTo)
-
--- Closed in the meantime: left alone.
-inCombat = true
-search("Ragefire")
-box:Fire("OnEnterPressed"); M.RunTimers(1)
-inCombat = false
-map:Hide()
-M.Fire("PLAYER_REGEN_ENABLED"); M.RunTimers(1)
-check("map closed meanwhile: not reopened or turned", #turnedTo == 2, #turnedTo)
-M.Fire("PLAYER_REGEN_ENABLED"); M.RunTimers(1)
-check("asked for once only", #turnedTo == 2, #turnedTo)
+check("after the fight: still not turned", #turnedTo == 0)
 
 local function errorsPrinted()
     for _, p in ipairs(M.printed) do if p:find("rror") then return p end end

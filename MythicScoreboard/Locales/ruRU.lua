@@ -888,3 +888,7 @@ T["Raid Scoreboard"] = "Табло рейдов"
 T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "Рейдов пока нет. Зайдите в рейд, и табло заполнится по ходу игры."
 T["Show a sample raid"] = "Показать пример рейда"
 T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Выдуманный рейд, чтобы посмотреть, как выглядит табло рейдов. Не сохраняется."
+
+-- The map search, without turning the map
+T["%s: its entrance is marked on the map, in %s."] = "%s: вход отмечен на карте, %s."
+T["Open %s on the world map."] = "Откройте %s на карте мира."

@@ -869,3 +869,7 @@ T["Raid Scoreboard"] = "团队副本记分板"
 T["No raids yet. Enter a raid and the scoreboard fills in as you play."] = "还没有团队副本记录。进入团队副本后，记分板会在游戏过程中自动填充。"
 T["Show a sample raid"] = "显示示例团队副本"
 T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "一个虚构的团队副本，用来查看团队副本记分板的样子。不会保存。"
+
+-- The map search, without turning the map
+T["%s: its entrance is marked on the map, in %s."] = "%s：入口已在地图上标记，位于%s。"
+T["Open %s on the world map."] = "在世界地图上打开%s。"
