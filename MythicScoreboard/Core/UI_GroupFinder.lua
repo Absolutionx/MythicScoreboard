@@ -249,7 +249,9 @@ local function Tip(self)
         GameTooltip:AddLine(_fmt("%d-%d  ·  %s", g.lo, g.hi, L[FIT_TEXT[g.fit] or FIT_TEXT.fits]), 0.8, 0.8, 0.8)
     end
     for i = 2, #(g.activities or {}) do GameTooltip:AddLine(g.activities[i].name, 0.8, 0.8, 0.8) end
-    -- The listing's description (shown even when the game keeps it from addons).
+    -- The listing's description (shown even when the game keeps it from addons),
+    -- kept for the search box.
+    if MS.GroupNoteDescription then MS.GroupNoteDescription(g) end
     local has = not rawequal(g.comment, nil)
         and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
     if has then
@@ -441,7 +443,9 @@ local function Paint(c, g, open)
     end
     if open then
         y = y - 4 - _min(#g.members, MEMBER_LINES) * MEMBER_H - 6
-        -- The comment (the game may keep its text to itself: then just shown).
+        -- The comment (the game may keep its text to itself: then just shown),
+        -- kept for the search box.
+        if MS.GroupNoteDescription then MS.GroupNoteDescription(g) end
         local has = not rawequal(g.comment, nil)
             and (MS.IsSecret(g.comment) or (type(g.comment) == "string" and g.comment ~= ""))
         c.comment:ClearAllPoints(); c.comment:SetPoint("TOPLEFT", 18, y)

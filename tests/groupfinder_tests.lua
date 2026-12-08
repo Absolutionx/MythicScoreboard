@@ -674,6 +674,17 @@ f.refresh:GetScript("OnClick")(f.refresh)
 check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 typed("")
+-- A description seen (hovered or opened): found by the search box.
+do
+    local g = { id = 501, name = "Upper Blackrock Spire", leader = "Wagyu", comment = "Class run - pm if u have key",
+        activities = { { name = "Upper Blackrock Spire" } } }
+    MS.GroupNoteDescription(g)
+    check("seen: found by its description", MS.GroupMatches(g, "key") and MS.GroupMatches(g, "class run"))
+    g.comment = nil                          -- (as if the search can't read it itself)
+    check("seen, then unreadable to the search: still found", MS.GroupMatches(g, "key"))
+    local other = { id = 501, name = "Scholomance", leader = "Someone", activities = { { name = "Scholomance" } } }
+    check("the number reused for another group: not found by the old one", not MS.GroupMatches(other, "key"))
+end
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
 do

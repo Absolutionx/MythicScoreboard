@@ -533,6 +533,18 @@ local function OtherMatches(g, query)
 end
 MS._GroupOtherMatches = OtherMatches
 
+-- Descriptions you've seen (a listing hovered or opened), kept so the
+-- search can find them: by the listing, and the leader it had then (the
+-- game reuses a listing's number for another group after a new search).
+local seenDescs = {}
+function MS.GroupNoteDescription(g)
+    local c = g and R(g.comment)
+    if c and g.id then seenDescs[g.id] = { text = c, leader = g.leader, name = g.name } end
+end
+local function SeenDescription(g)
+    local e = g.id and seenDescs[g.id]
+    if e and e.leader == g.leader and e.name == g.name then return e.text end
+end
 function MS.GroupMatches(g, query)
     local q = Flat(query)
     if q == "" then return true end
@@ -541,6 +553,8 @@ function MS.GroupMatches(g, query)
     end
     if Flat(g.name):find(q, 1, true) then return true end
     if g.leader and Flat(g.leader):find(q, 1, true) then return true end
+    local seen = SeenDescription(g) or R(g.comment)
+    if seen and Flat(seen):find(q, 1, true) then return true end
     return false
 end
 
