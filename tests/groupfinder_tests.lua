@@ -733,6 +733,14 @@ do
     RES[11].info.comment = was
     f.listings = nil
 end
+-- /sb groups test typing: words typed into the real box, rows checked.
+do
+    f.listings = nil; UI.RefreshGroupFinder()
+    local p0 = #M.printed
+    UI.GroupTypingTest()
+    local out = table.concat({ unpack(M.printed, p0 + 1) }, "\n")
+    check("typing test: every group found", out:find("1 groups tried, 1 found") ~= nil, out)
+end
 -- /sb groups test search: every description word tried.
 do
     local p0 = #M.printed

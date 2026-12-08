@@ -1840,12 +1840,59 @@ end
 function MS:ToggleGroupFinder()
     if frame and frame:IsShown() then frame:Hide() else MS:ShowGroupFinder() end
 end
+-- /sb groups test typing: for groups the window holds with a description,
+-- a word from it typed into the real search box, and whether that group's
+-- row is then on screen (the whole path, as when you type).
+function UI.GroupTypingTest()
+    local f = frame
+    local function Say(fmt, ...) print("|cffd4a85aMS|r " .. _fmt(fmt, ...)) end
+    if not (f and f:IsShown() and f.listings) then Say("Open the group finder (and Refresh) first.") return end
+    local before = f.searchBox:GetText()
+    local tried, okN, fails = 0, 0, {}
+    local held = {}
+    for _, g in ipairs(f.listings) do held[#held + 1] = g end
+    for _, g in ipairs(held) do
+        if tried >= 15 then break end
+        if MS._GroupDescribed then MS._GroupDescribed(g) end
+        local d = g.comment
+        if type(d) == "string" and not MS.IsSecret(d) then
+            local word
+            for w in d:gmatch("%a+") do if #w >= 4 then word = w break end end
+            if word then
+                tried = tried + 1
+                f.searchBox:SetText(word)
+                f.typedAt = nil
+                UI.RefreshGroupFinder()
+                local shown, rows = false, 0
+                for _, c in ipairs(f.rows) do
+                    if c:IsShown() and c.group then
+                        rows = rows + 1
+                        if c.group == g then shown = true end
+                    end
+                end
+                local same = false
+                for _, x in ipairs(f.listings or {}) do if x == g then same = true break end end
+                if shown then okN = okN + 1
+                elseif #fails < 6 then
+                    fails[#fails + 1] = _fmt("\"%s\" from %s's \"%s\": %d rows, still held %s, matches %s",
+                        word, tostring(g.leader or "solo"), d, rows, same and "yes" or "no",
+                        MS.GroupMatches(g, word) and "yes" or "no")
+                end
+            end
+        end
+    end
+    f.searchBox:SetText(before or ""); f.typedAt = nil; UI.RefreshGroupFinder()
+    Say("Typing test: %d groups tried, %d found by typing a word from their description.", tried, okN)
+    for _, l in ipairs(fails) do Say("  Missed: %s", l) end
+end
+
 function MS:GroupsCommand(arg)
     if arg == "dump" then MS:GroupFinderDump() return end
     local place = arg and arg:match("^where%s+(.+)$")
     if place then MS:GroupWhereCheck(place) return end
     if arg == "trace" then MS:GroupTrace() return end
     if arg == "listeners" then MS:GroupListeners() return end
+    if arg == "test typing" then UI.GroupTypingTest() return end
     local who = arg and arg:match("^test search%s*(.*)$")
     if who then
         MS._groupWindowListings = function() return frame and frame.listings end
