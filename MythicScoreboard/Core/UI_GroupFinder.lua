@@ -1513,13 +1513,39 @@ local function BuildHeader(f)
         b.count = Text(b, "semibold", 12, P.bronzeHi); b.count:SetPoint("LEFT", b.t, "RIGHT", 6, 0)
         b.bar = Solid(b, "ARTWORK", 0, P.bronze[1], P.bronze[2], P.bronze[3], 1)
         b.bar:SetPoint("BOTTOMLEFT", 6, 0); b.bar:SetPoint("BOTTOMRIGHT", -6, 0); b.bar:SetHeight(2)
-        -- (a soft bronze glow behind it, pulsing while something new waits there)
-        b.glow = Solid(b, "BACKGROUND", 0, P.bronze[1], P.bronze[2], P.bronze[3], 0)
-        b.glow:SetPoint("TOPLEFT", 2, -4); b.glow:SetPoint("BOTTOMRIGHT", -2, 3); b.glow:Hide()
+        -- While something new waits there: a soft bronze light rising from
+        -- under the tab (three layers, narrower and brighter towards the
+        -- middle, so it fades out at the sides as well as the top) and a
+        -- thin line along the bottom, bright in the middle and fading to
+        -- nothing at the ends. They breathe together (the window's OnUpdate).
+        b.glow = {}
+        for j, l in ipairs({ { h = 30, a = 0.10 }, { h = 21, a = 0.14 }, { h = 13, a = 0.20 } }) do
+            local t = b:CreateTexture(nil, "BACKGROUND", nil, j)
+            t:SetBlendMode("ADD")
+            UI.VGrad(t, P.bronzeHi, P.bronze, l.a, 0)
+            t:SetHeight(l.h); t:Hide()
+            b.glow[j] = t
+        end
+        for j = 1, 2 do
+            local t = b:CreateTexture(nil, "ARTWORK", nil, 1)
+            t:SetBlendMode("ADD")
+            if j == 1 then UI.HGrad(t, P.bronzeHi, P.bronzeHi, 0, 0.9) else UI.HGrad(t, P.bronzeHi, P.bronzeHi, 0.9, 0) end
+            t:SetHeight(1); t:Hide()
+            b.glow[#b.glow + 1] = t
+        end
         b:SetHeight(HDR - 14)
         if prev then b:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 4, 0)
         else b:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 170, -HDR) end
-        function b.Fit() b:SetWidth(_ceil((b.t:GetStringWidth() or 60) + (b.count:GetStringWidth() or 0) + 30)) end
+        function b.Fit()
+            local w = _ceil((b.t:GetStringWidth() or 60) + (b.count:GetStringWidth() or 0) + 30)
+            b:SetWidth(w)
+            local g = b.glow
+            for j, inset in ipairs({ 4, _ceil(w * 0.2), _ceil(w * 0.34) }) do
+                g[j]:ClearAllPoints(); g[j]:SetPoint("BOTTOMLEFT", inset, 1); g[j]:SetPoint("BOTTOMRIGHT", -inset, 1)
+            end
+            g[4]:ClearAllPoints(); g[4]:SetPoint("BOTTOMLEFT", 8, 0); g[4]:SetPoint("BOTTOMRIGHT", b, "BOTTOM", 0, 0)
+            g[5]:ClearAllPoints(); g[5]:SetPoint("BOTTOMLEFT", b, "BOTTOM", 0, 0); g[5]:SetPoint("BOTTOMRIGHT", -8, 0)
+        end
         b.Fit()
         b.key = e.key
         b:SetScript("OnClick", function() UI.ShowGroupPage(e.key) end)
@@ -1724,9 +1750,16 @@ local function Build()
         local rq = self.nav and self.nav.requests
         if rq then
             if self.requestsNew then
-                rq.glow:SetColorTexture(P.bronze[1], P.bronze[2], P.bronze[3], 0.06 + 0.24 * math.abs(math.sin(GetTime() * 2.5)))
-                rq.glow:Show()
-            elseif rq.glow:IsShown() then rq.glow:Hide() end
+                -- (a slow, even breath: eased in and out, never quite gone)
+                if not rq.glowFrom then rq.glowFrom = GetTime() end
+                local t = GetTime() - rq.glowFrom
+                local k = 0.5 - 0.5 * math.cos(t * 2 * math.pi / 2.6)
+                local a = (0.35 + 0.65 * k) * math.min(1, t / 0.4)
+                for _, g in ipairs(rq.glow) do g:SetAlpha(a); g:Show() end
+            elseif rq.glowFrom then
+                rq.glowFrom = nil
+                for _, g in ipairs(rq.glow) do g:Hide() end
+            end
         end
         -- (Search now's pulse, smooth)
         if self.readyNow and self.refresh._lit then
