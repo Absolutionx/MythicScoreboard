@@ -64,6 +64,12 @@ end
 -- An activity's name and dungeon: by its instance (any language), or by its
 -- name (the longest dungeon name it holds: "Scarlet Monastery: Library").
 local actCache = {}
+-- Stratholme's two ways in, as the game's list names them: the Main Gate
+-- is the living side (the Scarlet Crusade, Balnazzar), the Service Gate
+-- the undead one (the Baron). Each is its own dungeon to the addon (its
+-- door, bosses and record), as a run inside is.
+local GATES = { { "maingate", "Stratholme: Living" }, { "service", "Stratholme: Undead" } }
+
 local function Activity(id)
     if not id then return nil end
     if actCache[id] then return actCache[id] end
@@ -85,6 +91,9 @@ local function Activity(id)
             if n ~= "" and f:find(n, 1, true) and (not best or #n > #Flat(best)) then best = e[1] end
         end
         dungeon = best or dungeon
+        if not dungeon or dungeon == "Stratholme" then
+            for _, w in ipairs(GATES) do if f:find(w[1], 1, true) then dungeon = w[2]; break end end
+        end
     end
     -- (how many it's for, as the game says: five, or ten for a ten-player one)
     local size = info and RN(info.maxNumPlayers)
@@ -565,8 +574,13 @@ local FIT_RANK = { fits = 0, stretch = 1, high = 2, low = 3 }
 -- Which of a listing's dungeons the search names (to show that one first), or nil.
 -- (by the addon's name for it, "Stratholme", or the game's full one,
 -- "Stratholme (Main Gate)", as the Dungeons list puts in the search)
+-- (and the short names players use, as the map's search knows them: "brd",
+-- "ubrs", "strat ud", "live")
 local function ActivityMatches(a, q)
     if Flat(a.name):find(q, 1, true) then return true end
+    for _, s in ipairs(a.dungeon and MS.DUNGEON_SHORT and MS.DUNGEON_SHORT[a.dungeon] or {}) do
+        if s:sub(1, #q) == q then return true end
+    end
     local full = a.info and R(a.info.fullName)
     return full and Flat(full):find(q, 1, true) and true or false
 end

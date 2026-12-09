@@ -39,6 +39,7 @@ local SHORT = {
     ["Stratholme: Undead"] = { "strat", "stratud", "ud" },
     ["Onyxia's Lair"] = { "ony" },
 }
+MS.DUNGEON_SHORT = SHORT                  -- (the group finder's search knows them too)
 
 -- Lower case, apostrophes and the like dropped: "Krol'dok" is "kroldok".
 local function Flat(s)

@@ -20,7 +20,8 @@ rawset(_G, "UnitLevel", function() return 24 end)
 
 -- The game's list, as C_LFGList gives it.
 local ACT = { [1] = { fullName = "Shadowfang Keep", mapID = 33 }, [2] = { fullName = "Ruins of Lordaeron" },
-              [3] = { fullName = "Blackfathom Deeps", mapID = 48 }, [4] = { fullName = "Scholomance", mapID = 289 } }
+              [3] = { fullName = "Blackfathom Deeps", mapID = 48 }, [4] = { fullName = "Scholomance", mapID = 289 },
+              [9101] = { fullName = "Stratholme (Main Gate)", mapID = 329 }, [9102] = { fullName = "Stratholme (Service Gate)", mapID = 329 } }
 local RES = {
     [11] = { info = { activityIDs = { 1 }, leaderName = "Corvan", numMembers = 3, comment = "chill run", age = 120 },
              members = { { name = "Corvan", classFilename = "WARRIOR", level = 25, assignedRole = "TANK", isLeader = true },
@@ -715,6 +716,18 @@ do
     check("  from flags too", r2 and #r2 == 2 and r2[1] == "HEALER")
     check("  none said: nil", MS._MemberRoles({ name = "x" }) == nil)
 end
+-- Stratholme's gates: the Main Gate the living side, the Service Gate the
+-- undead one, each its own dungeon; found by the short names players use.
+do
+    local live = MS._GroupActivity(9101); local ud = MS._GroupActivity(9102)
+    check("strat: Main Gate is the living side", live and live.dungeon == "Stratholme: Living" and live.name == "Stratholme: Living", live and live.name)
+    check("strat: Service Gate the undead side", ud and ud.dungeon == "Stratholme: Undead", ud and ud.name)
+    local g = { activities = { ud }, name = ud.name }
+    check("search: strat ud, ud, baron's side by its short name", MS.GroupMatches(g, "strat ud") and MS.GroupMatches(g, "ud")
+        and not MS.GroupMatches(g, "strat live"))
+    check("search: strat finds both", MS.GroupMatches({ activities = { live }, name = live.name }, "strat") and MS.GroupMatches(g, "strat"))
+end
+
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
 do
