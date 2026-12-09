@@ -1072,6 +1072,15 @@ local function BuildFind(f)
     band.go:SetScript("OnClick", function() f.refresh:GetScript("OnClick")(f.refresh) end)
     band:Hide()
     f.band = band
+    -- An invite waiting (someone invited you, or the group you signed up
+    -- for): answered here, at the top of the list, as on the Requests page.
+    local inv = Panel(f.content)
+    inv:SetSize(LIST_W, 40)
+    inv.t = Text(inv, "medium", 13, P.ivory); inv.t:SetPoint("LEFT", 14, 0)
+    inv.no = Button(inv, L["Decline"]); inv.no:SetPoint("RIGHT", -8, 0)
+    inv.yes = Button(inv, L["Accept"], true); inv.yes:SetPoint("RIGHT", inv.no, "LEFT", -6, 0)
+    inv:Hide()
+    f.inviteBand = inv
     return pg
 end
 
@@ -1579,6 +1588,7 @@ MS.OnGroupRequests = function()
     UI.PaintHeaderLine()
     if f.page == "listing" and f.listPage.summary:IsShown() then f.listPage.FillSummary() end
     if f.page == "requests" then f.pages.requests.Fill() end
+    if f.page == "find" and f:IsShown() then UI.RefreshGroupFinder() end      -- (an invite's bar)
 end
 
 -- ── The window ─────────────────────────────────────────────────────────────
@@ -1769,11 +1779,23 @@ function UI.RefreshGroupFinder()
     PaintChips(f, hidden)
     f.filtersLine:SetText(f.status or found)
     local y = 0
+    -- (an invite waiting: first)
+    local invite
+    for _, q in ipairs(MS.groupRequests or {}) do if q.kind == "invited" then invite = q end end
+    f.inviteBand:SetShown(invite and f.page == "find" and true or false)
+    if invite then
+        f.inviteBand:ClearAllPoints(); f.inviteBand:SetPoint("TOPLEFT", f.content, "TOPLEFT", 4, -4)
+        f.inviteBand.t:SetText(_fmt(L["%s invited you to their group."], MS.DisplayName and MS.DisplayName(invite.name) or invite.name))
+        f.inviteBand.yes:SetScript("OnClick", function() MS:GroupRequestAnswer(invite, true); UI.RefreshGroupFinder() end)
+        f.inviteBand.no:SetScript("OnClick", function() MS:GroupRequestAnswer(invite, false); UI.RefreshGroupFinder() end)
+        y = 52
+    end
     f.band:SetShown(other and f.page == "find" and true or false)
     if other then
+        f.band:ClearAllPoints(); f.band:SetPoint("TOPLEFT", f.content, "TOPLEFT", 4, -4 - y)
         f.band.t:SetText(#list > 0 and _fmt(L["Only %d from the last search. Press Enter for all of them."], #list)
             or L["None in the last search. Press Enter to search for this dungeon."])
-        y = 52
+        y = y + 52
     end
     local n = _min(#list, f.limit or PAGE)
     for i = 1, n do

@@ -892,3 +892,6 @@ T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Выд�
 -- The map search, without turning the map
 T["%s: its entrance is marked on the map, in %s."] = "%s: вход отмечен на карте, %s."
 T["Open %s on the world map."] = "Откройте %s на карте мира."
+
+-- An invite, answered from the group finder
+T["%s invited you to their group."] = "%s приглашает вас в группу."

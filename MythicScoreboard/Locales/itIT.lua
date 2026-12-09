@@ -873,3 +873,6 @@ T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "Un'incu
 -- The map search, without turning the map
 T["%s: its entrance is marked on the map, in %s."] = "%s: l'ingresso è segnato sulla mappa, in %s."
 T["Open %s on the world map."] = "Apri %s sulla mappa del mondo."
+
+-- An invite, answered from the group finder
+T["%s invited you to their group."] = "%s ti ha invitato nel suo gruppo."

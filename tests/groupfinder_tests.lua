@@ -674,6 +674,19 @@ f.refresh:GetScript("OnClick")(f.refresh)
 check("a leader's name: every dungeon searched", sent and #sent[7] > 1, sent and #sent[7])
 f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
 typed("")
+-- An invite waiting: a bar at the top of Find a group, Accept answers it.
+do
+    local accepted = 0
+    local ag = rawget(_G, "AcceptGroup")
+    rawset(_G, "AcceptGroup", function() accepted = accepted + 1 end)
+    MS:AddGroupRequest("invited", "Tencrows-Omenborn")
+    UI.RefreshGroupFinder()
+    check("invite: the bar on Find a group", f.inviteBand._shown and f.inviteBand.t:GetText():find("Tencrows Omenborn", 1, true) ~= nil,
+        f.inviteBand.t:GetText())
+    f.inviteBand.yes:GetScript("OnClick")(f.inviteBand.yes)
+    check("Accept: the invite taken, the bar gone", accepted == 1 and not f.inviteBand._shown, accepted)
+    rawset(_G, "AcceptGroup", ag)
+end
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
 do

@@ -873,3 +873,6 @@ T["A made-up raid, to see how the raid scoreboard looks. Not saved."] = "공격�
 -- The map search, without turning the map
 T["%s: its entrance is marked on the map, in %s."] = "%s: 입구가 지도에 표시되었습니다 (%s)."
 T["Open %s on the world map."] = "세계 지도에서 %s 지역을 여세요."
+
+-- An invite, answered from the group finder
+T["%s invited you to their group."] = "%s 님이 파티에 초대했습니다."
