@@ -225,6 +225,37 @@ local function MemberRole(m)
     return nil
 end
 
+-- Every role a player put themselves down for (one looking for a group can
+-- pick tank, healer and damage at once): whatever true flags the game gives
+-- for them, under any of the names it uses (lfgRoles = { tank = true ... },
+-- isTank ...). Nil when it says nothing; listed in the usual order.
+local function MemberRoles(a)
+    if type(a) ~= "table" then return nil end
+    local set = {}
+    local function Take(k, v)
+        if type(k) ~= "string" then return end
+        local okV, yes = pcall(function() return v == true or v == 1 end)
+        if not (okV and yes) then return end
+        k = k:lower()
+        if k:find("tank") then set.TANK = true
+        elseif k:find("heal") then set.HEALER = true
+        elseif k:find("dps") or k:find("damage") then set.DAMAGER = true end
+    end
+    pcall(function()
+        for k, v in pairs(a) do
+            if type(v) == "table" and type(k) == "string" and k:lower():find("role") then
+                for k2, v2 in pairs(v) do Take(k2, v2) end
+            else
+                Take(k, v)
+            end
+        end
+    end)
+    local out = {}
+    for _, r in ipairs({ "TANK", "HEALER", "DAMAGER" }) do if set[r] then out[#out + 1] = r end end
+    return #out > 0 and out or nil
+end
+MS._MemberRoles = MemberRoles
+
 local function Members(C, id, info)
     local out = {}
     local n = RN(info.numMembers) or 1
@@ -235,7 +266,8 @@ local function Members(C, id, info)
             if ok and type(a) == "table" then
                 _ins(out, { name = R(a.name), class = R(a.classFilename) or R(a.class), level = RN(a.level),
                             role = MemberRole(a), leader = a.isLeader and true or nil,
-                            zone = R(a.areaName), spec = R(a.specName), leaver = a.isLeaver == true or nil })
+                            zone = R(a.areaName), spec = R(a.specName), leaver = a.isLeaver == true or nil,
+                            roles = MemberRoles(a) })
             elseif ok and a ~= nil then
                 -- (older shape: role, class, classLocalized, ...)
                 _ins(out, { role = ROLE_OF[tostring(a):upper()], class = R(b), nameless = true })
@@ -336,6 +368,13 @@ local function ReadListing(C, id, ctx, anyActivity)
         numMembers = n, solo = n == 1, seenAt = GetTime(),
         mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
     }
+    -- On their own: every role they're down for (tank, healer, damage...),
+    -- for the Has tank / Has healer filters and their row.
+    if g.solo then
+        local get = C.GetSearchResultPlayerInfo or C.GetSearchResultMemberInfo
+        local okP, a = pcall(get or error, id, 1)
+        g.soloRoles = okP and MemberRoles(a) or nil
+    end
     -- How the group plays ("Relaxed"...), as the game words it (asked once
     -- for each of the few there are, not once a listing).
     local style = RN(info.generalPlaystyle) or RN(info.playstyle)
@@ -367,6 +406,9 @@ local function ReadListing(C, id, ctx, anyActivity)
     local k = g.counts
     g.hasTank = k and k.TANK > 0 or nil
     g.hasHealer = k and k.HEALER > 0 or nil
+    for _, r in ipairs(g.soloRoles or {}) do
+        if r == "TANK" then g.hasTank = true elseif r == "HEALER" then g.hasHealer = true end
+    end
     return g
 end
 
@@ -426,6 +468,11 @@ function MS:GroupDetails(g)
         local t, h = false, false
         for _, m in ipairs(g.members) do
             if m.role == "TANK" then t = true elseif m.role == "HEALER" then h = true end
+            if g.solo then
+                for _, r in ipairs(m.roles or {}) do
+                    if r == "TANK" then t = true elseif r == "HEALER" then h = true end
+                end
+            end
         end
         g.hasTank, g.hasHealer = t, h
     end

@@ -373,11 +373,19 @@ local function Paint(c, g, open)
         c.of:SetText(_fmt("%d/%d", g.numMembers or #g.members, g.size))
         n = 3
     end
-    for _, m in ipairs(big and {} or g.members) do
-        if n < MEMBERS then
-            n = n + 1
-            local t = c.slots[n]
-            SetRole(t, m.role); t:SetAlpha(m.role and 1 or 0.5); t:Show()
+    -- (on their own: every role they're down for, one icon each)
+    local soloRoles = g.solo and (g.soloRoles or (g.members[1] and g.members[1].roles))
+    if soloRoles and #soloRoles > 1 then
+        for _, r in ipairs(soloRoles) do
+            if n < MEMBERS then n = n + 1; SetRole(c.slots[n], r); c.slots[n]:SetAlpha(1); c.slots[n]:Show() end
+        end
+    else
+        for _, m in ipairs(big and {} or g.members) do
+            if n < MEMBERS then
+                n = n + 1
+                local t = c.slots[n]
+                SetRole(t, m.role); t:SetAlpha(m.role and 1 or 0.5); t:Show()
+            end
         end
     end
     if not g.solo and not big then
@@ -391,6 +399,7 @@ local function Paint(c, g, open)
     end
     for i = n + 1, MEMBERS do c.slots[i]:Hide() end
     c.alone:SetShown(g.solo == true)
+    if g.solo then c.alone:ClearAllPoints(); c.alone:SetPoint("LEFT", c.slots[_max(1, n)], "RIGHT", 4, 0) end
     -- In a group of your own: no room for you all says so; and the button
     -- dimmed where it's not yours to press (not the leader), saying why on a click.
     local party = MS.groupParty or { n = 1, leader = true, canInvite = true }

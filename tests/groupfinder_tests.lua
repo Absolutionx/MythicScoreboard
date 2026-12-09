@@ -694,6 +694,14 @@ do
     check("  opened: no longer", f.requestsNew == false)
     UI.ShowGroupPage("find")
 end
+-- On their own, down for tank, healer and damage: every one counted.
+do
+    local roles = MS._MemberRoles({ name = "Cubas", assignedRole = "DAMAGER", lfgRoles = { tank = true, healer = true, dps = true } })
+    check("a player's roles: all three", roles and #roles == 3 and roles[1] == "TANK" and roles[2] == "HEALER", roles and table.concat(roles, ","))
+    local r2 = MS._MemberRoles({ isTank = false, isHealer = true, isDamage = true })
+    check("  from flags too", r2 and #r2 == 2 and r2[1] == "HEALER")
+    check("  none said: nil", MS._MemberRoles({ name = "x" }) == nil)
+end
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
 do
