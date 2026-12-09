@@ -1076,6 +1076,7 @@ local function BuildFind(f)
     -- for): answered here, at the top of the list, as on the Requests page.
     local inv = Panel(f.content)
     inv:SetSize(LIST_W, 40)
+    inv.edge = Outline(inv, P.bronzeHi, 1, "OVERLAY", 2)          -- (a highlighted border)
     inv.t = Text(inv, "medium", 13, P.ivory); inv.t:SetPoint("LEFT", 14, 0)
     inv.no = Button(inv, L["Decline"]); inv.no:SetPoint("RIGHT", -8, 0)
     inv.yes = Button(inv, L["Accept"]); inv.yes:SetPoint("RIGHT", inv.no, "LEFT", -6, 0)
