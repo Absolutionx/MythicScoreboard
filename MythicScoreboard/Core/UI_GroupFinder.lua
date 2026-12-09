@@ -1334,7 +1334,13 @@ local function BuildListing(f)
     pg.cancel = Button(ed, L["Cancel"])
     pg.cancel:SetPoint("RIGHT", pg.post, "LEFT", -6, 0)
     pg.cancel:SetScript("OnClick", function() pg.ShowEdit(false) end)
+    -- (in a group you don't lead: only the leader can list it, said beside
+    -- the button, which is dimmed and says so on a click)
+    pg.notLeader = Text(ed, "medium", 12, P.ash, "RIGHT")
+    pg.notLeader:SetPoint("RIGHT", pg.post, "LEFT", -12, 0)
+    pg.notLeader:SetText(L["Only your group's leader can list the group."]); pg.notLeader:Hide()
     pg.post:SetScript("OnClick", function()
+        if not MS:LeadsOwnGroup() then MS.Say(L["Only your group's leader can list the group."]) return end
         if InCombatLockdown and InCombatLockdown() then MS.Say(L["List after the fight."]) return end
         local ids = {}
         for _, d in ipairs(pg.dungeons or {}) do if pg.st.ids[d.id] then ids[#ids + 1] = d.id end end
@@ -1402,6 +1408,10 @@ local function BuildListing(f)
         local mine = MS:MyListing()
         pg.post.Label(mine and L["Save changes"] or L["List"], 90)
         pg.cancel:SetShown(mine ~= nil)
+        local lead = MS:LeadsOwnGroup()
+        pg.post:SetAlpha(lead and 1 or 0.45)
+        pg.notLeader:SetShown(not lead)
+        if not lead then pg.cancel:Hide() end
     end
 
     -- The summary: what you're listed for and since when, and who wants in.
@@ -1425,7 +1435,10 @@ local function BuildListing(f)
         local mine = MS:MyListing()
         if not mine then return end
         pg.sig = Sig(mine)
-        pg.listed:SetText(L["You're listed"])
+        -- (your group, listed by its leader: theirs to change or take down)
+        local lead = MS:LeadsOwnGroup()
+        pg.listed:SetText(lead and L["You're listed"] or L["Your group is listed"])
+        pg.edit:SetShown(lead); pg.remove:SetShown(lead)
         local left = mine.duration and mine.duration > 0 and ("  ·  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""
         pg.listedTime:SetText(Clock(MS:ListedFor() or 0) .. left)
         local level = UnitLevel("player")
@@ -1477,6 +1490,14 @@ local function BuildListing(f)
     end
     pg.editor:Hide()
     pg:SetScript("OnHide", function() pg.GiveBack() end)
+    -- (joining a group, leaving it, or the lead passing: shown at once)
+    for _, ev in ipairs({ "PARTY_LEADER_CHANGED", "GROUP_ROSTER_UPDATE" }) do pcall(pg.RegisterEvent, pg, ev) end
+    pg:SetScript("OnEvent", function(self)
+        if self:IsShown() and not self.leadSoon then
+            self.leadSoon = true
+            C_Timer.After(0.2, function() self.leadSoon = nil; if self:IsShown() then self.Refresh() end end)
+        end
+    end)
     return pg
 end
 

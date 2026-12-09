@@ -694,6 +694,19 @@ do
     check("  opened: no longer", f.requestsNew == false)
     UI.ShowGroupPage("find")
 end
+-- Listing your group is the leader's: on your own, or leading, yes.
+do
+    local inG, lead = rawget(_G, "IsInGroup"), rawget(_G, "UnitIsGroupLeader")
+    _G.IsInGroup = function() return false end
+    check("lists: on your own", MS:LeadsOwnGroup() == true)
+    _G.IsInGroup = function() return true end
+    _G.UnitIsGroupLeader = function() return true end
+    check("lists: leading", MS:LeadsOwnGroup() == true)
+    _G.UnitIsGroupLeader = function() return false end
+    check("lists: not leading, no", MS:LeadsOwnGroup() == false)
+    _G.IsInGroup, _G.UnitIsGroupLeader = inG, lead
+end
+
 -- On their own, down for tank, healer and damage: every one counted.
 do
     local roles = MS._MemberRoles({ name = "Cubas", assignedRole = "DAMAGER", lfgRoles = { tank = true, healer = true, dps = true } })

@@ -667,6 +667,13 @@ end
 -- picked a role in its own group finder has (a healer friend came out as
 -- "damage"). Also roles (counted, unknown ones as NONE) and unknown (their
 -- classes). On your own: n = 1.
+-- On your own, or leading your group: whether listing it is yours to do.
+function MS:LeadsOwnGroup()
+    local inGroup, isLeader = G("IsInGroup"), G("UnitIsGroupLeader")
+    if not (inGroup and inGroup()) then return true end
+    return not isLeader or isLeader("player") and true or false
+end
+
 function MS:MyParty()
     local inGroup = G("IsInGroup")
     local n = (inGroup and inGroup() and GetNumGroupMembers and GetNumGroupMembers()) or 0
