@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.24.0
+
+### WoW Forever
+- **Answer an invite from the group finder.** When someone invites you, a bar at the top of **Find a group** shows who it is, with **Accept** and **Decline**. No need to hunt for the game's popup.
+- **The Requests tab glows** softly when something new arrives (an invite, someone asking to join, a whisper), until you open it.
+- **A group's description at your mouse.** Hover any listing to read its description in a tooltip.
+- **Players on their own who picked several roles** now show every role they picked (tank, healer and damage), and count for **Has tank** and **Has healer**. Before, they showed as damage only.
+- **The scoreboard and the group finder:** whichever you opened or clicked last is in front. `/sb` with the group finder open now brings the scoreboard up on top.
+- **Map search no longer causes "action blocked" errors** in combat or in dungeons. Out in the world and out of combat it turns the map to the place, as before. In combat or inside an instance it marks the entrance with the game's waypoint instead, and says so in chat.
+
 ## 2.23.0
 
 ### WoW Forever
