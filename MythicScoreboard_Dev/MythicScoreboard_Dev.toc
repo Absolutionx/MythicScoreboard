@@ -10,5 +10,7 @@ Dev.lua
 Recorder.lua
 Dumps.lua
 Checks.lua
+Checks2.lua
+Fights.lua
 Reference.lua
 Window.lua

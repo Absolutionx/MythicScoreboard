@@ -170,6 +170,7 @@ boot:SetScript("OnEvent", function(self, _, name)
     if name ~= "MythicScoreboard_Dev" then return end
     self:UnregisterEvent("ADDON_LOADED")
     loaded = true
+    Dev.loginAt = time()
     Dev.DB()
     if Dev.OnLoaded then Dev.OnLoaded() end
 end)

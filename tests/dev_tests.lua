@@ -7,6 +7,9 @@ local fails, passes = 0, 0
 local function check(name, cond, detail)
     if cond then passes = passes + 1 else fails = fails + 1; io.stdout:write("FAIL ", name, "  ", tostring(detail or ""), "\n") end
 end
+-- (the game's own loot texts, as an English client has them)
+LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_PUSHED_SELF = "You receive loot: %s.", "You receive loot: %sx%d.", "You receive item: %s."
+LOOT_ITEM_PUSHED_SELF_MULTIPLE, LOOT_ITEM_BONUS_ROLL_SELF, LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE = "You receive item: %sx%d.", "You receive bonus loot: %s.", "You receive bonus loot: %sx%d."
 M.Fire("ADDON_LOADED", "MythicScoreboard"); M.RunTimers(4)
 local devToc = arg[2]:find("Forever") and "MythicScoreboard_Dev_Forever.toc" or "MythicScoreboard_Dev.toc"
 M.LoadTOC("../MythicScoreboard_Dev", devToc)
@@ -79,6 +82,35 @@ check("checks: ran them all", run and #run.results == #Dev.CHECKS, run and #run.
 for _, r in ipairs(run.results) do
     if r.detail:find("the check itself failed", 1, true) then check("check " .. r.name .. " ran", false, r.detail) end
 end
+
+-- the new checks: every one ran, and the chat ones read the game's own texts back
+local byName = {}
+for _, r in ipairs(Dev.RunChecks().results) do byName[r.name] = r end
+check("checks: 40 or so", #Dev.CHECKS >= 35, #Dev.CHECKS)
+for _, name in ipairs({ "your loot line is read", "someone else's loot line is read", "an instance reset is read" }) do
+    local r = byName[name]
+    check("check: " .. name, r and (r.status == "pass" or r.status == "skip"), r and (r.status .. " " .. r.detail))
+end
+check("check: saved data sizes", byName["sizes"] and byName["sizes"].status == "pass", byName["sizes"] and byName["sizes"].detail)
+check("check: no broken entries", byName["no broken entries"] and byName["no broken entries"].status == "pass", byName["no broken entries"] and byName["no broken entries"].detail)
+
+-- a boss fight, checked by itself
+M.Fire("ENCOUNTER_START", 1084, "Onyxia", 9, 40)
+M.Fire("CHAT_MSG_MONSTER_YELL", "How fortuitous. Usually, I must leave my lair to feed.", "Onyxia")
+M.RunTimers(3)
+M.Fire("ENCOUNTER_END", 1084, "Onyxia", 9, 40, 1)
+M.RunTimers(3)
+local fights = MythicScoreboardDevDB.fights
+check("fight: kept", fights and #fights == 1, fights and #fights)
+local fr = {}
+for _, r in ipairs(fights and fights[1].results or {}) do fr[r.name] = r end
+if MS.FLAVOR == "forever" then
+    check("fight: Onyxia known", fr["encounter known to the add-on"] and fr["encounter known to the add-on"].status == "pass",
+        fr["encounter known to the add-on"] and fr["encounter known to the add-on"].detail)
+end
+check("fight: yell read", fr["boss yells read"] and fr["boss yells read"].status == "pass")
+check("fight: ended", fr["the fight ended"] and fr["the fight ended"].detail == "a kill")
+check("fight: text", Dev.FightsText():find("Onyxia", 1, true) ~= nil)
 
 -- find (achievements a slice a frame, then the rest)
 Dev.Find("Onyxia")

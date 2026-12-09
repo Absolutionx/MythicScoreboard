@@ -260,12 +260,20 @@ local function ChecksText(run)
     return _concat(out, "\n")
 end
 
+local function TestsText(run)
+    return ChecksText(run) .. "\n\n== Boss fights (checked by themselves on each pull) ==" .. (Dev.FightsText and Dev.FightsText() or "")
+end
+
 function Pages.Tests(side)
     Heading(side, "Live checks")
-    Place(side, PoolButton(side, "trun", "Run them", function() Show(ChecksText(Dev.RunChecks()), "Checks") end))
-    Heading(side, #Dev.CHECKS .. " checks; a search first fills in")
-    Heading(side, "the group finder ones")
-    Show(ChecksText(Dev.Loaded() and Dev.DB().checks or nil), "Checks")
+    Place(side, PoolButton(side, "trun", "Run them", function() Show(TestsText(Dev.RunChecks()), "Checks") end))
+    Place(side, PoolButton(side, "tfights", "Boss fight checks", function()
+        Show(Dev.FightsText and Dev.FightsText() or "", "Boss fights")
+    end))
+    Heading(side, #Dev.CHECKS .. " checks, plus each boss pull")
+    Heading(side, "Search the group finder first:")
+    Heading(side, "its checks need results")
+    Show(TestsText(Dev.Loaded() and Dev.DB().checks or nil), "Checks")
 end
 
 function Pages.Refresh()
@@ -349,6 +357,7 @@ local pending = false
 function Dev.OnChanged(what)
     if not (frame and frame:IsShown()) then return end
     if what == "dumps" and frame.page == "Dumps" then Pages.Refresh()
+    elseif what == "checks" and frame.page == "Tests" then Show(TestsText(Dev.DB().checks), "Checks")
     elseif what == "log" and frame.page == "Recorder" and not pending then
         pending = true
         C_Timer.After(0.5, function() pending = false; if frame:IsShown() and frame.page == "Recorder" then Show(LogText(), "Recorder") end end)

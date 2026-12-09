@@ -92,7 +92,8 @@ Check("Game API", "secret values", function()
     local f = G("issecretvalue")
     if not f then return Forever() and "pass" or "warn", "no issecretvalue: nothing is kept secret here" end
     local ok, v = pcall(G("UnitHealth"), "player")
-    if ok and Dev.IsSecret(v) then return "warn", "your own health reads secret right now" end
+    if not ok then return "warn", "UnitHealth(player) failed: " .. tostring(v) end
+    if Dev.IsSecret(v) then return "warn", "your own health reads secret right now" end
     return "pass", "issecretvalue present; your health reads as " .. Show(v)
 end)
 
