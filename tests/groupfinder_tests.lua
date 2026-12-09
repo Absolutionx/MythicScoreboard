@@ -105,17 +105,19 @@ for _, g in ipairs(list) do ids[#ids + 1] = g.id end
 check("right for my level: Scholomance out", not table.concat(ids, ","):find("14"), table.concat(ids, ","))
 MS:SetGroupFilter("fitsMe", false)
 local everyone = MS:GroupFinderList()
-check("filter off: all shown", #everyone == 5)
-check("full groups last", everyone[#everyone].full and everyone[1].fit == "fits")
+check("filter off: all shown but the full one", #everyone == 4)
+local anyFull = false
+for _, g in ipairs(everyone) do if g.full then anyFull = true end end
+check("full groups never shown", not anyFull and everyone[1].fit == "fits")
 MS:SetGroupFilter("hideSolo", true)
-check("hide players on their own", #MS:GroupFinderList() == 4)
+check("hide players on their own", #MS:GroupFinderList() == 3)
 MS:SetGroupFilter("hideSolo", false)
 -- Classes: none of yours, none twice.
 local unitClass0 = UnitClass
 UnitClass = function(u) if u == "player" then return "Warrior", "WARRIOR" end return unitClass0(u) end
 local function idsOfList() local o = {}; for _, g in ipairs(MS:GroupFinderList()) do o[#o + 1] = g.id end; table.sort(o); return table.concat(o, ",") end
 MS:SetGroupFilter("noMyClass", true)
-check("hide groups with my class (a warrior in 11 and 13)", idsOfList() == "12,14,15", idsOfList())
+check("hide groups with my class (a warrior in 11 and 13)", idsOfList() == "14,15", idsOfList())
 MS:SetGroupFilter("noMyClass", false); MS:SetGroupFilter("noDupes", true)
 check("hide groups with a class twice (three mages in 12)", idsOfList() == "11,13,14,15", idsOfList())
 MS:SetGroupFilter("noMyClass", true)
@@ -329,9 +331,9 @@ rawset(_G, "InCombatLockdown", function() return false end)
 M.RunTimers(6)
 C_LFGList.Search = nil
 -- Filters dropdown.
-check("filters: a chip each, always there", #f.chips == 10 and f.chips.fitsMe._shown and f.chips.fitsMe.on)
+check("filters: a chip each, always there", #f.chips == 8 and f.chips.fitsMe._shown and f.chips.fitsMe.on)
 f.chips.fitsMe:GetScript("OnClick")(f.chips.fitsMe)
-check("a filter from its chip", not MS:GetGroupFilter("fitsMe") and #f.shown == 5 and not f.chips.fitsMe.on, #f.shown)
+check("a filter from its chip", not MS:GetGroupFilter("fitsMe") and #f.shown == 4 and not f.chips.fitsMe.on, #f.shown)
 check("no filters: no Clear", not f.clear._shown)
 f.chips.noDupes:GetScript("OnClick")(f.chips.noDupes); f.chips.hideSolo:GetScript("OnClick")(f.chips.hideSolo)
 check("chips lit", f.chips.noDupes.on and f.chips.hideSolo.on and f.clear._shown)
@@ -385,10 +387,10 @@ MS:SetGroupFilter("hasTank", true)
 local withTank = {}
 for _, g in ipairs(MS:GroupFinderList()) do withTank[#withTank + 1] = g.id end
 table.sort(withTank)
-check("has a tank", table.concat(withTank, ",") == "11,12", table.concat(withTank, ","))
+check("has a tank", table.concat(withTank, ",") == "11", table.concat(withTank, ","))
 MS:SetGroupFilter("hasHealer", true)
 local both = MS:GroupFinderList()
-check("has a tank and a healer", #both == 1 and both[1].id == 12)
+check("has a tank and a healer (the only one, 12, is full: not shown)", #both == 0)
 MS:SetGroupFilter("hasTank", false); MS:SetGroupFilter("hasHealer", false); MS:SetGroupFilter("fitsMe", true)
 C_LFGList.GetSearchResultMemberCounts = nil
 M.Fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
@@ -927,17 +929,10 @@ do
         rawset(_G, "UnitGroupRolesAssigned", function(u) return roles[u] or "NONE" end)
         M.groupSize = 3
     end
-    -- The list: a group without room for you all says so, and Hide: Full hides it.
-    MS:SetGroupFilter("hideFull", false)
-    local list = MS:GroupFinderList(MS:GroupListings(), "")
-    local tight
-    for _, x in ipairs(list) do if x.noRoom then tight = x end end
-    check("the list: a group with no room for you all, marked", tight ~= nil)
-    MS:SetGroupFilter("hideFull", true)
-    local hiddenTight = true
-    for _, x in ipairs(MS:GroupFinderList(MS:GroupListings(), "")) do if x.noRoom then hiddenTight = false end end
-    check("the list: Hide Full hides it too", hiddenTight)
-    MS:SetGroupFilter("hideFull", false)
+    -- The list: a group without room for you all is never shown, as a full one isn't.
+    local tight = false
+    for _, x in ipairs(MS:GroupFinderList(MS:GroupListings(), "")) do if x.noRoom or x.full then tight = true end end
+    check("the list: no full group, nor one without room for you all", not tight)
     rawset(_G, "SendChatMessage", send0); C_PartyInfo = cp0
     rawset(_G, "UnitIsGroupLeader", nil); rawset(_G, "UnitGroupRolesAssigned", roles0); rawset(_G, "UnitClass", cls00)
     IsInGroup = function() return false end

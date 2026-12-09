@@ -522,10 +522,10 @@ function MS:GroupDetails(g)
 end
 
 -- ── Filters and order ──────────────────────────────────────────────────────
-MS.GROUP_FILTERS = { "fitsMe", "needsMe", "hasTank", "hasHealer", "hideFull", "hideLimit", "hideSolo",
+MS.GROUP_FILTERS = { "fitsMe", "needsMe", "hasTank", "hasHealer", "hideSolo",
                      "noMyClass", "noDupes", "noMyArmor" }
 local FILTER_DEFAULTS = { fitsMe = true, needsMe = false, hasTank = false, hasHealer = false,
-                          hideFull = false, hideLimit = false, hideSolo = false, noMyClass = false, noDupes = false,
+                          hideSolo = false, noMyClass = false, noDupes = false,
                           noMyArmor = false }
 
 -- The classes in a group: whether yours is among them, and whether any is
@@ -785,7 +785,7 @@ function MS:GroupFinderList(all, query)
     local myClass = noMine and select(2, UnitClass("player"))
     local myArmor = self:GetGroupFilter("noMyArmor") and ArmorOf(select(2, UnitClass("player")), UnitLevel("player"))
     local F = {}                                  -- (the filters, read once, not per group)
-    for _, k in ipairs({ "fitsMe", "needsMe", "hideFull", "hideLimit", "hideSolo", "hasTank", "hasHealer" }) do
+    for _, k in ipairs({ "fitsMe", "needsMe", "hideSolo", "hasTank", "hasHealer" }) do
         F[k] = self:GetGroupFilter(k)
     end
     for _, g in ipairs(all) do
@@ -794,10 +794,10 @@ function MS:GroupFinderList(all, query)
         local skip = noBlack and listed and ((g.leader and self:BlacklistEntry(g.leader))
             or (self:GroupDetails(g) and #(g.blacklisted or {}) > 0))
         if skip then keep = nil end
+        -- (a full group, or one without room for yours: never shown)
+        if g.full or g.noRoom then keep = nil end
         if F.fitsMe and (g.fit == "high" or g.fit == "low") then keep = false end
         if F.needsMe and not g.needsMe and not g.solo then keep = false end
-        if F.hideFull and (g.full or g.noRoom) then keep = false end
-        if F.hideLimit and g.atLimit then keep = false end
         if F.hideSolo and g.solo then keep = false end
         -- (a player on their own has no tank or healer: those filters are for groups)
         if F.hasTank and not g.hasTank then keep = false end
