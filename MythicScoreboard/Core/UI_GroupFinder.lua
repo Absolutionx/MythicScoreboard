@@ -375,7 +375,7 @@ local function Paint(c, g, open)
     end
     -- (on their own: every role they're down for, one icon each)
     local soloRoles = g.solo and (g.soloRoles or (g.members[1] and g.members[1].roles))
-    if soloRoles and #soloRoles > 1 then
+    if soloRoles and #soloRoles > 0 then
         for _, r in ipairs(soloRoles) do
             if n < MEMBERS then n = n + 1; SetRole(c.slots[n], r); c.slots[n]:SetAlpha(1); c.slots[n]:Show() end
         end
@@ -399,6 +399,14 @@ local function Paint(c, g, open)
     end
     for i = n + 1, MEMBERS do c.slots[i]:Hide() end
     c.alone:SetShown(g.solo == true)
+    -- On their own: their icons sit flush with the right of the role column,
+    -- in the same places as a group's last slots, "on their own" just before.
+    if g.solo and n > 0 then
+        for i = 1, n do
+            c.slots[i]:ClearAllPoints()
+            c.slots[i]:SetPoint("TOPLEFT", LIST_W - 214 + (MEMBERS - n + i - 1) * 21, -17)
+        end
+    end
     -- In a group of your own: no room for you all says so; and the button
     -- dimmed where it's not yours to press (not the leader), saying why on a click.
     local party = MS.groupParty or { n = 1, leader = true, canInvite = true }

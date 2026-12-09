@@ -406,6 +406,16 @@ local function ReadListing(C, id, ctx, anyActivity)
     local k = g.counts
     g.hasTank = k and k.TANK > 0 or nil
     g.hasHealer = k and k.HEALER > 0 or nil
+    -- On their own: the roles the game counts them under belong with the
+    -- ones they're down for, so the filters and their icons agree.
+    if g.solo and k then
+        local set = {}
+        for _, r in ipairs(g.soloRoles or {}) do set[r] = true end
+        for _, r in ipairs({ "TANK", "HEALER", "DAMAGER" }) do if (k[r] or 0) > 0 then set[r] = true end end
+        local out = {}
+        for _, r in ipairs({ "TANK", "HEALER", "DAMAGER" }) do if set[r] then out[#out + 1] = r end end
+        g.soloRoles = #out > 0 and out or g.soloRoles
+    end
     for _, r in ipairs(g.soloRoles or {}) do
         if r == "TANK" then g.hasTank = true elseif r == "HEALER" then g.hasHealer = true end
     end
