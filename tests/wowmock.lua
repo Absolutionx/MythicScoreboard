@@ -25,7 +25,7 @@ local NOOP_METHODS = {
     SetShadowColor=1, SetShadowOffset=1, SetSmoothing=1, SetSnapToPixelGrid=1, SetTexCoord=1,
     SetTexelSnappingBias=1, SetStatusBarTexture=1, SetStatusBarColor=1, SetTextColor=1, SetThumbTexture=1, SetToAlpha=1, SetToplevel=1,
     SetValueStep=1, SetVertexColor=1, SetVerticalScroll=1, SetWordWrap=1, StartMoving=1,
-    StopMovingOrSizing=1,
+    StopMovingOrSizing=1, SetMultiLine=1, SetFontObject=1,
 }
 local WidgetMT = {
     __index = function(t, k)

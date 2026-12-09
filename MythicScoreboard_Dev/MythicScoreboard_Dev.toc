@@ -1,0 +1,14 @@
+## Interface: 120105
+## Title: Mythic Scoreboard Dev
+## Author: Continually
+## Version: 1.0.0
+## Notes: Developer tools for Mythic Scoreboard: dumps, an event recorder, search, an API reference and live checks. /msdev
+## Dependencies: MythicScoreboard
+## SavedVariables: MythicScoreboardDevDB
+
+Dev.lua
+Recorder.lua
+Dumps.lua
+Checks.lua
+Reference.lua
+Window.lua

@@ -23,7 +23,7 @@ for pair in MythicScoreboard_Forever.toc:golden_forever.txt MythicScoreboard.toc
   fi
 done
 if command -v luacheck >/dev/null; then
-  out=$(cd .. && luacheck MythicScoreboard -q --no-color 2>&1) || { fail=1; echo "== luacheck"; echo "$out" | tail -15; }
+  out=$(cd .. && luacheck MythicScoreboard MythicScoreboard_Dev -q --no-color 2>&1) || { fail=1; echo "== luacheck"; echo "$out" | tail -15; }
 else echo "(luacheck not installed: skipped)"; fi
 out=$(python3 header_fit.py $ADDON 2>&1) || { fail=1; echo "== header_fit"; echo "$out" | tail -15; }
 [ $fail -eq 0 ] && echo "ALL PASS"

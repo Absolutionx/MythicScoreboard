@@ -3,6 +3,7 @@
 package-as: MythicScoreboard
 ignore:
   - tests
+  - MythicScoreboard_Dev
   - tools
   - dist
   - .github
