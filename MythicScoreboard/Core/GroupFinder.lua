@@ -386,12 +386,20 @@ local function ReadListing(C, id, ctx, anyActivity)
     end
     -- How the group plays ("Relaxed"...), as the game words it (asked once
     -- for each of the few there are, not once a listing).
+    -- The play style: the game's words for it where it gives them, else the
+    -- same four the List a group page offers (Learning, Relaxed...).
     local style = RN(info.generalPlaystyle) or RN(info.playstyle)
-    if style and style > 0 and C.GetPlaystyleString then
+    if style and style > 0 then
         local said = ctx.styles[style]
         if said == nil then
-            local okS, text = pcall(C.GetPlaystyleString, style, act.info)
-            said = okS and R(text) or false
+            local okS, text = false, nil
+            if C.GetPlaystyleString then okS, text = pcall(C.GetPlaystyleString, style, act.info) end
+            text = okS and R(text) or nil
+            if not text or text == "" then
+                local key = MS.GROUP_PLAYSTYLES and MS.GROUP_PLAYSTYLES[style]
+                text = key and L[key] or nil
+            end
+            said = text or false
             ctx.styles[style] = said
         end
         g.playstyle = said or nil
