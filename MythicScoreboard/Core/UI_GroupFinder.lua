@@ -1154,7 +1154,7 @@ local function BuildListing(f)
     local dh = pg.catBtn
     pg.count = Text(ed, "medium", 12, P.ash); pg.count:SetPoint("LEFT", dh, "RIGHT", 8, 0)
     pg.catMenu = CreateFrame("Frame", nil, ed)
-    pg.catMenu:SetFrameStrata("FULLSCREEN_DIALOG"); pg.catMenu:EnableMouse(true)
+    pg.catMenu:SetFrameStrata("FULLSCREEN_DIALOG"); pg.catMenu:EnableMouse(true); UI.KeepOnTop(pg.catMenu)
     pg.catMenu:SetPoint("TOPLEFT", pg.catBtn, "BOTTOMLEFT", 0, -4)
     UI.BuildChrome(pg.catMenu, 20)
     pg.catMenu.rows = {}
@@ -1514,25 +1514,22 @@ local function BuildHeader(f)
         b.bar = Solid(b, "ARTWORK", 0, P.bronze[1], P.bronze[2], P.bronze[3], 1)
         b.bar:SetPoint("BOTTOMLEFT", 6, 0); b.bar:SetPoint("BOTTOMRIGHT", -6, 0); b.bar:SetHeight(2)
         -- While something new waits there: a soft bronze light rising from
-        -- under the tab (three layers, narrower and brighter towards the
-        -- middle, so it fades out at the sides as well as the top) and a
-        -- thin line along the bottom, bright in the middle and fading to
-        -- nothing at the ends. They breathe together (the window's OnUpdate).
+        -- under the tab (the top half of a round glow, so it fades out to the
+        -- sides and the top alike), a brighter core under the name, and a
+        -- thin line along the bottom that fades out to both ends. They
+        -- breathe together (the window's OnUpdate).
         b.glow = {}
-        for j, l in ipairs({ { h = 30, a = 0.10 }, { h = 21, a = 0.14 }, { h = 13, a = 0.20 } }) do
-            local t = b:CreateTexture(nil, "BACKGROUND", nil, j)
-            t:SetBlendMode("ADD")
-            UI.VGrad(t, P.bronzeHi, P.bronze, l.a, 0)
-            t:SetHeight(l.h); t:Hide()
-            b.glow[j] = t
-        end
-        for j = 1, 2 do
-            local t = b:CreateTexture(nil, "ARTWORK", nil, 1)
-            t:SetBlendMode("ADD")
-            if j == 1 then UI.HGrad(t, P.bronzeHi, P.bronzeHi, 0, 0.9) else UI.HGrad(t, P.bronzeHi, P.bronzeHi, 0.9, 0) end
-            t:SetHeight(1); t:Hide()
+        local function Soft(layer, sub, top, bottom, a)
+            local t = Art(b, "Glow", layer, sub)
+            t:SetBlendMode("ADD"); t:SetTexCoord(0, 1, top, bottom)
+            t:SetVertexColor(P.bronzeHi[1], P.bronzeHi[2], P.bronzeHi[3], a)
+            t:Hide()
             b.glow[#b.glow + 1] = t
+            return t
         end
+        Soft("BACKGROUND", 1, 0, 0.5, 0.55):SetHeight(40)      -- (the light)
+        Soft("BACKGROUND", 2, 0, 0.5, 0.45):SetHeight(20)      -- (its core)
+        Soft("ARTWORK", 1, 0.47, 0.53, 1):SetHeight(2)         -- (the line)
         b:SetHeight(HDR - 14)
         if prev then b:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 4, 0)
         else b:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 170, -HDR) end
@@ -1540,11 +1537,9 @@ local function BuildHeader(f)
             local w = _ceil((b.t:GetStringWidth() or 60) + (b.count:GetStringWidth() or 0) + 30)
             b:SetWidth(w)
             local g = b.glow
-            for j, inset in ipairs({ 4, _ceil(w * 0.2), _ceil(w * 0.34) }) do
-                g[j]:ClearAllPoints(); g[j]:SetPoint("BOTTOMLEFT", inset, 1); g[j]:SetPoint("BOTTOMRIGHT", -inset, 1)
+            for j, inset in ipairs({ -6, _ceil(w * 0.18), 2 }) do
+                g[j]:ClearAllPoints(); g[j]:SetPoint("BOTTOMLEFT", inset, 0); g[j]:SetPoint("BOTTOMRIGHT", -inset, 0)
             end
-            g[4]:ClearAllPoints(); g[4]:SetPoint("BOTTOMLEFT", 8, 0); g[4]:SetPoint("BOTTOMRIGHT", b, "BOTTOM", 0, 0)
-            g[5]:ClearAllPoints(); g[5]:SetPoint("BOTTOMLEFT", b, "BOTTOM", 0, 0); g[5]:SetPoint("BOTTOMRIGHT", -8, 0)
         end
         b.Fit()
         b.key = e.key
@@ -1746,6 +1741,30 @@ local function Build()
         end
         -- Names still on their way: looked for a few times a second.
         if fill >= 0.2 then fill = 0; UI.FillPartialCards(); UI.PaintWhoButtons() end
+        -- (a click anywhere on this window or the scoreboard, buttons
+        -- included, brings that one to the front)
+        local isDown = rawget(_G, "IsMouseButtonDown")
+        local down = isDown and (isDown("LeftButton") or isDown("RightButton")) or false
+        if down and not self.wasDown then
+            local okF, fo = pcall(function()
+                local foci, focus = rawget(_G, "GetMouseFoci"), rawget(_G, "GetMouseFocus")
+                local list = foci and foci()
+                return list and list[1] or (focus and focus())
+            end)
+            fo = okF and fo or nil
+            for _ = 1, 30 do
+                if not fo then break end
+                if fo == self then
+                    if self:GetFrameStrata() ~= "DIALOG" then UI.GroupFinderFront(true) end
+                    break
+                elseif fo == UI.frame then
+                    if self:GetFrameStrata() == "DIALOG" then UI.GroupFinderFront(false) end
+                    break
+                end
+                fo = fo.GetParent and fo:GetParent() or nil
+            end
+        end
+        self.wasDown = down
         -- (the Requests tab's pulse, while something new waits there)
         local rq = self.nav and self.nav.requests
         if rq then
@@ -1781,7 +1800,7 @@ local function Build()
     end)
     f:SetScript("OnShow", function(self)
         self.limit, self.listings, self.mark = PAGE, nil, MS:GroupResultsMark()
-        self:Raise()
+        UI.GroupFinderFront(true)
         MS:QuietGameGroupFinder(true, self)          -- (the game's window: not rebuilding behind ours)
         UI.ShowGroupPage(self.page or "find")
     end)
@@ -1916,8 +1935,21 @@ end
 
 function MS:ShowGroupFinder()
     frame = frame or Build()
-    if frame:IsShown() then frame:Raise() else frame:Show() end
+    if frame:IsShown() then UI.GroupFinderFront(true) else frame:Show() end
     return frame
+end
+
+-- This window and the scoreboard: whichever was opened or clicked last is
+-- in front. Each sits in its own layer (frame levels from one window would
+-- otherwise reach through the other), so it's this window's layer that
+-- moves: DIALOG in front, MEDIUM behind. Its menus keep theirs.
+local keepOnTop = {}
+function UI.KeepOnTop(menu) keepOnTop[#keepOnTop + 1] = menu end
+function UI.GroupFinderFront(front)
+    if not frame then return end
+    frame:SetFrameStrata(front and "DIALOG" or "MEDIUM")
+    for _, m in ipairs(keepOnTop) do m:SetFrameStrata("FULLSCREEN_DIALOG") end
+    if front then frame:Raise() end
 end
 function MS:ToggleGroupFinder()
     if frame and frame:IsShown() then frame:Hide() else MS:ShowGroupFinder() end

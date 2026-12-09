@@ -181,6 +181,8 @@ local function BuildWindow()
     end)
     sbFrame:SetScript("OnShow", function()
         if sbFrame.SetBackdrop then sbFrame:SetBackdrop(nil) end
+        -- (opened with the group finder up: this one in front)
+        if UI.GroupFinderFront then UI.GroupFinderFront(false) end
         MS:WatchItemInfo(true)
     end)
     sbFrame:SetScript("OnHide", function()
