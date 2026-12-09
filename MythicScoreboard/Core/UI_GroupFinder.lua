@@ -219,15 +219,14 @@ local function ClassName(g, name)
     local cr, cg, cb = UI.ClassColor(cls)
     -- (their class icon before the name, as in the opened group)
     local cc = UI.CLASS_ICON_COORDS[cls]
-    local icon = cc and _fmt("|T%s:16:16:0:-1:256:256:%d:%d:%d:%d|t ", CLASS_TEX,
+    local icon = cc and _fmt("|T%s:20:20:0:0:256:256:%d:%d:%d:%d|t ", CLASS_TEX,
         cc[1] * 256, cc[2] * 256, cc[3] * 256, cc[4] * 256) or ""
     return icon .. Coloured(Short(name), { cr, cg, cb })
 end
 
+-- (the leader goes on its own, a size up: UI.Paint puts it before these)
 local function Sub(g)
     local parts = {}
-    local leader = Leader(g)
-    if leader then parts[#parts + 1] = ClassName(g, leader) end
     if g.playstyle then parts[#parts + 1] = Coloured(g.playstyle, STYLE_COL[g.styleId] or P.ash) end
     parts[#parts + 1] = Ago((g.age or 0) + GetTime() - (g.seenAt or GetTime()))
     local travel = MS:GroupTravel(g)
@@ -293,7 +292,9 @@ local function MakeRow(parent)
     c.fit = Solid(c, "ARTWORK", 0, 1, 1, 1, 1); c.fit:SetSize(4, 34); c.fit:SetPoint("TOPLEFT", 4, -9)
     c.title = Text(c, "semibold", 14, P.ivory); c.title:SetPoint("TOPLEFT", 18, -10)
     c.title:SetWidth(LIST_W - 250); c.title:SetWordWrap(false)
-    c.sub = Text(c, "medium", 11, P.ash); c.sub:SetPoint("TOPLEFT", 18, -30)
+    -- (the leader: their class icon and name, a size up; then the rest)
+    c.lead = Text(c, "medium", 13, P.ivory); c.lead:SetPoint("TOPLEFT", 18, -27); c.lead:SetWordWrap(false)
+    c.sub = Text(c, "medium", 11, P.ash); c.sub:SetPoint("LEFT", c.lead, "RIGHT", 0, -1)
     c.sub:SetWidth(LIST_W - 250); c.sub:SetWordWrap(false)
     -- Who's in it (their roles), then the open slots.
     c.slots = {}
@@ -363,7 +364,12 @@ local function Paint(c, g, open)
     if g.solo then title = title .. "  " .. Coloured(L["looking for a group"], P.ash) end
     if #(g.activities or {}) > 1 then title = title .. "  " .. Coloured(_fmt(L["+%d more"], #g.activities - 1), P.ash) end
     c.title:SetText(title)
-    c.sub:SetText(Sub(g))
+    local leader = Leader(g)
+    c.lead:SetText(leader and ClassName(g, leader) or "")
+    local lw = leader and _ceil(c.lead:GetStringWidth() or 0) or 0
+    c.lead:SetWidth(_max(1, lw))
+    c.sub:SetText((leader and "  ·  " or "") .. Sub(g))
+    c.sub:SetWidth(_max(60, LIST_W - 250 - lw))
     -- The slots: members' roles, then the open ones (dim). A group of more
     -- than five: each role with how many have it, and how full it is.
     local big = (g.size or 5) > MEMBERS and not g.solo

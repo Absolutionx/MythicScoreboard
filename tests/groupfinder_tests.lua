@@ -641,7 +641,7 @@ MS:SetGroupFilter("fitsMe", false)
 f.nav.find:GetScript("OnClick")(f.nav.find); f.listings = nil; UI.RefreshGroupFinder()
 local nl = rowOf(21)
 nl:GetScript("OnClick")(nl); nl = rowOf(21)
-check("no leader name: the leader member's on the row and Message shows", nl.sub._text:find("Breaking") and nl.message._shown, nl.sub._text)
+check("no leader name: the leader member's on the row and Message shows", nl.lead._text:find("Breaking") and nl.message._shown, nl.lead._text)
 asked = nil
 nl.signUp:GetScript("OnClick")(nl.signUp)
 check("no leader name: sign up asks the leader member", asked == "Breaking", asked)
