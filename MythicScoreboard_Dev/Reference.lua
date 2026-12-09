@@ -70,7 +70,8 @@ Turned away: TRANSFER_ABORT_TOO_MANY_INSTANCES.]] },
 { "Known IDs", [[
 Onyxia's Lair: instance 249; Onyxia NPC 10184, encounter 1084; attunement Drakefire Amulet (item 16309).
 Barrow Deeps (10): every encounter known: Chillhowl 3491, Elder Tangleclaw 3486, Khalith the Dreadspinner 3489, Well of Sorrow 3483, Amethrax 3484, Del'lynar Songwood 3487, Ravus and Darlissa 3485, Sonya Darkhallow 3490.
-Hyjal Summit (20): known: Time-Lost Battalion 3339, Elder Minderel 3342, Council of Thorns 3347, Sylvestris Dusksong 3340, Gharalis the Abyssal 3345, Nythus the Dreambound 3348. Still to learn: Bandalar, Old Gloomlurker, Kathris the Haunted, The Wild King, Ancient of Decay, Anara Chillwind, Tracker Stillwind.
+Hyjal Summit (20): every encounter known: Bandalar 3337, Old Gloomlurker 3338, Time-Lost Battalion 3339, Sylvestris Dusksong 3340, Anara Chillwind 3341, Elder Minderel 3342, Tracker Stillwind 3343, Ancient of Decay 3344, Gharalis the Abyssal 3345, Kathris the Haunted 3346, Council of Thorns 3347, Nythus the Dreambound 3348, The Wild King 3349.
+Warcraft Logs lists Onyxia as 251084 (its own number for her on Forever); the game reported 1084 on retail. The fight checks will show which Forever sends.
 Instance IDs still to learn: Barrow Deeps, Hyjal Summit.
 Warcraft Logs Forever's own zone numbers (the site's, not the game's): Dungeons 3000, Onyxia 3001, Hyjal Summit 3002, Barrow Deeps 3003.]] },
 }

@@ -3,8 +3,11 @@
 -- NPC ID, and for some the encounter ID that ENCOUNTER_START and
 -- ENCOUNTER_END report), and where its entrance is.
 --
--- Barrow Deeps has all eight encounter IDs; Hyjal Summit six of thirteen
--- (the others are learned the first time each is fought: Core/RaidRun.lua).
+-- Every boss has its encounter ID: Barrow Deeps' eight and six of Hyjal
+-- Summit's from the client's data, Hyjal's other seven from Warcraft Logs'
+-- Forever rankings on release day (which agree with all fourteen we had).
+-- An encounter not listed is still learned the first time it's fought
+-- (Core/RaidRun.lua).
 -- Order: the achievement's for Barrow Deeps (Sonya Darkhallow last); for
 -- Hyjal Summit, the wiki's (Nythus the Dreambound last; the raid lets
 -- groups choose their route).
@@ -36,18 +39,18 @@ D.RAIDS = {
     hyjal = {
         name = "Hyjal Summit", size = 20, final = "Nythus the Dreambound",
         bosses = {
-            { name = "Bandalar",              npc = 249790 },
+            { name = "Bandalar",              npc = 249790, encounter = 3337 },
             { name = "Time-Lost Battalion",                 encounter = 3339 },
-            { name = "Old Gloomlurker",       npc = 250070 },
-            { name = "Kathris the Haunted",   npc = 250077 },
+            { name = "Old Gloomlurker",       npc = 250070, encounter = 3338 },
+            { name = "Kathris the Haunted",   npc = 250077, encounter = 3346 },
             { name = "Elder Minderel",        npc = 253861, encounter = 3342 },
             { name = "Council of Thorns",     npc = 250082, encounter = 3347 },
-            { name = "The Wild King",         npc = 250079 },
-            { name = "Ancient of Decay",      npc = 250076 },
+            { name = "The Wild King",         npc = 250079, encounter = 3349 },
+            { name = "Ancient of Decay",      npc = 250076, encounter = 3344 },
             { name = "Sylvestris Dusksong",   npc = 257638, encounter = 3340 },
             { name = "Gharalis the Abyssal",  npc = 250075, encounter = 3345 },
-            { name = "Anara Chillwind",       npc = 249787 },
-            { name = "Tracker Stillwind",     npc = 250074 },
+            { name = "Anara Chillwind",       npc = 249787, encounter = 3341 },
+            { name = "Tracker Stillwind",     npc = 250074, encounter = 3343 },
             { name = "Nythus the Dreambound", npc = 250078, encounter = 3348 },
         },
     },
