@@ -508,14 +508,15 @@ end
 -- show, what a group has, and what to hide. A tooltip says each in full.
 local FILTER_LABELS = {
     fitsMe = LK("Right for my level"), needsMe = LK("Needs a role I can play"),
-    hasTank = LK("Has a tank"), hasHealer = LK("Has a healer"), hideSolo = LK("Hide players on their own"),
+    hasTank = LK("Has a tank"), hasHealer = LK("Has a healer"),
+    hideLimit = LK("Hide dungeons I'm at my limit for"), hideSolo = LK("Hide players on their own"),
     noMyClass = LK("Hide groups with my class"), noDupes = LK("Hide groups with a class twice"),
     noMyArmor = LK("Hide groups with someone in my armor (cloth, leather, mail or plate)"),
 }
 local CHIP_ROWS = {
     { { label = LK("Show") }, { key = "fitsMe", chip = LK("My level") }, { key = "needsMe", chip = LK("Needs my role") },
       { label = LK("Has") }, { key = "hasTank", chip = LK("Tank") }, { key = "hasHealer", chip = LK("Healer") } },
-    { { label = LK("Hide") }, { key = "hideSolo", chip = LK("On their own") }, { key = "noMyClass", chip = LK("My class") },
+    { { label = LK("Hide") }, { key = "hideLimit", chip = LK("At my limit") }, { key = "hideSolo", chip = LK("On their own") }, { key = "noMyClass", chip = LK("My class") },
       { key = "noDupes", chip = LK("Class twice") }, { key = "noMyArmor", chip = LK("My armor") } },
 }
 local CHIP_H = 22

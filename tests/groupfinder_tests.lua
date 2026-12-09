@@ -331,7 +331,7 @@ rawset(_G, "InCombatLockdown", function() return false end)
 M.RunTimers(6)
 C_LFGList.Search = nil
 -- Filters dropdown.
-check("filters: a chip each, always there", #f.chips == 8 and f.chips.fitsMe._shown and f.chips.fitsMe.on)
+check("filters: a chip each, always there", #f.chips == 9 and f.chips.fitsMe._shown and f.chips.fitsMe.on)
 f.chips.fitsMe:GetScript("OnClick")(f.chips.fitsMe)
 check("a filter from its chip", not MS:GetGroupFilter("fitsMe") and #f.shown == 4 and not f.chips.fitsMe.on, #f.shown)
 check("no filters: no Clear", not f.clear._shown)
