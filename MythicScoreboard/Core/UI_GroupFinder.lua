@@ -217,7 +217,11 @@ local function ClassName(g, name)
     end
     if not cls then return Coloured(Short(name), P.ivory) end
     local cr, cg, cb = UI.ClassColor(cls)
-    return Coloured(Short(name), { cr, cg, cb })
+    -- (their class icon before the name, as in the opened group)
+    local cc = UI.CLASS_ICON_COORDS[cls]
+    local icon = cc and _fmt("|T%s:13:13:0:0:256:256:%d:%d:%d:%d|t ", CLASS_TEX,
+        cc[1] * 256, cc[2] * 256, cc[3] * 256, cc[4] * 256) or ""
+    return icon .. Coloured(Short(name), { cr, cg, cb })
 end
 
 local function Sub(g)
