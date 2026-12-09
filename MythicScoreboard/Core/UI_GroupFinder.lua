@@ -1078,7 +1078,8 @@ local function BuildFind(f)
     inv:SetSize(LIST_W, 40)
     inv.t = Text(inv, "medium", 13, P.ivory); inv.t:SetPoint("LEFT", 14, 0)
     inv.no = Button(inv, L["Decline"]); inv.no:SetPoint("RIGHT", -8, 0)
-    inv.yes = Button(inv, L["Accept"], true); inv.yes:SetPoint("RIGHT", inv.no, "LEFT", -6, 0)
+    inv.yes = Button(inv, L["Accept"]); inv.yes:SetPoint("RIGHT", inv.no, "LEFT", -6, 0)
+    inv.yes.label:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3])
     inv:Hide()
     f.inviteBand = inv
     return pg
@@ -1495,6 +1496,9 @@ local function BuildHeader(f)
         b.count = Text(b, "semibold", 12, P.bronzeHi); b.count:SetPoint("LEFT", b.t, "RIGHT", 6, 0)
         b.bar = Solid(b, "ARTWORK", 0, P.bronze[1], P.bronze[2], P.bronze[3], 1)
         b.bar:SetPoint("BOTTOMLEFT", 6, 0); b.bar:SetPoint("BOTTOMRIGHT", -6, 0); b.bar:SetHeight(2)
+        -- (a soft bronze glow behind it, pulsing while something new waits there)
+        b.glow = Solid(b, "BACKGROUND", 0, P.bronze[1], P.bronze[2], P.bronze[3], 0)
+        b.glow:SetPoint("TOPLEFT", 2, -4); b.glow:SetPoint("BOTTOMRIGHT", -2, 3); b.glow:Hide()
         b:SetHeight(HDR - 14)
         if prev then b:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 4, 0)
         else b:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 170, -HDR) end
@@ -1560,6 +1564,7 @@ function UI.ShowGroupPage(key)
     if f.picker then f.picker:Hide() end
     for k, pg in pairs(f.pages) do pg:SetShown(k == key) end
     for _, e in ipairs(NAV) do f.nav[e.key].Set(e.key == key) end
+    if key == "requests" then f.requestsNew = false end
     if key == "find" then UI.RefreshGroupFinder()
     elseif key == "listing" then f.listPage.Refresh()
     elseif key == "requests" then f.pages.requests.Fill() end
@@ -1585,6 +1590,12 @@ MS.OnGroupRequests = function()
     PaintFloat()
     local f = frame
     if not f then return end
+    -- (one more than before, while you're elsewhere: the Requests tab pulses
+    -- until you open it)
+    local n = MS:GroupRequestCount()
+    if n > (f.lastRequestCount or 0) and f.page ~= "requests" then f.requestsNew = true end
+    if n == 0 then f.requestsNew = false end
+    f.lastRequestCount = n
     UI.PaintHeaderLine()
     if f.page == "listing" and f.listPage.summary:IsShown() then f.listPage.FillSummary() end
     if f.page == "requests" then f.pages.requests.Fill() end
@@ -1692,6 +1703,14 @@ local function Build()
         end
         -- Names still on their way: looked for a few times a second.
         if fill >= 0.2 then fill = 0; UI.FillPartialCards(); UI.PaintWhoButtons() end
+        -- (the Requests tab's pulse, while something new waits there)
+        local rq = self.nav and self.nav.requests
+        if rq then
+            if self.requestsNew then
+                rq.glow:SetColorTexture(P.bronze[1], P.bronze[2], P.bronze[3], 0.06 + 0.24 * math.abs(math.sin(GetTime() * 2.5)))
+                rq.glow:Show()
+            elseif rq.glow:IsShown() then rq.glow:Hide() end
+        end
         -- (Search now's pulse, smooth)
         if self.readyNow and self.refresh._lit then
             self.refresh._lit:SetColor(P.verdHi, 0.55 + 0.45 * math.abs(math.sin(GetTime() * 3)))

@@ -686,6 +686,13 @@ do
     f.inviteBand.yes:GetScript("OnClick")(f.inviteBand.yes)
     check("Accept: the invite taken, the bar gone", accepted == 1 and not f.inviteBand._shown, accepted)
     rawset(_G, "AcceptGroup", ag)
+    -- A new request while on Find a group: the Requests tab pulses until opened.
+    f.requestsNew = false
+    MS:AddGroupRequest("whisper", "Someone-Else", "inv?")
+    check("a new request: the Requests tab pulses", f.requestsNew == true)
+    UI.ShowGroupPage("requests")
+    check("  opened: no longer", f.requestsNew == false)
+    UI.ShowGroupPage("find")
 end
 -- A dungeon the game names in full ("Stratholme (Main Gate)") while the
 -- addon calls it by the dungeon: still found by the full name.
