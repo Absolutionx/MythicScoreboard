@@ -207,11 +207,24 @@ local function Leader(g)
     return g.members and g.members[1] and g.members[1].name or nil
 end
 
+-- Colour-coded, as the game's own list is: the leader (or the player on
+-- their own) in their class colour, the play style in its own colour.
+local STYLE_COL = { P.kick, P.verdHi, P.avoid, P.gold }   -- Learning, Relaxed, Competitive, Carry Offered
+local function ClassName(g, name)
+    local cls
+    for _, m in ipairs(g.members or {}) do
+        if m.name and Short(m.name) == Short(name) then cls = m.class; break end
+    end
+    if not cls then return Coloured(Short(name), P.ivory) end
+    local cr, cg, cb = UI.ClassColor(cls)
+    return Coloured(Short(name), { cr, cg, cb })
+end
+
 local function Sub(g)
     local parts = {}
     local leader = Leader(g)
-    if leader and not g.solo then parts[#parts + 1] = Short(leader) end
-    if g.playstyle then parts[#parts + 1] = g.playstyle end
+    if leader then parts[#parts + 1] = ClassName(g, leader) end
+    if g.playstyle then parts[#parts + 1] = Coloured(g.playstyle, STYLE_COL[g.styleId] or P.ash) end
     parts[#parts + 1] = Ago((g.age or 0) + GetTime() - (g.seenAt or GetTime()))
     local travel = MS:GroupTravel(g)
     if travel then parts[#parts + 1] = _fmt(L["~%s away"], MS.MinutesFrom(travel)) end

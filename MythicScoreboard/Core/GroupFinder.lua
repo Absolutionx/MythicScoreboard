@@ -386,6 +386,7 @@ local function ReadListing(C, id, ctx, anyActivity)
             ctx.styles[style] = said
         end
         g.playstyle = said or nil
+        g.styleId = style
     end
     g.counts = Counts(C, id)
     if g.counts then g.open = OpenFromCounts(g.counts, size) else MS:GroupDetails(g) end
