@@ -291,7 +291,7 @@ local function MakeRow(parent)
         c.counts[i] = Text(c, "medium", 11, P.ivory); c.counts[i]:SetPoint("LEFT", c.slots[i], "RIGHT", 2, 0)
     end
     c.of = Text(c, "medium", 11, P.ash); c.of:SetPoint("LEFT", c.counts[3], "RIGHT", 8, 0)
-    c.alone = Text(c, "medium", 11, P.ash); c.alone:SetPoint("LEFT", c.slots[1], "RIGHT", 4, 0)
+    c.alone = Text(c, "medium", 11, P.ash); c.alone:SetPoint("RIGHT", c.slots[1], "LEFT", -6, 0)
     c.alone:SetText(L["on their own"])
     c.signUp = Button(c, L["Sign up"], true)
     c.signUp:SetPoint("TOPRIGHT", -8, -14)
@@ -399,7 +399,6 @@ local function Paint(c, g, open)
     end
     for i = n + 1, MEMBERS do c.slots[i]:Hide() end
     c.alone:SetShown(g.solo == true)
-    if g.solo then c.alone:ClearAllPoints(); c.alone:SetPoint("LEFT", c.slots[_max(1, n)], "RIGHT", 4, 0) end
     -- In a group of your own: no room for you all says so; and the button
     -- dimmed where it's not yours to press (not the leader), saying why on a click.
     local party = MS.groupParty or { n = 1, leader = true, canInvite = true }
