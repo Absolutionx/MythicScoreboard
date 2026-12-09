@@ -118,6 +118,24 @@ M.RunTimers(60)
 local last = MythicScoreboardDevDB.dumps[#MythicScoreboardDevDB.dumps]
 check("find: saved", last and last.kind == "find", last and last.kind)
 
+-- the whole API: from the game's own documentation where there is one
+APIDocumentation = { systems = {
+    { Name = "LFGList", Namespace = "C_LFGList", Functions = {
+        { Name = "GetSearchResultInfo", Arguments = { { Name = "searchResultID", Type = "number", Nilable = false } },
+          Returns = { { Name = "searchResultData", Type = "LfgSearchResultData", Nilable = false } }, SecretReturns = true } },
+      Events = { { Name = "LfgListSearchResultsReceived", LiteralName = "LFG_LIST_SEARCH_RESULTS_RECEIVED" } },
+      Tables = { { Name = "LfgSearchResultData", Type = "Structure", Fields = { { Name = "numMembers", Type = "number" } } } } },
+} }
+local whole
+Dev.WholeApi(function(e) whole = e end)
+M.RunTimers(30)
+local wtext = whole and table.concat(whole.lines, "\n") or ""
+check("whole API: documented functions", wtext:find("function C_LFGList.GetSearchResultInfo(searchResultID: number) -> searchResultData: LfgSearchResultData  {SecretReturns}", 1, true), #wtext)
+check("whole API: events and tables", wtext:find("event LFG_LIST_SEARCH_RESULTS_RECEIVED", 1, true) and wtext:find("structure LfgSearchResultData { numMembers: number }", 1, true))
+check("whole API: globals, widgets, enums", wtext:find("== Global functions ==", 1, true) and wtext:find("== Widget methods ==", 1, true) and wtext:find("== Enums", 1, true))
+check("whole API: kept per client", MythicScoreboardDevDB.whole and MythicScoreboardDevDB.whole[MS.FLAVOR] == whole)
+APIDocumentation = nil
+
 -- the window, every tab
 slash("")
 local f = rawget(_G, "MythicScoreboardDevFrame")

@@ -97,7 +97,7 @@ end
 
 function Out:Add(s)
     local n = #self.lines
-    if n < MAX_LINES then self.lines[n + 1] = tostring(s)
+    if n < (self.max or MAX_LINES) then self.lines[n + 1] = tostring(s)
     elseif not self.cut then self.cut = true; self.lines[n + 1] = "... (cut at " .. MAX_LINES .. " lines)" end
 end
 
@@ -177,6 +177,7 @@ end)
 
 -- /msdev                 the window
 -- /msdev dump <kind>     a dump (instance, journal, lfg, api, catalog, addon, all)
+-- /msdev dump whole      the whole API: every function, event, table and enum
 -- /msdev find <words>    look through the game's data for a name (achievements,
 --                        the encounter journal, maps, zones)
 -- /msdev test            run the live checks
@@ -187,7 +188,9 @@ G("SlashCmdList").MSDEV = function(msg)
     local cmd, rest = msg:match("^(%S+)%s*(.*)$")
     cmd = cmd and cmd:lower()
     if cmd == "dump" then
-        local e = Dev.RunDump(rest ~= "" and rest:lower() or "all")
+        local r = rest:lower()
+        if r == "whole" then Dev.WholeApi() return end
+        local e = Dev.RunDump(r ~= "" and r or "all")
         if e then Dev.Say(_fmt("%s: %d lines saved. /reload to write them to disk.", e.label, #e.lines)) end
     elseif cmd == "find" and rest ~= "" then
         Dev.Find(rest)

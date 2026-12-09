@@ -9,6 +9,7 @@
 Dev.lua
 Recorder.lua
 Dumps.lua
+WholeApi.lua
 Checks.lua
 Checks2.lua
 Fights.lua

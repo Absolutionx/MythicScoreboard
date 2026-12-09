@@ -145,7 +145,21 @@ function Pages.Dumps(side)
     Place(side, PoolButton(side, "dall", "Everything", function()
         local e = Dev.RunDump("all")
         if e then Show(DumpText(e), e.label); Pages.Refresh() end
-    end), 24, 12)
+    end), 24, 6)
+    Place(side, PoolButton(side, "dwhole", "Whole API (every function)", function()
+        Show("Writing out the whole API, a part a frame...", "Whole API")
+        Dev.WholeApi()
+    end), 24, 4)
+    local whole = Dev.Loaded() and Dev.DB().whole or {}
+    for _, flavor in ipairs({ "forever", "retail" }) do
+        local e = whole[flavor]
+        if e then
+            Place(side, PoolButton(side, "w" .. flavor, _fmt("  see %s's (%s)", flavor, (e.date or ""):sub(6, 10)), function()
+                Show(DumpText(e), "Whole API: " .. flavor)
+            end), 24, 4)
+        end
+    end
+    side.y = side.y - 8
     Heading(side, "Find a name in the game's data")
     side.find = side.find or Input(side, LEFT_W - 24, "Hyjal, Barrow, a boss...")
     side.find:SetScript("OnEnterPressed", function(self)
@@ -197,6 +211,14 @@ local function SearchAll(words)
             if l:lower():find(want, 1, true) then
                 n = n + 1
                 if n <= 1000 then hits[#hits + 1] = _fmt("[%s %s, line %d]  %s", e.label or e.kind, e.date or "", li, l) end
+            end
+        end
+    end
+    for flavor, e in pairs(db.whole or {}) do
+        for li, l in ipairs(e.lines or {}) do
+            if l:lower():find(want, 1, true) then
+                n = n + 1
+                if n <= 1000 then hits[#hits + 1] = _fmt("[whole API, %s, line %d]  %s", flavor, li, l) end
             end
         end
     end
@@ -362,6 +384,10 @@ function Dev.OnChanged(what)
         pending = true
         C_Timer.After(0.5, function() pending = false; if frame:IsShown() and frame.page == "Recorder" then Show(LogText(), "Recorder") end end)
     end
+end
+
+function Dev.OnWholeDone(e)
+    if frame and frame:IsShown() then Show(DumpText(e), "Whole API"); if frame.page == "Dumps" then Pages.Refresh() end end
 end
 
 function Dev.OnFindDone(e)
