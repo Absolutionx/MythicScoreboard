@@ -51,11 +51,13 @@ local function Button(parent, label, w, h)
     b.line = Line(b, P.line)
     b.t = Text(b, 12, P.ivory, "LEFT"); b.t:SetPoint("LEFT", 9, 0); b.t:SetPoint("RIGHT", -6, 0)
     b.t:SetText(label or "")
-    b:SetScript("OnEnter", function(self) self.bg:SetColorTexture(0.2, 0.16, 0.11, 1) end)
-    b:SetScript("OnLeave", function(self) self.bg:SetColorTexture(self.lit and 0.26 or 0.13, self.lit and 0.19 or 0.11, self.lit and 0.11 or 0.09, 1) end)
+    -- (hovered or picked: a bronze border, as in the main add-on; the box itself stays as it is)
+    local function Edge(c) for _, t in ipairs(b.line) do t:SetColorTexture(c[1], c[2], c[3], 1) end end
+    b:SetScript("OnEnter", function() Edge(P.bronze) end)
+    b:SetScript("OnLeave", function(self) Edge(self.lit and P.bronze or P.line) end)
     function b.Lit(on)
         b.lit = on
-        b.bg:SetColorTexture(on and 0.26 or 0.13, on and 0.19 or 0.11, on and 0.11 or 0.09, 1)
+        Edge(on and P.bronze or P.line)
         b.t:SetTextColor((on and P.bronzeHi or P.ivory)[1], (on and P.bronzeHi or P.ivory)[2], (on and P.bronzeHi or P.ivory)[3])
     end
     return b
