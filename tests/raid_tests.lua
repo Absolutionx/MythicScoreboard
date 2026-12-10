@@ -345,8 +345,21 @@ for _, pl in ipairs(fw.run.players) do part = part + pl.damage end
 check("fight: numbers for that fight only", part > 0 and part < whole / 3, part .. " of " .. whole)
 check("fight: only its loot", fw and #fw.run.loot == 2, fw and #fw.run.loot)
 check("fight: the boss lit up", UI.RaidDemo("10").pulls[1].medallion ~= nil and fw.run.pulls[1].medallion.halo ~= nil)
-fw.wholeButton:GetScript("OnClick")(fw.wholeButton)
+-- The fights list (the button saying which shows): "Whole raid" goes back.
+check("fights list: the button names the fight showing", fw.fightsButton and fw.fightsButton.label._text:find("Chillhowl", 1, true) ~= nil,
+    fw.fightsButton and fw.fightsButton.label._text)
+fw.fightsButton:GetScript("OnClick")(fw.fightsButton)
+check("fights list: the whole raid, then each pull", fw.fights and fw.fights._shown and #fw.fights.rows == 1 + #UI.RaidDemo("10").pulls,
+    fw.fights and #fw.fights.rows)
+fw.fights.rows[1]:GetScript("OnClick")(fw.fights.rows[1])
 check("fight: 'Whole raid' goes back", bw._shown and not fw._shown and bw.selected == bw.tabs[2])
+-- From the whole raid: a pull picked from the list.
+bw.fightsButton:GetScript("OnClick")(bw.fightsButton)
+bw.fights.rows[3]:GetScript("OnClick")(bw.fights.rows[3])
+check("fights list: a pull picked shows it alone", UI.RaidWindows["barrow#2"] and UI.RaidWindows["barrow#2"]._shown and not bw._shown)
+UI.RaidWindows["barrow#2"].fightsButton:GetScript("OnClick")(UI.RaidWindows["barrow#2"].fightsButton)
+UI.RaidWindows["barrow#2"].fights.rows[1]:GetScript("OnClick")(UI.RaidWindows["barrow#2"].fights.rows[1])
+check("and back", bw._shown)
 local wipeHit = bw.pullHits[2]
 wipeHit:GetScript("OnMouseUp")(wipeHit)
 local ww = UI.RaidWindows["barrow#2"]

@@ -1724,12 +1724,79 @@ UI.AddRaidSwitch = function(f)
     h:SetPoint("RIGHT", b, "LEFT", -8, 0)
     h:SetFrameLevel(f:GetFrameLevel() + 10)
     f.historyButton = h
-    if f.run.focus then
-        local back = SwitchButton(f, L["Whole raid"], L["Back to the whole raid"], function() UI.RaidFocus(f.run, nil) end)
-        back:SetPoint("RIGHT", h, "LEFT", -8, 0)
-        back:SetFrameLevel(f:GetFrameLevel() + 10)
-        f.wholeButton = back
+    -- Which fight: the whole raid, or one pull on its own, picked from a
+    -- list (the same as clicking a fight on the timeline). The button says
+    -- which is showing.
+    local base = f.run.base or f.run
+    if #(base.pulls or {}) > 0 then
+        local shown = f.run.focus and base.pulls[f.run.focus]
+        local label = shown and (_fmt(L["Pull %d"], shown.pull or f.run.focus) .. ": " .. (shown.name or "?")) or L["Whole raid"]
+        local fb = SwitchButton(f, label, L["Show one fight, or the whole raid"], function()
+            f.fights = f.fights or UI._BuildFights(f, f.fightsButton)
+            f.fights:SetShown(not f.fights:IsShown())
+        end)
+        fb:SetWidth(fb:GetWidth() + 14)
+        fb.label:ClearAllPoints(); fb.label:SetPoint("CENTER", -7, 0)
+        if shown then fb.label:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end
+        local ch = Art(fb, "Chevron", "OVERLAY", 0)
+        ch:SetSize(10, 10); ch:SetPoint("LEFT", fb.label, "RIGHT", 6, 0)
+        ch:SetVertexColor(P.ash[1], P.ash[2], P.ash[3], 1)
+        fb:SetPoint("RIGHT", h, "LEFT", -8, 0)
+        fb:SetFrameLevel(f:GetFrameLevel() + 10)
+        f.fightsButton = fb
+        f.wholeButton = shown and fb or nil       -- (for tests: the way back)
     end
+end
+
+-- The list of fights: the whole raid, then each pull (its boss, kill or
+-- wipe, how long), the one showing marked.
+function UI._BuildFights(f, anchor)
+    local base = f.run.base or f.run
+    local d = CreateFrame("Frame", nil, f)
+    d:SetFrameStrata("DIALOG")
+    d:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
+    UI.BuildChrome(d, 20)
+    d:EnableMouse(true)
+    local w = 330
+    local items = { { label = L["Whole raid"] } }
+    for i, p in ipairs(base.pulls) do items[#items + 1] = { pull = p, idx = i } end
+    d.rows = {}
+    for i, it in ipairs(items) do
+        local row = Btn(d)
+        row:SetSize(w - 8, HIST_ROW); row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * HIST_ROW)
+        local hov = Solid(row, "BACKGROUND", 1, P.bronze[1], P.bronze[2], P.bronze[3], 0.14); hov:SetAllPoints()
+        local mark = Solid(row, "ARTWORK", 0, P.bronze[1], P.bronze[2], P.bronze[3], 1)
+        mark:SetPoint("TOPLEFT"); mark:SetPoint("BOTTOMLEFT"); mark:SetWidth(2)
+        local name = Text(row, "medium", 13, P.ivory); name:SetPoint("LEFT", 12, 0)
+        local p = it.pull
+        if p then
+            name:SetText(_fmt(L["Pull %d"], p.pull or it.idx) .. ": " .. (p.name or "?"))
+            local res = Text(row, "medium", 13, p.kill and P.verd or P.bloodHi, "RIGHT")
+            res:SetPoint("RIGHT", row, "RIGHT", -64, 0); res:SetText(p.kill and L["Kill"] or L["Wipe"])
+            local len = Text(row, "medium", 13, P.ash, "RIGHT"); len:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+            len:SetText((p.s and p.e) and Clock(p.e - p.s) or "")
+        else
+            name:SetText(it.label)
+        end
+        local sel = (p and f.run.focus == it.idx) or (not p and not f.run.focus)
+        hov:SetShown(sel); mark:SetShown(sel)
+        row:SetScript("OnEnter", function() hov:Show() end)
+        row:SetScript("OnLeave", function() if not sel then hov:Hide() end end)
+        row:SetScript("OnClick", function()
+            d:Hide()
+            if sel then return end
+            if p then UI.RaidFocus(base, p) else UI.RaidFocus(f.run, nil) end
+        end)
+        d.rows[i] = row
+    end
+    d:SetSize(w, #items * HIST_ROW + 8)
+    d:SetScript("OnEvent", function(self, event)
+        if event == "GLOBAL_MOUSE_DOWN" and not self:IsMouseOver() and not anchor:IsMouseOver() then self:Hide() end
+    end)
+    d:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+    d:SetScript("OnShow", function() pcall(d.RegisterEvent, d, "GLOBAL_MOUSE_DOWN") end)
+    d:Hide()
+    return d
 end
 
 local function AddDungeonSwitch()
