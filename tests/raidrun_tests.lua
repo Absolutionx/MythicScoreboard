@@ -26,13 +26,17 @@ M.Fire("ADDON_LOADED", "MythicScoreboard"); M.RunTimers(2)
 
 -- The damage meter: each player's damage (and heals) as the game has it.
 local GUID = { Jay = "Player-1-AAA", Akasha = "Player-1-BBB", Girthy = "Player-1-CCC", Skip = "Player-1-DDD", Hizazi = "Player-1-EEE" }
-local meterDur = 100
-local function Meter(dmg, heal, dur)
-    meterDur = dur or meterDur
+-- (ct: the meter's time in combat, which its per second figures are over;
+-- the session's duration is its time since it started, all the walking too)
+local meterCt = 100
+local function Meter(dmg, heal, ct)
+    meterCt = ct or meterCt
     local function S(t)
         local list = {}
-        for n, v in pairs(t) do list[#list + 1] = { name = n, sourceGUID = GUID[n], totalAmount = v } end
-        return { duration = meterDur, combatSources = list }
+        for n, v in pairs(t) do
+            list[#list + 1] = { name = n, sourceGUID = GUID[n], totalAmount = v, amountPerSecond = v / meterCt }
+        end
+        return { duration = 100, combatSources = list }
     end
     M.meter[0], M.meter[2] = S(dmg), S(heal or {})
 end
@@ -63,7 +67,7 @@ check("new numbers: the view drawn again with them (no /reload)", UI.RaidView(ru
 -- Rates over the time in combat (the meter's), not the whole night.
 Meter({ Jay = 6000, Akasha = 4000 }, { Skip = 9000 }, 130)
 wait(60)
-check("time in combat: the meter's 30 s, not the minute walked", run.combat == 30, run.combat)
+check("time in combat: the meter's 30 s, not the minute walked", run.inCombat == 30, run.inCombat)
 local vc = UI.RaidView(run)
 check("the view carries it", vc.combat == 30)
 check("then the raid's own", P("Jay").damage == 5000 and P("Akasha").damage == 2000 and P("Skip").healing == 9000, P("Jay").damage)
@@ -293,8 +297,9 @@ M.instance = { "Onyxia's Lair", "raid", 14, 249 }
 local n0 = #MS:RaidRuns()
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("cleared, a /reload inside: the same run", MS:CurrentRaid() == ony and #MS:RaidRuns() == n0)
--- Retail: her health and her yells' words hidden. Her three yells counted:
--- the pull, phase 2, phase 3.
+-- Her health and her yells' words hidden (Forever): yells counted for the
+-- pull and phase 2 only; in the air she yells again and again, so more
+-- yells don't make phase 3.
 local S = { __secret = true }
 rawset(_G, "UnitHealth", function(u) if u == "boss1" then return S end return 100 end)
 M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
@@ -303,8 +308,14 @@ M.Fire("CHAT_MSG_MONSTER_YELL", S, S); wait(1)
 check("hidden yell 1 (the pull): phase 1", yp.phase == 1)
 wait(10); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
 check("hidden yell 2: phase 2", yp.phase == 2 and yp.phaseAt[2] ~= nil)
-wait(10); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
-check("hidden yell 3: phase 3", yp.phase == 3)
+wait(10); M.Fire("CHAT_MSG_MONSTER_YELL", S, S); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
+check("more hidden yells in the air: still phase 2", yp.phase == 2)
+M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
+-- Deep Breath (an emote, only in the air): phase 2 even with no yell counted.
+M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
+local ep = ony.pulls[#ony.pulls]
+wait(5); M.Fire("CHAT_MSG_MONSTER_EMOTE", S, S)
+check("her emote: phase 2", ep.phase == 2)
 M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
 rawset(_G, "UnitHealth", function(u) if u == "boss1" then return hp end return uh0 and uh0(u) or 100 end)
 -- A player with more than three items: the rest on hovering "+N".

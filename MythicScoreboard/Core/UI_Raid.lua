@@ -666,11 +666,36 @@ local function BuildPulls(f, r)
     -- Who died, under the minutes: their class icon at the moment, close ones
     -- side by side (never on top of each other), with how many when there
     -- are more than three.
+    -- Laid out to stay inside the window: pushed right where they'd touch,
+    -- then back left from its end where that ran past it, and close ones
+    -- merged where even that doesn't fit.
     f.deathMarks = {}
-    local lastD = -1e9
-    for _, dm in ipairs(DeathMarks(r)) do
-        local STEP = 20
-        local cx = _max(X(dm.first), lastD + 4 + 10)
+    local STEP, GAP = 20, 4
+    local function Width(n) local sh = _min(3, n); return (sh - 1) * STEP + 20 + (n > sh and 18 or 0) end
+    local marks = DeathMarks(r)
+    local function Fits()
+        local w = 0
+        for _, m in ipairs(marks) do w = w + Width(#m.list) + GAP end
+        return w - GAP <= span
+    end
+    while #marks > 1 and not Fits() do
+        local bi, bd = 1, 1e18
+        for i = 1, #marks - 1 do
+            local d = marks[i + 1].first - marks[i].last
+            if d < bd then bi, bd = i, d end
+        end
+        local a, b = marks[bi], table.remove(marks, bi + 1)
+        for _, e in ipairs(b.list) do a.list[#a.list + 1] = e end
+        a.last = b.last
+    end
+    local lefts, lastR = {}, -1e9
+    for i, m in ipairs(marks) do lefts[i] = _max(X(m.first) - 10, lastR + GAP); lastR = lefts[i] + Width(#m.list) end
+    local limit = endX
+    for i = #marks, 1, -1 do
+        lefts[i] = _min(lefts[i], limit - Width(#marks[i].list)); limit = lefts[i] - GAP
+    end
+    for di, dm in ipairs(marks) do
+        local cx = lefts[di] + 10
         local shown = _min(3, #dm.list)
         for i = 1, shown do
             local e = dm.list[i]
@@ -697,7 +722,6 @@ local function BuildPulls(f, r)
             n:SetPoint("LEFT", f, "TOPLEFT", right + 2, DEATH_Y); n:SetText("+" .. (#dm.list - shown))
             right = right + 18
         end
-        lastD = right
         local hit = CreateFrame("Frame", nil, f)
         hit:SetSize(right - cx + 12, 22); hit:SetPoint("LEFT", f, "TOPLEFT", cx - 10, DEATH_Y)
         hit:SetFrameLevel(f:GetFrameLevel() + 6)

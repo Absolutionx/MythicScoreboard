@@ -280,21 +280,34 @@ local function ReadMeter(run)
             for _, f in ipairs(FIELDS) do p.base[f] = p[f] or 0 end
         end
     end
-    -- Time in combat this raid (run.combat), as the meter counts it: the
+    -- Time in combat this raid (run.inCombat; run.combat, counted wrongly
+    -- from the session's duration by a test build, is left alone), as the meter counts it: the
     -- rates are over it, as the game's own meter has them, not over the
-    -- whole night with its walking and waiting. Counted from the meter's own
-    -- time at the first reading (and again after a /reload, or the meter
+    -- whole night with its walking and waiting. The session's duration is
+    -- the time since the meter started, so the meter's time in combat is
+    -- read from its own rates instead: anyone's total over their per second
+    -- (the same time for everyone in the session). Counted from what it was
+    -- at the first reading (and again after a /reload, or the meter
     -- starting over), on top of what was counted before.
-    if run._durBase == nil or run._rebase or over then
-        run._combatBase, run._durBase = run.combat or 0, (over and 0) or dur
-        -- (a raid kept from before this was counted: the meter's time is all
-        -- of it if it's no longer than the raid itself, the meter started
-        -- with the raid)
-        if run.combat == nil and not over and run.startedAt and dur <= time() - run.startedAt then run._durBase = 0 end
+    local ct
+    local best = 0
+    for _, src in ipairs(s.damage and s.damage.combatSources or {}) do
+        local amt, aps = Num(src.totalAmount) or 0, Num(src.amountPerSecond) or 0
+        if aps > 0 and amt > best then best, ct = amt, amt / aps end
     end
-    local combat = (run._combatBase or 0) + _max(0, dur - run._durBase)
-    local changed = combat ~= run.combat
-    run.combat = combat
+    local changed = false
+    if ct then
+        if run._ctBase == nil or run._rebase or over then
+            run._combatBase, run._ctBase = run.inCombat or 0, (over and 0) or ct
+            -- (a raid kept from before this was counted: the meter's time is
+            -- all of it if it's no longer than the raid itself, the meter
+            -- started with the raid)
+            if run.inCombat == nil and not over and run.startedAt and ct <= time() - run.startedAt then run._ctBase = 0 end
+        end
+        local combat = (run._combatBase or 0) + _max(0, ct - run._ctBase)
+        changed = combat ~= run.inCombat
+        run.inCombat = combat
+    end
     run._meterDur = dur
     for _, p in ipairs(run.players) do
         local t = totals[p] or {}
@@ -623,6 +636,13 @@ MS:On("CHAT_MSG_MONSTER_YELL", function(_, text)
     if not order then return end
     fight.yells = (fight.yells or 0) + 1
     if order[fight.yells] then ToPhase(current, order[fight.yells]) end
+end)
+-- A boss's emote that comes only in one phase (Onyxia's Deep Breath, in the
+-- air): that phase at least, its words hidden or not.
+MS:On("CHAT_MSG_MONSTER_EMOTE", function()
+    if not (current and fight) then return end
+    local def = RAIDS[current.raid]
+    if def and def.phaseByEmote then ToPhase(current, def.phaseByEmote) end
 end)
 MS:On("CHAT_MSG_LOOT", function(_, text)
     if not current or not MS._ParseLootMessage then return end
