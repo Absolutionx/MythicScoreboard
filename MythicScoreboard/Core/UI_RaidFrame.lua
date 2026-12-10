@@ -263,8 +263,9 @@ local function SectionTitle(f, y, text, right)
 end
 
 
-local Fill, Draw
 local function Build(r)
+    cur = r
+    local fr = r.frame
     local f = CreateFrame("Frame", "MythicScoreboardRaidRun" .. r.size, UIParent)
     f:SetWidth(W)
     f:SetFrameStrata("HIGH")
@@ -279,21 +280,7 @@ local function Build(r)
         if l and t and es then MS:SetSetting("raidFramePos", { _floor(l * es + 0.5), _floor(t * es + 0.5) }) end
     end)
     UI.BuildChrome(f, 50)
-    f:Hide()
-    UI.ReadyInPlace(f)
-    Fill(f, r)
-    return f
-end
 
--- What's on it, drawn again in place as the raid goes on (UI_Raid.lua: the
--- game never frees what's made, so what the last drawing made is used again).
-function Fill(f, r)
-    UI.DrawInPlace(f, function() Draw(f, r) end)
-end
-
-function Draw(f, r)
-    cur = r
-    local fr = r.frame
     local y = Header(f, r)
     if fr.mode == "fight" then y = FightPanel(f, y, r)
     elseif fr.mode == "rest" then y = RestPanel(f, y, r)
@@ -347,6 +334,8 @@ function Draw(f, r)
         -- (a real fight: the boss's health as it goes)
         if f.phaseTimer then f.phaseTimer:SetText(Clock(f.fightBase - f.phaseDone + s)) end
     end)
+    f:Hide()
+    return f
 end
 
 -- Beside the raid scoreboard (its top right), above it, unless dragged away.
@@ -357,14 +346,9 @@ function UI.ShowRaidFrame(r, window)
     -- (a real raid's frame is built again with more to show: in the same place)
     local had, keep = frames[r.key], nil
     if had and had.rev ~= r.rev then
-        -- (drawn again in place, where it is)
-        local ok, err = pcall(Fill, had, r)
-        if ok then had.rev = r.rev
-        else
-            MS:ReportError("Raid", err)
-            if had:GetPoint() then keep = { moved = moved[had], point = { had:GetPoint() } } end
-            had:Hide(); frames[r.key] = nil
-        end
+        if had:GetPoint() then keep = { had:GetPoint() } end
+        keep = keep and { moved = moved[had], point = keep }
+        had:Hide(); frames[r.key] = nil
     end
     if not frames[r.key] then
         local ok, f = pcall(Build, r)
