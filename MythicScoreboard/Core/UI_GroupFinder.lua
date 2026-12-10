@@ -375,9 +375,19 @@ local function Paint(c, g, open)
     local big = (g.size or 5) > MEMBERS and not g.solo
     for i = 1, MEMBERS do
         c.slots[i]:ClearAllPoints()
-        -- (a bigger group's counts and "17/20" take more room: started
-        -- further left, so they end clear of the Sign up button)
-        c.slots[i]:SetPoint("TOPLEFT", LIST_W - 214 - (big and 34 or 0) + (i - 1) * (big and 30 or 21), -17)
+        c.slots[i]:SetPoint("TOPLEFT", LIST_W - 214 + (i - 1) * 21, -17)
+    end
+    -- (a bigger group: laid out from the right, "17/20" a little way before
+    -- the Sign up button and each role and count before it, whatever the
+    -- numbers' widths)
+    if big then
+        c.of:ClearAllPoints(); c.of:SetPoint("RIGHT", c.signUp, "LEFT", -10, 0)
+        local right = c.of
+        for i = 3, 1, -1 do
+            c.counts[i]:ClearAllPoints(); c.counts[i]:SetPoint("RIGHT", right, "LEFT", -8, 0)
+            c.slots[i]:ClearAllPoints(); c.slots[i]:SetPoint("RIGHT", c.counts[i], "LEFT", -2, 0)
+            right = c.slots[i]
+        end
     end
     for i = 1, 3 do c.counts[i]:SetShown(big) end
     c.of:SetShown(big)
