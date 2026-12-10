@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.25.0
+
+### WoW Forever
+- **The new raids, read in game:** Hyjal Summit and The Barrow Deeps are recognised when you zone in, and all thirteen of Hyjal's bosses are known, so every pull is recorded.
+- **Raid entrances on the map:**
+  - Hyjal Summit's entrance on Mount Hyjal.
+  - The Barrow Deeps' three entrances:
+    - On Mount Hyjal.
+    - In Winterspring, marked at the cave's mouth and noted as in a cave.
+    - Inside Blackmaw Hold, shown with that dungeon's marker.
+- **Map search finds each entrance.** A raid with several doors lists each one with its zone on a line under the name, nearest first. Add the zone to pick one: "barrow winter" finds the Winterspring cave.
+- **Onyxia and the Drakefire Amulet.** Listed for Onyxia, the Requests page shows whether each player who wants in carries the amulet:
+  - Players with the addon answer by themselves.
+  - For anyone else, **Ask about the Drakefire Amulet** whispers them for you. Their reply shows in the row as they wrote it, and a yes (or the amulet linked) is read for you.
+  - A player who has it is edged in bronze, and Invite brightens.
+  - Signing up for Onyxia without the amulet yourself, you're told you can't enter without it.
+- **Requests show the whole name** (surname too), in slightly bigger text.
+- **Group finder:**
+  - Leaders' names in their class colour, a size up, with a bigger class icon. Players on their own are named too.
+  - Play styles are colour-coded, and shown even when the game doesn't name one.
+  - **Stratholme's two doors:** Main Gate is Stratholme: Living, Service Gate is Stratholme: Undead, each with its own bosses and record. Search knows the short names players use (strat ud, live, brd, ubrs...).
+  - Full groups, and groups without room for yours, are no longer shown. **At my limit** stays.
+  - In a group you don't lead, **List a group** says only the leader can list. Your leader's listing shows as your group's.
+  - **Raids** in the categories lists each raid to pick from, as dungeons do.
+  - A raid group's counts (17/20 and roles) sit clear of the Sign up button.
+- **Raid window:**
+  - The time is right straight after you leave a raid.
+  - Your row's bronze highlight lines up with the icons and your name.
+
 ## 2.24.0
 
 ### WoW Forever
