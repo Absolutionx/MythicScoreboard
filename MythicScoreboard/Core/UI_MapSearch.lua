@@ -14,6 +14,7 @@ local Art, Box, Btn, P, Solid, Text, Tint = UI.Art, UI.Box, UI.Btn, UI.P, UI.Sol
 
 
 local BOX_W, BOX_H, ROW_H, ROWS = 230, 24, 22, 8
+local ROW2_H = 34                       -- (a row with which entrance under the name)
 local box, list, rows, results, sel = nil, nil, {}, {}, 1
 local pulse
 
@@ -131,12 +132,25 @@ end
 
 -- ── The list under the box ─────────────────────────────────────────────────
 local function Paint()
+    local y = 4
     for i, row in ipairs(rows) do
         local hit = results[i]
         if hit then
             row.hit = hit
-            -- (a raid with more than one entrance: which one, after its name)
-            row.name:SetText(hit.where and (hit.name .. "  |cff9e9485" .. hit.where .. "|r") or hit.name)
+            -- (a raid with more than one entrance: which one, on a line of
+            -- its own under the name, so neither is cut short)
+            local two = hit.where ~= nil
+            local h = two and ROW2_H or ROW_H
+            row:SetHeight(h)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 4, -y); row:SetPoint("TOPRIGHT", -4, -y)
+            y = y + h
+            row.name:SetText(hit.name)
+            row.name:ClearAllPoints()
+            row.name:SetPoint("LEFT", 8, two and 7 or 0)
+            row.name:SetPoint("RIGHT", row.kind, "LEFT", -8, two and 7 or 0)
+            row.where:SetText(hit.where or "")
+            row.where:SetShown(two)
             if hit.kind == "dungeon" then
                 row.kind:SetText(hit.lo and string.format(L["Levels %d-%d"], hit.lo, hit.hi)
                     or hit.size and string.format(L["%d players"], hit.size) or "")
@@ -153,7 +167,7 @@ local function Paint()
     local n = #results
     local text = box:GetText() or ""
     list.empty:SetShown(n == 0)
-    local h = (n > 0 and n or 1) * ROW_H + 8 + list.hint:GetStringHeight() + 10
+    local h = (n > 0 and (y - 4) or ROW_H) + 8 + list.hint:GetStringHeight() + 10
     list:SetHeight(h)
     list:SetShown(text ~= "")
 end
@@ -200,6 +214,11 @@ local function MakeRow(i)
     r.name:SetPoint("LEFT", 8, 0)
     r.name:SetPoint("RIGHT", r.kind, "LEFT", -8, 0)
     r.name:SetWordWrap(false)
+    r.where = Text(r, "regular", 11, P.ash, "LEFT")
+    r.where:SetPoint("LEFT", 8, -7)
+    r.where:SetPoint("RIGHT", r.kind, "LEFT", -8, -7)
+    r.where:SetWordWrap(false)
+    r.where:Hide()
     r:SetScript("OnEnter", function() sel = i; Paint() end)
     r:RegisterForClicks("LeftButtonUp")
     r:SetScript("OnClick", function(self) Choose(self.hit, false) end)
