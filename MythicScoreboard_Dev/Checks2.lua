@@ -79,7 +79,7 @@ Check("Game vs data", "every dungeon the add-on knows is in the group finder", f
         end
     end
     if #missing == 0 then return "pass", n .. " dungeons, each with a group finder entry" end
-    return "warn", #missing .. " with no entry: " .. List(missing)
+    return "warn", #missing .. " with no entry: " .. List(missing) .. " (the game lists only your faction's: a Horde character sees no Stockade)"
 end)
 
 local function MapsOK(list, label)
@@ -125,7 +125,8 @@ Check("Game vs data", "instance IDs name the right zones", function()
         local ok, z = pcall(Z, id)
         z = ok and z or nil
         if type(z) ~= "string" or Dev.IsSecret(z) then bad[#bad + 1] = _fmt("#%d %s: nothing", id, name)
-        elseif z ~= name and not z:find(name, 1, true) and not name:find(z, 1, true) then
+        elseif z ~= name and not z:find(name, 1, true) and not name:find(z, 1, true)
+            and (D.INSTANCE_ALIASES or {})[z] ~= name then
             bad[#bad + 1] = _fmt("#%d %s: the game says %s", id, name, z)
         end
     end
@@ -140,9 +141,11 @@ local cl = CreateFrame("Frame")
 local cleuOK = pcall(cl.RegisterEvent, cl, "COMBAT_LOG_EVENT_UNFILTERED")
 cl:SetScript("OnEvent", function() seenCLEU = seenCLEU + 1 end)
 
-Check("Combat", "the combat log", function()
-    if not cleuOK then return "fail", "add-ons can't listen to COMBAT_LOG_EVENT_UNFILTERED here" end
-    if not G("CombatLogGetCurrentEventInfo") then return "fail", "no CombatLogGetCurrentEventInfo" end
+-- (the add-on doesn't use it: it reads the game's damage meter. Said for
+-- what it's worth, never a failure.)
+Check("Combat", "the combat log (not used by the add-on)", function()
+    if not cleuOK then return "skip", "add-ons can't listen to COMBAT_LOG_EVENT_UNFILTERED here" end
+    if not G("CombatLogGetCurrentEventInfo") then return "skip", "no CombatLogGetCurrentEventInfo on this client" end
     if seenCLEU == 0 then return "warn", "listening, nothing heard yet (fight something)" end
     return "pass", seenCLEU .. " events heard since login"
 end)

@@ -5,8 +5,8 @@
 local Dev = _G.MythicScoreboardDev
 
 Dev.REFERENCE = {
-{ "Secret values (retail)", [[
-Retail 12.x keeps some values from add-ons: a "secret" can't be compared, added, joined to a string, used as a table key, or passed to most functions. issecretvalue(v) says whether a value is one; WoW Forever has no issecretvalue, and nothing is secret there.
+{ "Secret values", [[
+The game keeps some values from add-ons: a "secret" can't be compared, added, joined to a string, used as a table key, or passed to most functions. issecretvalue(v) says whether a value is one. Retail 12.x has them, and so does WoW Forever (1.60.1): there, even your own health read as secret out of a fight.
 Secret in an encounter: a boss's health (UnitHealth / UnitHealthMax on boss units), and the words of a boss's yell (CHAT_MSG_MONSTER_YELL text). Check others with the Game API dump, which tests a few in place.
 How the add-on reads them: MS.IsSecret(v), MS.Readable(v) (nil for a secret or anything not a plain string or number) and MS.ReadableNumber(v). A secret is never stored or compared: it's read as "not known".
 Where a yell's words are hidden, Onyxia's phases are counted by yells instead (phaseByYellCount: the pull, then phase 2, then phase 3). Damage and healing come from the game's damage meter (C_DamageMeter).]] },
@@ -53,10 +53,11 @@ Names come as "Name-Realm" for other realms.
 Chat: SendChatMessage (or C_ChatInfo.SendChatMessage on newer clients). A boss's words: CHAT_MSG_MONSTER_YELL / _EMOTE / _SAY and CHAT_MSG_RAID_BOSS_EMOTE.]] },
 
 { "WoW Forever and retail differ", [[
-Secret values: retail yes; Forever none.
+Secret values: both (Forever 1.60.1 too, even your own health at times).
 Damage meter: read from the game's C_DamageMeter (the Game API dump says whether a client has it).
 Group finder: Forever (C_LFGList, the add-on's own window); retail not used.
 Mythic+ (C_ChallengeMode, C_MythicPlus): retail.
+Combat log: no CombatLogGetCurrentEventInfo on Forever 1.60.1; the add-on doesn't use the combat log on either client.
 Raids: Forever (Onyxia, Barrow Deeps, Hyjal Summit), tested on retail's Onyxia too.
 Map search and directions: Forever.
 TOC interface numbers: retail 120105, Forever 16001.]] },
