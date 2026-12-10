@@ -110,6 +110,8 @@ local function Clear(side)
 end
 local function Place(side, w, h, gap)
     side.kids[#side.kids + 1] = w
+    -- (past the bottom of the window: left off, so the list never spills out)
+    if side.y - (h or 24) < -(H - HDR - 10) then w:Hide() return end
     w:ClearAllPoints()
     w:SetPoint("TOPLEFT", side, "TOPLEFT", 12, side.y)
     w:Show()
@@ -120,6 +122,7 @@ local function Heading(side, text)
     fs:SetText(text)
     side.kids[#side.kids + 1] = fs
     side.headsUsed[#side.headsUsed + 1] = fs
+    if side.y - 18 < -(H - HDR - 10) then fs:Hide() return end
     fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", side, "TOPLEFT", 14, side.y - 4); fs:Show()
     side.y = side.y - 22
 end
