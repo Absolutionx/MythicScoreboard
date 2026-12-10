@@ -24,6 +24,7 @@
   - Full groups, and groups without room for yours, are no longer shown. **At my limit** stays.
   - In a group you don't lead, **List a group** says only the leader can list. Your leader's listing shows as your group's.
   - **Raids** in the categories lists each raid to pick from, as dungeons do.
+  - The search box says it searches raids too.
   - A raid group's counts (17/20 and roles) sit clear of the Sign up button.
 - **Raid window:**
   - The time is right straight after you leave a raid.
