@@ -540,6 +540,23 @@ do
     check("in-run frame drawn again in place: still all there", f3 and f3.clock ~= nil and f3:IsShown())
     UI.HideRaidFrame()
 end
+-- Never a game global written (it marks everything the game then does with
+-- it as the add-on's: its nameplates failing on hidden numbers).
+do
+    local bad = {}
+    for _, file in ipairs({ "UI_RaidFrame", "UI_Raid", "UI_Theme", "UI_RaidLive", "RaidRun" }) do
+        local fh = io.open(arg[1] .. "/Core/" .. file .. ".lua")
+        if fh then
+            local src = fh:read("*a"); fh:close()
+            for line in src:gmatch("[^\n]+") do
+                if not line:match("^%s*%-%-") and (line:match("_G%.%u%w*%s*=[^=]") or line:match("_G%[\"%u%w*\"%]%s*=[^=]")) then
+                    bad[#bad + 1] = file .. ": " .. line
+                end
+            end
+        end
+    end
+    check("no game global written", #bad == 0, table.concat(bad, " | "))
+end
 check("no errors", not errorsPrinted(), errorsPrinted())
 
 io.stdout:write("raid_tests: ", passes, " passed, ", fails, " failed\n")

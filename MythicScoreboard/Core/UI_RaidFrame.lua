@@ -4,6 +4,18 @@ local P, Text, Solid, Outline, VGrad = UI.P, UI.Text, UI.Solid, UI.Outline, UI.V
 local moved = {}                         -- frames dragged away from their window
 local _fmt, _floor, _max = string.format, math.floor, math.max
 
+-- (frames made in this file: while the in-run frame is drawn again, taken
+-- from what the last drawing made, below. A name of this file's own: the
+-- game's CreateFrame is never replaced, as writing to a game global marks
+-- everything the game then does with it as an add-on's, its nameplates and
+-- health bars failing on hidden numbers.)
+local realCreateFrame = CreateFrame
+local building, PoolFrame
+local function CreateFrame(...)
+    if building then return PoolFrame(...) end
+    return realCreateFrame(...)
+end
+
 -- ── The in-run frame in a raid ─────────────────────────────────────────────
 -- What the in-run frame shows in a raid, for now with the sample raids
 -- (UI_RaidDemo.lua; opened with the raid scoreboard by /sb raid 10, 20, 40):
@@ -270,7 +282,7 @@ end
 -- the next drawing takes from what was given back before making anything
 -- new. (Its stone and bronze are made once.)
 local pools = {}                  -- kind -> what's free to use again
-local building                    -- the window being drawn, or nil
+-- (building: the frame being drawn, or nil; declared above)
 local made = setmetatable({}, { __mode = "k" })   -- (an object -> its keys when new)
 local mouseNew = setmetatable({}, { __mode = "k" })  -- (a frame -> whether it took the mouse when new)
 local SCRIPTS = { "OnEnter", "OnLeave", "OnClick", "OnMouseUp", "OnMouseDown", "OnUpdate", "OnShow", "OnHide",
@@ -342,9 +354,8 @@ function PoolMask(self, name, layer, template, sub)
     Note(t, "M")
     return t
 end
-local origCreateFrame
-local function PoolFrame(ftype, name, parent, template, id)
-    if not building or name then return origCreateFrame(ftype, name, parent, template, id) end
+function PoolFrame(ftype, name, parent, template, id)
+    if not building or name then return realCreateFrame(ftype, name, parent, template, id) end
     local kind = tostring(ftype) .. "|" .. tostring(template or "")
     local fr = Take(kind)
     if fr then
@@ -354,7 +365,7 @@ local function PoolFrame(ftype, name, parent, template, id)
         if parent.GetFrameLevel then Try(fr, "SetFrameLevel", parent:GetFrameLevel() + 1) end
         fr:Show()
     else
-        fr = origCreateFrame(ftype, nil, parent, template, id); made[fr] = Keys(fr)
+        fr = realCreateFrame(ftype, nil, parent, template, id); made[fr] = Keys(fr)
         -- (as new: a button takes the mouse, a plain frame doesn't)
         mouseNew[fr] = fr.IsMouseEnabled and fr:IsMouseEnabled() or false
     end
@@ -409,11 +420,10 @@ local function DrawInPlace(f, draw)
     for k in pairs(f) do if not f._base[k] then f[k] = nil end end
     f._drawn = {}
     building = f
-    origCreateFrame = CreateFrame
-    _G.CreateFrame = PoolFrame
+    UI.FrameMaker = PoolFrame                 -- (the shared helpers' frames too: UI_Theme.lua)
     Teach(f)
     local ok, err = pcall(draw)
-    _G.CreateFrame = origCreateFrame
+    UI.FrameMaker = nil
     building = nil
     f.CreateTexture, f.CreateFontString, f.CreateMaskTexture = nil, nil, nil
     if not ok then error(err, 0) end

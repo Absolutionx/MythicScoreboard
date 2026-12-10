@@ -135,21 +135,15 @@ Check("Game vs data", "instance IDs name the right zones", function()
 end)
 
 -- ── 2. Combat tracking ─────────────────────────────────────────────────────
--- Combat log events since login, counted (nothing else done with them).
-local seenCLEU = 0
-local cl = CreateFrame("Frame")
-local cleuOK = pcall(cl.RegisterEvent, cl, "COMBAT_LOG_EVENT_UNFILTERED")
--- (enough heard to say it works: no more listening, in a raid it's hundreds
--- a second)
-cl:SetScript("OnEvent", function(self)
-    seenCLEU = seenCLEU + 1
-    if seenCLEU >= 200 then self:UnregisterAllEvents() end
-end)
+-- The combat log isn't listened to: where add-ons may not (WoW Forever),
+-- asking is an error the game reports every time, pcall or not. (The
+-- add-on doesn't use it: it reads the game's damage meter.)
+local seenCLEU, cleuOK = 0, false
 
 -- (the add-on doesn't use it: it reads the game's damage meter. Said for
 -- what it's worth, never a failure.)
 Check("Combat", "the combat log (not used by the add-on)", function()
-    if not cleuOK then return "skip", "add-ons can't listen to COMBAT_LOG_EVENT_UNFILTERED here" end
+    if not cleuOK then return "skip", "not listened to (asking is forbidden to add-ons on WoW Forever; the add-on reads the damage meter)" end
     if not G("CombatLogGetCurrentEventInfo") then return "skip", "no CombatLogGetCurrentEventInfo on this client" end
     if seenCLEU == 0 then return "warn", "listening, nothing heard yet (fight something)" end
     return "pass", seenCLEU .. " events heard since login"

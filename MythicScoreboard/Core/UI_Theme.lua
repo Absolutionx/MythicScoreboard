@@ -368,8 +368,17 @@ local function Art(parent, file, layer, sub, tile)
     return t
 end
 
+-- (a frame from the helpers below: the in-run frame, while it's drawn again,
+-- hands out ones to use again, UI_RaidFrame.lua; the game's CreateFrame
+-- otherwise, never replaced)
+local function Make(...)
+    local m = UI.FrameMaker
+    if m then return m(...) end
+    return CreateFrame(...)
+end
+
 local function Btn(parent)
-    local b = CreateFrame("Button", nil, parent)
+    local b = Make("Button", nil, parent)
     b:EnableMouse(true)
     return b
 end
@@ -515,10 +524,10 @@ end
 -- ===========================================================================
 
 local function MakeScrollFrame(parent)
-    local sf = CreateFrame("ScrollFrame", nil, parent)
+    local sf = Make("ScrollFrame", nil, parent)
     sf:EnableMouseWheel(true)
 
-    local sb = CreateFrame("Slider", nil, sf)
+    local sb = Make("Slider", nil, sf)
     sb:SetPoint("TOPRIGHT",    sf, "TOPRIGHT",    -3, -2)
     sb:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", -3,  2)
     sb:SetWidth(4)
@@ -535,7 +544,7 @@ local function MakeScrollFrame(parent)
     sb:SetThumbTexture(thumb)
     sb:Hide()
 
-    local content = CreateFrame("Frame", nil, sf)
+    local content = Make("Frame", nil, sf)
     content:SetWidth(FRAME_W - 2)
     content:SetHeight(1)
     sf:SetScrollChild(content)
