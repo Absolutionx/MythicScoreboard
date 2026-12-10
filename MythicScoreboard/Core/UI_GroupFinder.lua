@@ -848,13 +848,15 @@ local function MakeRequestRow(parent, w)
     for _, t in ipairs(r.b1.glowEdge) do t:Hide() end
     r.b2 = Button(r, L["Message"]); r.b2:SetPoint("RIGHT", r.b1, "LEFT", -6, 0)
     -- (listed for a raid that needs an item: ask them, by their name)
-    r.ask = Button(r, ""); r.ask:SetHeight(20); r.ask:SetPoint("LEFT", r.tags, "RIGHT", 10, 0); r.ask:Hide()
+    r.ask = Button(r, ""); r.ask:Hide()
     r.who = Button(r, L["Who"]); r.who:SetPoint("RIGHT", r.b2, "LEFT", -6, 0); UI.whoButtons[r.who] = true
     r.black = Button(r, L["Blacklist"]); r.black:SetPoint("RIGHT", r.who, "LEFT", -6, 0)
     r.x = Box(Btn(r), true); r.x:SetSize(24, 24); r.x:SetPoint("RIGHT", r.black, "LEFT", -6, 0)
     -- (the whole box, centred both ways: the letter sits in the middle)
     local xt = Text(r.x, "semibold", 12, P.ash, "CENTER"); xt:SetAllPoints(); xt:SetText("x")
     if xt.SetJustifyV then xt:SetJustifyV("MIDDLE") end
+    -- (Ask about the amulet: first of the buttons, before the x)
+    r.ask:SetPoint("RIGHT", r.x, "LEFT", -6, 0)
     r.what:SetPoint("RIGHT", r.x, "LEFT", -8, 0)
     r.about:SetPoint("RIGHT", r.x, "LEFT", -8, 0)
     r:Hide()
@@ -896,7 +898,10 @@ local function About(q)
     return table.concat(parts, "  ·  ")
 end
 local function FillRequestRow(row, q)
-    row.name:SetText(Short(q.name))
+    -- (their whole name: on WoW Forever the part after the dash is their
+    -- surname, "Apollo-Dawnseeker" shown as "Apollo Dawnseeker")
+    local whole = (q.name or "?"):gsub("%-", " ", 1)
+    row.name:SetText(whole)
     local cls = (q.info and q.info.class) or (q.who and q.who.class)
     local cr, cg, cb = UI.ClassColor(cls or "UNKNOWN")
     if cls then row.name:SetTextColor(cr, cg, cb) else row.name:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end
@@ -920,6 +925,10 @@ local function FillRequestRow(row, q)
         row.ask.Label(_fmt(L["Ask about the %s"], item), nil)
         row.ask:SetScript("OnClick", function() MS:GroupRequestAskAttunement(q) end)
     end
+    -- (the lines about them end before whichever button comes first)
+    local edge = canAsk and row.ask or row.x
+    row.what:SetPoint("RIGHT", edge, "LEFT", -8, 0)
+    row.about:SetPoint("RIGHT", edge, "LEFT", -8, 0)
     local lit = q.att == "yes" and q.kind ~= "declined"
     row.b1.glow:SetShown(lit)
     for _, t in ipairs(row.b1.glowEdge) do t:SetShown(lit) end

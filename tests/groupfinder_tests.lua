@@ -574,17 +574,17 @@ M.Fire("CHAT_MSG_WHISPER", "inv pls", "Stranger-Realm")
 check("whisper while not listed: not kept", #MS:GroupRequests() == 0)
 entry = { activityIDs = { 1 }, comment = "", generalPlaystyle = 2 }
 f:GetScript("OnEvent")(f, "LFG_LIST_ACTIVE_ENTRY_UPDATE")
-M.Fire("CHAT_MSG_WHISPER", "inv pls", "Asker-Realm")
+M.Fire("CHAT_MSG_WHISPER", "inv pls", "Asker-Surname")
 local reqs = MS:GroupRequests()
 check("whisper while listed: kept", #reqs == 1 and reqs[1].kind == "whisper" and reqs[1].text == "inv pls")
-check("summary: the whisper", pg.want[1]._shown and pg.want[1].name._text == "Asker" and pg.want[1].what._text:find("inv pls"))
+check("summary: the whisper", pg.want[1]._shown and pg.want[1].name._text == "Asker Surname" and pg.want[1].what._text:find("inv pls"))
 check("sidebar: how many", f.nav.requests.count._text == "1", f.nav.requests.count._text)
 f.nav.requests:GetScript("OnClick")(f.nav.requests)
 local rq = f.pages.requests
-check("requests page", rq._shown and rq.rows[1]._shown and rq.rows[1].name._text == "Asker")
+check("requests page", rq._shown and rq.rows[1]._shown and rq.rows[1].name._text == "Asker Surname", rq.rows[1].name._text)
 invited = nil
 rq.rows[1].b1:GetScript("OnClick")(rq.rows[1].b1)
-check("invite from a whisper", invited == "Asker-Realm" and #MS:GroupRequests() == 0 and not rq.rows[1]._shown)
+check("invite from a whisper", invited == "Asker-Surname" and #MS:GroupRequests() == 0 and not rq.rows[1]._shown)
 M.Fire("PARTY_INVITE_REQUEST", "Leader-Realm")
 local accepted
 rawset(_G, "AcceptGroup", function() accepted = true end)
