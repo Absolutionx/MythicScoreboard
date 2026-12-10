@@ -415,19 +415,53 @@ local function PullCount(run, name)
     return n
 end
 
-local function BossHealth()
+-- The boss being fought now: a boss frame's unit; where a fight has none
+-- (WoW Forever's Onyxia), the boss itself as someone targets it: yours,
+-- your focus, or anyone's in the raid. A boss is a skull (level -1) or the
+-- game's "worldboss": an add targeted is never taken for her.
+local function IsBoss(u)
+    local ok, e = pcall(UnitExists, u)
+    if not (ok and e) or Secret(e) then return false end
+    if G("UnitCanAttack") and not UnitCanAttack("player", u) then return false end
+    local okC, cls = pcall(G("UnitClassification") or error, u)
+    if okC and not Secret(cls) and cls == "worldboss" then return true end
+    local okL, lvl = pcall(G("UnitLevel") or error, u)
+    return okL and not Secret(lvl) and lvl == -1
+end
+function MS.RaidBossUnit()
     for i = 1, 5 do
         local u = "boss" .. i
-        if UnitExists(u) then
-            local ok, hp = pcall(G("UnitHealth"), u)
-            local ok2, max = pcall(G("UnitHealthMax"), u)
-            if ok and ok2 and not Secret(hp) and not Secret(max) and type(hp) == "number"
-                    and type(max) == "number" and max > 0 then
-                return _floor(hp / max * 100 + 0.5)
-            end
-            return nil
+        if UnitExists(u) then return u end
+    end
+    if IsBoss("target") then return "target" end
+    if IsBoss("focus") then return "focus" end
+    local raid = G("IsInRaid") and IsInRaid()
+    for i = 1, (raid and 40 or 4) do
+        local u = (raid and "raid" or "party") .. i .. "target"
+        if IsBoss(u) then return u end
+    end
+end
+
+-- Her health in percent, where the game lets it be read (nil if not).
+local function BossHealth()
+    local u = MS.RaidBossUnit()
+    if not u then return nil end
+    local ok, hp = pcall(G("UnitHealth"), u)
+    local ok2, max = pcall(G("UnitHealthMax"), u)
+    if ok and ok2 and not Secret(hp) and not Secret(max) and type(hp) == "number"
+            and type(max) == "number" and max > 0 then
+        return _floor(hp / max * 100 + 0.5)
+    end
+    -- (hidden: the game's own percent, if that can be read)
+    local UHP = G("UnitHealthPercent")
+    if UHP then
+        local cc = G("CurveConstants")
+        local okP, pct = pcall(UHP, u, true, cc and cc.ScaleTo100)
+        if okP and type(pct) == "number" and not Secret(pct) then
+            return _floor((pct <= 1 and pct * 100 or pct) + 0.5)
         end
     end
+    return nil
 end
 MS._RaidBossHealth = BossHealth              -- (the in-run frame shows it)
 

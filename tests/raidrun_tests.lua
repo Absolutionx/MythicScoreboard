@@ -448,6 +448,11 @@ do
     check("the boss, someone else's target: hers", BU() == "party2target", BU())
     M.roster.target = { name = "Onyxia", hostile = true, level = -1, npc = true }
     check("the boss, your target: hers", BU() == "target", BU())
+    local uh, uhm = rawget(_G, "UnitHealth"), rawget(_G, "UnitHealthMax")
+    rawset(_G, "UnitHealth", function(u) if u == "target" then return 39 end return uh and uh(u) or 100 end)
+    rawset(_G, "UnitHealthMax", function(u) if u == "target" then return 100 end return uhm and uhm(u) or 100 end)
+    check("no boss frames: her health read from her as targeted (phases by it)", MS._RaidBossHealth() == 39, MS._RaidBossHealth())
+    rawset(_G, "UnitHealth", uh); rawset(_G, "UnitHealthMax", uhm)
     M.roster.target, M.roster.party2target = nil, nil
 end
 
