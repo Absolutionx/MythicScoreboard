@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.26.1
+
+### WoW Forever
+- **Fixed:** in 2.26.0, the game's nameplates and health bars could fill the error window in a raid ("a secret number value, while execution tainted by MythicScoreboard"). The raid's in-run frame no longer touches anything of the game's while it's drawn.
+
 ## 2.26.0
 
 ### WoW Forever
