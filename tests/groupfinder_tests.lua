@@ -1481,5 +1481,13 @@ do
     MS._GroupResetListedAt(); MS.groupRequests = {}; entry = entry0
 end
 
+-- /who: two who share a first name, told apart by the surname.
+do
+    local them = MS._GroupWhoIsThem
+    check("/who: the same whole name", them("Jay-Breezy", "Jay-Breezy") and them("Jay Breezy", "Jay-Breezy"))
+    check("/who: another with your first name isn't you", not them("Jay-Ironhide", "Jay-Breezy"))
+    check("/who: your own realm left off still matches (retail)", them("Ally", "Ally-Realm") and them("Ally-Realm", "Ally"))
+end
+
 io.stdout:write("forever: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

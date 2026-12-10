@@ -1857,8 +1857,22 @@ MS._GroupWhoUnmuffle = Unmuffle                    -- for tests
 -- answer kept by name (MS.whoCache) for ten minutes, and on the request if
 -- it was for one.
 MS.whoCache = {}
+-- (kept by the whole name: on Forever many share a first name, "Jay
+-- Breezy" and "Jay Ironhide", the surname after a dash or a space)
+local function WhoKey(name) return name and (name:gsub(" ", "-")) or nil end
+-- Whether a /who line is them: the whole name when both carry a second part
+-- (a surname, or a realm); the first name when either doesn't (a /who on
+-- your own realm leaves the realm off).
+local function WhoIsThem(whoName, name)
+    if not (whoName and name) then return false end
+    local a, b = WhoKey(whoName), WhoKey(name)
+    if a == b then return true end
+    if a:find("-", 1, true) and b:find("-", 1, true) then return false end
+    return Short(a) == Short(b)
+end
+MS._GroupWhoIsThem = WhoIsThem                    -- (for tests)
 function MS:WhoFor(name)
-    local w = name and MS.whoCache[Short(name)]
+    local w = name and MS.whoCache[WhoKey(name)]
     if w and not w.pending and GetTime() - (w.at or 0) > 600 then return nil end
     return w
 end
@@ -1876,7 +1890,7 @@ function MS._GroupWhoTooSoon(secs)
     if not job then return end
     whoFor = nil
     lastWho = GetTime() - WHO_GAP + (secs or 1)
-    MS.whoCache[Short(job.name)] = nil
+    MS.whoCache[WhoKey(job.name)] = nil
     if job.r then job.r.who = nil end
     MS.Say(_fmt(L["The game wants a moment between lookups: try Who again in %d s."], secs or 1))
     Changed()
@@ -1900,12 +1914,12 @@ function MS:WhoLookup(name, r)
     whoFor = { name = name, r = r, at = GetTime(), shown = shown }
     Muffle()
     local pending = { pending = true, at = GetTime() }
-    MS.whoCache[Short(name)] = pending
+    MS.whoCache[WhoKey(name)] = pending
     if r then r.who = pending end
     local ok = pcall(FL.SendWho, _fmt('n-"%s"', Short(name)))
     if not ok then
         whoFor = nil
-        MS.whoCache[Short(name)] = nil
+        MS.whoCache[WhoKey(name)] = nil
         if r then r.who = nil end
     end
     -- (no answer in a few seconds: the windows hear /who again regardless)
@@ -1915,7 +1929,7 @@ function MS:WhoLookup(name, r)
             if whoFor == job then
                 whoFor = nil
                 local none = { offline = true, at = GetTime() }
-                MS.whoCache[Short(name)] = none
+                MS.whoCache[WhoKey(name)] = none
                 if r then r.who = none end
                 Changed()
                 if MS.OnWhoResult then MS.OnWhoResult(name) end
@@ -1937,12 +1951,13 @@ local function WhoArrived()
     local okN, n = pcall(FL.GetNumWhoResults)
     for i = 1, (okN and n or 0) do
         local ok, w = pcall(FL.GetWhoInfo, i)
-        if ok and type(w) == "table" and w.fullName and Short(w.fullName) == Short(job.name) then found = w; break end
+        if ok and type(w) == "table" and type(w.fullName) == "string" and not MS.IsSecret(w.fullName)
+            and WhoIsThem(w.fullName, job.name) then found = w; break end
     end
     local who = found and { level = RN(found.level), guild = R(found.fullGuildName), zone = R(found.area),
                             class = R(found.filename), classText = R(found.classStr), race = R(found.raceStr), at = GetTime() }
         or { offline = true, at = GetTime() }
-    MS.whoCache[Short(job.name)] = who
+    MS.whoCache[WhoKey(job.name)] = who
     local r = job.r
     if r then
         r.who = who
