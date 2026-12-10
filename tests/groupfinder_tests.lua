@@ -1414,6 +1414,12 @@ do
     for i = n0 + 1, #M.printed do if M.printed[i]:find("Drakefire Amulet", 1, true) then said = true end end
     check("signing up for Onyxia without it: told", said)
     rawset(_G, "GetItemCount", nil)
+    -- (not listed: a test request about Onyxia reads a whisper to yourself)
+    MS.groupRequests = {}; entry = nil
+    local tr = MS:AddGroupRequest("asks", "Myself-Surname"); tr.test = true; tr.attRaid = "onyxia"
+    MS:GroupRequestAskAttunement(tr)
+    M.Fire("CHAT_MSG_WHISPER", "yes I have it", "Myself-Surname")
+    check("not listed: a test request reads your whisper", tr.att == "yes" and #MS.groupRequests == 1, tr.att)
     C_ChatInfo.SendAddonMessage = sam0; rawset(_G, "SendChatMessage", scm0)
     MS.groupRequests = {}; entry = entry0
 end

@@ -2427,7 +2427,14 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
         local guid = select(10, ...)
         -- (a reply about the amulet, from someone asked: read before it's
         -- kept as a request, so the answer goes with it)
+        -- (not listed: a test request about a raid stands in, so a whisper
+        -- to yourself can be tried)
         local key = MS:ListedRaidNeeding()
+        if not key then
+            for _, r in ipairs(MS.groupRequests) do
+                if r.test and r.attRaid then key = r.attRaid; break end
+            end
+        end
         local need = key and MS:RaidAttunement(key)
         if need then
             local answer = MS.ReadAttunementReply(a1, need.item)
