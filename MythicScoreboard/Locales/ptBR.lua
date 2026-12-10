@@ -654,7 +654,7 @@ T["Directions to %s."] = "Rota para %s."
 T["Message"] = "Mensagem"
 T["Has a tank"] = "Tem tanque"
 T["Has a healer"] = "Tem curador"
-T["Search dungeons or leaders"] = "Buscar masmorras ou líderes"
+T["Search dungeons, raids or leaders"] = "Buscar masmorras, raides ou líderes"
 
 -- Group finder window
 T["%d clears, best %s"] = "%d concluídas, melhor %s"

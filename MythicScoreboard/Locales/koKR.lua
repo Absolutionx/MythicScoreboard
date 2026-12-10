@@ -654,7 +654,7 @@ T["Directions to %s."] = "%s 길 안내."
 T["Message"] = "메시지"
 T["Has a tank"] = "방어 전담 있음"
 T["Has a healer"] = "치유 전담 있음"
-T["Search dungeons or leaders"] = "던전 또는 파티장 검색"
+T["Search dungeons, raids or leaders"] = "던전, 공격대 또는 파티장 검색"
 
 -- Group finder window
 T["%d clears, best %s"] = "%d번 완료, 최고 %s"
