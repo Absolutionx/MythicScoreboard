@@ -1420,6 +1420,10 @@ do
     MS:GroupRequestAskAttunement(tr)
     M.Fire("CHAT_MSG_WHISPER", "yes I have it", "Myself-Surname")
     check("not listed: a test request reads your whisper", tr.att == "yes" and #MS.groupRequests == 1, tr.att)
+    local tr2 = MS:AddGroupRequest("asks", "Spaced"); tr2.test = true; tr2.attRaid = "onyxia"
+    MS:GroupRequestAskAttunement(tr2)
+    M.Fire("CHAT_MSG_WHISPER", "yep", "Spaced Surname")
+    check("a sender with a space before the surname: matched", tr2.att == "yes", tr2.att)
     C_ChatInfo.SendAddonMessage = sam0; rawset(_G, "SendChatMessage", scm0)
     MS.groupRequests = {}; entry = entry0
 end

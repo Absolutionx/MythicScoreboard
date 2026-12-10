@@ -1527,7 +1527,9 @@ end
 -- guid, at }. Kept for half an hour, twenty at most.
 MS.groupRequests = {}
 local KEEP = 1800
-local function Short(name) return name and (name:match("^([^%-]+)") or name) or nil end
+-- (the first name: before the dash, or the space a whisper's sender can
+-- carry on Forever, "First Surname")
+local function Short(name) return name and (name:match("^([^%- ]+)") or name) or nil end
 local function Changed() if MS.OnGroupRequests then MS.OnGroupRequests() end end
 
 function MS:GroupRequests()
