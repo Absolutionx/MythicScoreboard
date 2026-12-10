@@ -96,14 +96,34 @@ local function HealthBar(box, y, pct)
     return y - 14
 end
 
--- The boss being fought now: a boss frame's unit, or what you're targeting.
+-- The boss being fought now: a boss frame's unit; where a fight has none
+-- (WoW Forever's Onyxia), the boss itself as someone targets it: yours,
+-- your focus, or anyone's in the raid. A boss is a skull (level -1) or the
+-- game's "worldboss": an add targeted is never taken for her. None found
+-- (nobody on her this moment): nil, and the bar keeps what it showed.
+local function IsBoss(u)
+    local ok, e = pcall(UnitExists, u)
+    if not (ok and e) or MS.IsSecret(e) then return false end
+    if UnitCanAttack and not UnitCanAttack("player", u) then return false end
+    local okC, cls = pcall(rawget(_G, "UnitClassification") or error, u)
+    if okC and not MS.IsSecret(cls) and cls == "worldboss" then return true end
+    local okL, lvl = pcall(rawget(_G, "UnitLevel") or error, u)
+    return okL and not MS.IsSecret(lvl) and lvl == -1
+end
 local function BossUnit()
     for i = 1, 5 do
         local u = "boss" .. i
         if UnitExists(u) then return u end
     end
-    if UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") then return "target" end
+    if IsBoss("target") then return "target" end
+    if IsBoss("focus") then return "focus" end
+    local raid = IsInRaid and IsInRaid()
+    for i = 1, (raid and 40 or 4) do
+        local u = (raid and "raid" or "party") .. i .. "target"
+        if IsBoss(u) then return u end
+    end
 end
+UI._RaidBossUnit = BossUnit                  -- (for tests)
 
 -- The bar and its "Health 63%" kept up with the boss, a few times a second.
 local Secret = MS.IsSecret or function() return false end

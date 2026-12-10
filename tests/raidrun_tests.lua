@@ -438,5 +438,18 @@ do
     end
 end
 
+-- The in-run frame's boss health: the boss, never an add you target. With
+-- no boss frames, found as someone in the raid targets her (a skull).
+do
+    local BU = UI._RaidBossUnit
+    M.roster.target = { name = "Onyxian Whelp", hostile = true, level = 60, npc = true }
+    check("an add targeted: not taken for the boss", BU() == nil, BU())
+    M.roster.party2target = { name = "Onyxia", hostile = true, level = -1, npc = true }
+    check("the boss, someone else's target: hers", BU() == "party2target", BU())
+    M.roster.target = { name = "Onyxia", hostile = true, level = -1, npc = true }
+    check("the boss, your target: hers", BU() == "target", BU())
+    M.roster.target, M.roster.party2target = nil, nil
+end
+
 io.stdout:write("raidrun_tests: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)
