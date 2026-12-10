@@ -510,6 +510,17 @@ slash("raid")
 check("closed", not w._shown and not run("onyxia")._shown)
 w:Show(); w:Hide()
 check("closing the window closes the frame", not run("onyxia")._shown)
+-- Escape: the raid window closes (by its stand-in on the game's list).
+do
+    local w = UI.RaidWindowShown()
+    if not w then UI.OpenRaidWindow(UI.RaidDemo("10"), true); w = UI.RaidWindowShown() end
+    local esc = rawget(_G, "MythicScoreboardRaidEsc")
+    local listed = false
+    for _, n in ipairs(UISpecialFrames) do if n == "MythicScoreboardRaidEsc" then listed = true end end
+    check("escape: a raid window open, its stand-in shown and on the list", w and esc and esc._shown and listed)
+    esc:Hide()
+    check("escape: the raid window closed", not UI.RaidWindowShown())
+end
 check("no errors", not errorsPrinted(), errorsPrinted())
 
 io.stdout:write("raid_tests: ", passes, " passed, ", fails, " failed\n")

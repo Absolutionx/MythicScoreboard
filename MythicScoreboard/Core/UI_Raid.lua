@@ -1280,8 +1280,9 @@ local function Build(r)
         if UI.HideRaidFrame then UI.HideRaidFrame() end
         local pop = UI.frame and UI.frame.SettingsPopup
         if pop and pop:GetParent() == f then pop:Hide() end
+        if UI._RaidEscSync then UI._RaidEscSync() end
     end)
-    tinsert(UISpecialFrames, f:GetName())
+    f:SetScript("OnShow", function() if UI._RaidEscSync then UI._RaidEscSync() end end)
     f:Hide()
     return f
 end
@@ -1324,6 +1325,23 @@ local emptyWin, OpenEmpty               -- (no raids yet: below)
 local function HideAll()
     for _, f in pairs(windows) do f:Hide() end
     if emptyWin then emptyWin:Hide() end
+end
+
+-- Escape closes the raid window. The windows are built again as the raid
+-- goes on, many under the same name, so the game's list of windows Escape
+-- closes holds one stand-in instead: shown while a raid window is, and
+-- Escape hiding it hides them.
+local esc = CreateFrame("Frame", "MythicScoreboardRaidEsc", UIParent)
+esc:Hide()
+tinsert(UISpecialFrames, "MythicScoreboardRaidEsc")
+local syncing = false
+esc:SetScript("OnHide", function() if not syncing then HideAll() end end)
+function UI._RaidEscSync()
+    local any = false
+    for _, f in pairs(windows) do if f:IsShown() then any = true end end
+    syncing = true
+    if any then esc:Show() else esc:Hide() end
+    syncing = false
 end
 
 -- Which window /sb opens out of an instance: the one used last.
