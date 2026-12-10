@@ -830,7 +830,9 @@ local function MakeRequestRow(parent, w)
     r.name = Text(r, "semibold", 15, P.ivory); r.name:SetPoint("TOPLEFT", 12, -8)
     r.tags = Text(r, "semibold", 12, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
     r.what = Text(r, "regular", 13, P.ash); r.what:SetPoint("TOPLEFT", 12, -27)
-    r.what:SetWordWrap(false)
+    -- (a long whisper wraps, up to four lines, and the row grows to fit)
+    r.what:SetWordWrap(true)
+    if r.what.SetMaxLines then r.what:SetMaxLines(4) end
     r.about = Text(r, "medium", 12, P.ash); r.about:SetPoint("TOPLEFT", 12, -45)
     r.about:SetWordWrap(false)
     -- (what they listed for, the full list: under the rest, as many lines as it takes)
@@ -860,7 +862,6 @@ local function MakeRequestRow(parent, w)
     if xt.SetJustifyV then xt:SetJustifyV("MIDDLE") end
     -- (Ask about the amulet: first of the buttons, before the x)
     r.ask:SetPoint("RIGHT", r.x, "LEFT", -6, 0)
-    r.what:SetPoint("RIGHT", r.x, "LEFT", -8, 0)
     r.about:SetPoint("RIGHT", r.x, "LEFT", -8, 0)
     r:Hide()
     return r
@@ -930,7 +931,6 @@ local function FillRequestRow(row, q)
     end
     -- (the lines about them end before whichever button comes first)
     local edge = canAsk and row.ask or row.x
-    row.what:SetPoint("RIGHT", edge, "LEFT", -8, 0)
     row.about:SetPoint("RIGHT", edge, "LEFT", -8, 0)
     local lit = q.att == "yes" and q.kind ~= "declined"
     for _, t in ipairs(row.b1.glowEdge) do t:SetShown(lit) end
@@ -983,6 +983,20 @@ local function FillRequestRow(row, q)
     row.x:SetScript("OnClick", function()
         if q.kind == "invited" or q.kind == "asks" then MS:GroupRequestAnswer(q, false) else MS:DropGroupRequest(q) end
     end)
+    -- (the line of what they said: as wide as the room left of the buttons,
+    -- wrapped; the lines under it moved down by what it took past one line)
+    local bw = 0
+    for _, b in ipairs({ row.b1, row.b2, row.who, row.black, row.x }) do bw = bw + (b:GetWidth() or 0) + 6 end
+    if canAsk then bw = bw + (row.ask:GetWidth() or 0) + 6 end
+    row.what:ClearAllPoints()
+    row.what:SetPoint("TOPLEFT", 12, -27)
+    row.what:SetWidth(_max(120, (row:GetWidth() or 0) - 12 - 8 - bw - 8))
+    local _, fh = row.what:GetFont()
+    local more = _max(0, _ceil((row.what:GetStringHeight() or 0) - (fh or 13) - 3))
+    row.about:SetPoint("TOPLEFT", 12, -45 - more)
+    row.listed:SetPoint("TOPLEFT", 12, -63 - more)
+    row:SetHeight((row:GetHeight() or 0) + more)
+    row.h = row.h + more
     row.req = q
     row:Show()
 end

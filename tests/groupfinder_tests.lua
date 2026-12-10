@@ -1438,6 +1438,17 @@ do
         if row.req == tr3 then shown = row.what._text end
     end
     check("the reply shown in the row", shown and shown:find("what amulet?", 1, true) and shown:find("replied", 1, true), shown)
+    -- (a long whisper: the line wraps, the row grows by what it took)
+    local wr = MS:AddGroupRequest("whisper", "Longwinded", string.rep("words words ", 30))
+    MS.UI.ShowGroupPage("requests")
+    local wrow
+    for _, row in ipairs(f.pages.requests.list.rows or {}) do if row.req == wr then wrow = row end end
+    local h1 = wrow and wrow.h
+    local fs = wrow and wrow.what
+    if fs then fs.GetStringHeight = function() return 44 end end
+    MS.UI.ShowGroupPage("requests")
+    check("a long whisper: the row grows to show it all", wrow and wrow.h and h1 and wrow.h > h1 and (wrow.what._w or 0) > 0, wrow and wrow.h)
+    if fs then fs.GetStringHeight = nil end
     C_ChatInfo.SendAddonMessage = sam0; rawset(_G, "SendChatMessage", scm0)
     MS.groupRequests = {}; entry = entry0
 end
