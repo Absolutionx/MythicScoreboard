@@ -19,6 +19,9 @@ local HDR_H, PULLS_H, TABS_H, FOOT_H = 86, 132, 44, 36
 local VIEW_Y = -(HDR_H + PULLS_H + TABS_H)
 local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 
+-- (a player's name as shown: Forever's "First-Surname" with a space)
+local function DN(name) return MS.DisplayName and MS.DisplayName(name) or name end
+
 local function Clock(s)
     s = _floor(s or 0)
     if s >= 3600 then return _fmt("%d:%02d:%02d", _floor(s / 3600), _floor((s % 3600) / 60), s % 60) end
@@ -94,7 +97,7 @@ end
 function UI.RaidPlayerTooltip(owner, p, r, metric)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local cr, cg, cb = UI.ClassColor(p.class)
-    GameTooltip:SetText(p.name, cr, cg, cb)
+    GameTooltip:SetText(DN(p.name), cr, cg, cb)
     Tip2(L[ROLE_NAME[p.role] or "Damage"] .. (p.me and ("  ·  " .. L["You"]) or ""),
         p.group and _fmt(L["Group %d"], p.group) or "", GREY, GREY)
     GameTooltip:AddLine(" ")
@@ -179,7 +182,7 @@ local function PaintRow(row, p, idx)
     local cc = UI.CLASS_ICON_COORDS[p.class] or UI.CLASS_ICON_COORDS.UNKNOWN
     row.icon:SetTexCoord(cc[1], cc[2], cc[3], cc[4])
     row.rank:SetText(tostring(idx))
-    row.name:SetText(p.name); row.name:SetTextColor(cr, cg, cb)
+    row.name:SetText(DN(p.name)); row.name:SetTextColor(cr, cg, cb)
     row.you:SetText(me and L["You"] or "")
 end
 
@@ -703,7 +706,7 @@ local function BuildPulls(f, r)
             GameTooltip:SetText(MS.Plural(#dm.list, "%d death", "%d deaths"), P.bloodHi[1], P.bloodHi[2], P.bloodHi[3])
             for _, e in ipairs(dm.list) do
                 local cr, cg, cb = UI.ClassColor(e.p.class)
-                GameTooltip:AddDoubleLine(e.p.name .. (e.by and ("  |cffa09a8c" .. e.by .. "|r") or ""), Clock(e.t), cr, cg, cb, 0.8, 0.8, 0.8)
+                GameTooltip:AddDoubleLine(DN(e.p.name) .. (e.by and ("  |cffa09a8c" .. e.by .. "|r") or ""), Clock(e.t), cr, cg, cb, 0.8, 0.8, 0.8)
             end
             GameTooltip:Show()
         end)
@@ -785,7 +788,7 @@ local function ItemTip(owner, e, who, anchor)
     GameTooltip:AddLine(" ")
     if who then
         local cr, cg, cb = UI.ClassColor(who.class)
-        Tip2(L["Looted by"], who.name, GREY, { cr, cg, cb })
+        Tip2(L["Looted by"], DN(who.name), GREY, { cr, cg, cb })
     end
     local from = e.boss or e.from and _fmt(L["Boss %d"], e.from) or ""
     if from ~= "" then Tip2(L["Dropped by"], from) end
@@ -1082,7 +1085,7 @@ local function FillRanks(v, r, t, m)
         c.rank:SetText(i .. ".")
         local rc = me and P.bronzeHi or P.ash
         c.rank:SetTextColor(rc[1], rc[2], rc[3])
-        c.name:SetText(p.name); c.name:SetTextColor(cr, cg, cb)
+        c.name:SetText(DN(p.name)); c.name:SetTextColor(cr, cg, cb)
         c.died:SetText(m.key ~= "deaths" and (p.deaths or 0) > 0 and ("x" .. p.deaths) or "")
         -- The amount, and per second after it, as the game's meter has it:
         -- damage (DPS), healing (HPS), damage taken (per second).

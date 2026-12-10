@@ -167,7 +167,7 @@ local function FightPanel(f, y, r)
                 local e, class = list[i], "UNKNOWN"
                 for _, pl in ipairs(r.players) do if pl.name == e[1] then class = pl.class end end
                 local cr, cg, cb = UI.ClassColor(class)
-                GameTooltip:AddDoubleLine(e[1], e[2], cr, cg, cb, 0.8, 0.8, 0.8)
+                GameTooltip:AddDoubleLine(MS.DisplayName and MS.DisplayName(e[1]) or e[1], e[2], cr, cg, cb, 0.8, 0.8, 0.8)
             end
             GameTooltip:Show()
         end)
