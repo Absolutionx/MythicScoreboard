@@ -744,6 +744,7 @@ T["Only your group's leader can list the group."] = "파티장만 파티를 등�
 T["Your group is listed"] = "파티가 등록되었습니다"
 T["inside %s"] = "%s 내부"
 T["entrance inside"] = "입구는 내부"
+T["in a cave"] = "동굴 안"
 T["Your role"] = "내 역할"
 T["looking for a group"] = "파티 찾는 중"
 T["on their own"] = "혼자"

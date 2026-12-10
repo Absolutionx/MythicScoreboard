@@ -84,7 +84,8 @@ D.RAID_ENTRANCES = {
     -- (Mount Hyjal's Summit of Eternity, read in game on release day)
     { "Hyjal Summit",  raid = "hyjal",  map = 2482, x = 0.852, y = 0.331 },
     { "Barrow Deeps",  raid = "barrow", map = 2482, x = 0.705, y = 0.620 },
-    { "Barrow Deeps",  raid = "barrow", map = 1452, x = 0.505, y = 0.537 },
+    -- (Winterspring's is down a cave at the Ruins of Kel'Theril: its mouth)
+    { "Barrow Deeps",  raid = "barrow", map = 1452, x = 0.498, y = 0.470, cave = true },
     -- (the third: inside the Blackmaw Hold dungeon, so shown with its marker)
     { "Barrow Deeps",  raid = "barrow", map = 1447, x = 0.387, y = 0.334, inside = "Blackmaw Hold" },
 }

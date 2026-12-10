@@ -763,6 +763,7 @@ T["Only your group's leader can list the group."] = "Разместить зая
 T["Your group is listed"] = "Заявка группы размещена"
 T["inside %s"] = "внутри: %s"
 T["entrance inside"] = "вход внутри"
+T["in a cave"] = "в пещере"
 T["Your role"] = "Ваша роль"
 T["looking for a group"] = "ищет группу"
 T["on their own"] = "один"

@@ -184,6 +184,7 @@ function MS:MapSearch(query, limit)
                 for _, z in ipairs(where and {} or MS:SearchableZones()) do
                     if z.map == e.map then where = z.name break end
                 end
+                if where and e.cave then where = where .. ", " .. L["in a cave"] end
             end
         end
         local score = not seen[spot] and (Score(e[1], q, SHORT[e[1]]) or (where and WordsFit(e[1] .. " " .. (e.inside or where), q) and 2))

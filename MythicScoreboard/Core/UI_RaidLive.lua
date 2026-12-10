@@ -339,9 +339,14 @@ end)
 pump:Hide()
 
 if MS.OnRaidChanged then
+    -- (the run just left, too: its view was made while it was going, with
+    -- the time then, and the window would draw that once it stopped)
+    local lastCur
     MS:OnRaidChanged(function(what)
         local cur = MS:CurrentRaid()
         if cur then stale[cur.id] = true end
+        if lastCur and lastCur ~= cur then stale[lastCur.id] = true end
+        lastCur = cur
         for id in pairs(views) do if what == "lockouts" then stale[id] = true end end
         if what ~= "meter" then frameDue = true end            -- (the in-run frame has no numbers)
         if what ~= "doors" then windowDue = true end

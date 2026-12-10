@@ -118,9 +118,14 @@ fr = UI.RaidFrames["raid:" .. run.id]
 check("window closed in the raid: the in-run frame stays, on its own", fr and fr:IsShown())
 
 -- Leaving, and coming back the same night: the same run.
+local vLive = UI.RaidView(run)                -- (made while it's going)
+wait(200)
 M.instance = { "Winterspring", "none", 0 }
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("left: not recorded any more, kept", MS:CurrentRaid() == nil and not run.live and MS:RaidRuns()[1] == run)
+local vLeft = UI.RaidView(run)
+check("left: the window's time is the run's, not from when its view was made", vLeft ~= vLive and vLeft.time == run.time,
+    tostring(vLeft.time) .. " vs " .. tostring(run.time))
 UI._RaidLiveRefresh()
 check("left: the in-run frame put away", not (UI.RaidFrames["raid:" .. run.id] and UI.RaidFrames["raid:" .. run.id]:IsShown()))
 M.instance = { "Barrow Deeps", "raid", 14 }

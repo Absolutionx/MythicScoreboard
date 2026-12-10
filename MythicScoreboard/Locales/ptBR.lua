@@ -744,6 +744,7 @@ T["Only your group's leader can list the group."] = "Só o líder do seu grupo p
 T["Your group is listed"] = "Seu grupo está anunciado"
 T["inside %s"] = "dentro de %s"
 T["entrance inside"] = "entrada lá dentro"
+T["in a cave"] = "numa caverna"
 T["Your role"] = "Sua função"
 T["looking for a group"] = "procura grupo"
 T["on their own"] = "sozinho"

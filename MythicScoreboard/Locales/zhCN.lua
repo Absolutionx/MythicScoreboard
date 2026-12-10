@@ -744,6 +744,7 @@ T["Only your group's leader can list the group."] = "只有队长可以发布队
 T["Your group is listed"] = "你的队伍已发布"
 T["inside %s"] = "%s内部"
 T["entrance inside"] = "入口在内部"
+T["in a cave"] = "在洞穴中"
 T["Your role"] = "你的职责"
 T["looking for a group"] = "在找队伍"
 T["on their own"] = "独自一人"

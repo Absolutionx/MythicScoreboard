@@ -60,7 +60,7 @@ function MS:EntrancePins(mapID)
         elseif x and x >= 0 and x <= 1 and y >= 0 and y <= 1 and not at[spot] and not e.inside then
             local def = MS.ForeverData.RAIDS and MS.ForeverData.RAIDS[e.raid or ""]
             local pin = { x = x, y = y, raid = true,
-                          dungeons = { { name = e[1], size = def and def.size, entrance = { map = e.map, x = e.x, y = e.y } } } }
+                          dungeons = { { name = e[1], size = def and def.size, cave = e.cave, entrance = { map = e.map, x = e.x, y = e.y } } } }
             at[spot] = pin
             _ins(pins, pin)
         end
@@ -74,6 +74,7 @@ function MS:EntrancePinLines(pin)
     for _, d in ipairs(pin.dungeons) do
         local right = d.lo and _fmt(L["Levels %d-%d"], d.lo, d.hi) or d.size and _fmt(L["%d players"], d.size) or ""
         if d.inside then right = right .. ", " .. L["entrance inside"] end
+        if d.cave then right = right .. ", " .. L["in a cave"] end
         _ins(out, { d.name, right })
     end
     return out
