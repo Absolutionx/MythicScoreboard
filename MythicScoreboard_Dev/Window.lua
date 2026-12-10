@@ -320,6 +320,7 @@ local function Build()
     Line(f, P.bronze)
     local tag = Text(f, 18, P.ivory, "LEFT"); tag:SetPoint("TOPLEFT", 16, -14); tag:SetText("Mythic Scoreboard Dev")
     f.client = Text(f, 11, P.ash, "LEFT"); f.client:SetPoint("TOPLEFT", 16, -38)
+    f.client:SetWidth(W - 48 - #TABS * 104 - 24); f.client:SetWordWrap(false)
     local close = Button(f, "X", 28, 24); close:SetPoint("TOPRIGHT", -10, -10)
     close.t:SetJustifyH("CENTER"); close.t:ClearAllPoints(); close.t:SetPoint("CENTER")
     close:SetScript("OnClick", function() f:Hide() end)
@@ -331,7 +332,8 @@ local function Build()
         local b = Button(f, name, 100, 24)
         b.name = name
         b.t:SetJustifyH("CENTER"); b.t:ClearAllPoints(); b.t:SetPoint("CENTER")
-        b:SetPoint("TOPLEFT", LEFT_W + (i - 1) * 104, -40)
+        -- (right-aligned, ending by the close button: the client line has the left)
+        b:SetPoint("TOPLEFT", W - 48 - #TABS * 104 + (i - 1) * 104, -40)
         b:SetScript("OnClick", function() f.page = name; Pages.Refresh() end)
         f.tabs[i] = b
     end
