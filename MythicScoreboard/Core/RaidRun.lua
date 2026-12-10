@@ -432,6 +432,24 @@ function MS:RaidDoors()
     local acc = MS.AccountDB()
     return acc and acc.raidDoors or {}
 end
+-- Every raid entrance: those known (ForeverData.RAID_ENTRANCES) and those
+-- learned, a learned one left out where it's the known one of the same raid
+-- (the spot before the loading screen is a few steps from it).
+local SAME_DOOR = 0.02
+function MS:RaidEntrances()
+    local D = MS.ForeverData or {}
+    local out = {}
+    for _, e in ipairs(D.RAID_ENTRANCES or {}) do out[#out + 1] = e end
+    for _, d in ipairs(MS:RaidDoors()) do
+        local dup = false
+        for _, e in ipairs(D.RAID_ENTRANCES or {}) do
+            if e.raid == d.raid and e.map == d.map and (e.x - d.x) ^ 2 + (e.y - d.y) ^ 2 <= SAME_DOOR ^ 2 then dup = true end
+        end
+        if not dup then out[#out + 1] = { d.name, raid = d.raid, map = d.map, x = d.x, y = d.y } end
+    end
+    return out
+end
+
 local function LearnDoor(key, name)
     local door = MS.ForeverDoorJustUsed and MS.ForeverDoorJustUsed()
     if not door then return end

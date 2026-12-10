@@ -45,15 +45,19 @@ function MS:EntrancePins(mapID)
     end
     -- Raids: their own markers (green), those known and those learned as
     -- you walked in (RaidRun.lua).
-    local raids = {}
-    for _, e in ipairs(MS.ForeverData and MS.ForeverData.RAID_ENTRANCES or {}) do raids[#raids + 1] = e end
-    for _, d in ipairs(MS.RaidDoors and MS:RaidDoors() or {}) do
-        raids[#raids + 1] = { d.name, raid = d.raid, map = d.map, x = d.x, y = d.y }
-    end
+    -- A raid entered from inside a dungeon (Barrow Deeps, from Blackmaw Hold)
+    -- goes with that dungeon's marker, said to be inside.
+    local raids = MS.RaidEntrances and MS:RaidEntrances() or {}
     for _, e in ipairs(raids) do
         local x, y = OnMap(e.map, e.x, e.y, mapID)
         local spot = _fmt("raid:%s:%d:%.2f:%.2f", tostring(e.raid or e[1]), e.map, e.x, e.y)
-        if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 and not at[spot] then
+        local host = e.inside and at[_fmt("%d:%.3f:%.3f", e.map, e.x, e.y)]
+        if host then
+            local def = MS.ForeverData.RAIDS and MS.ForeverData.RAIDS[e.raid or ""]
+            _ins(host.dungeons, { name = e[1], size = def and def.size, inside = e.inside,
+                                  entrance = { map = e.map, x = e.x, y = e.y } })
+            host.group = nil
+        elseif x and x >= 0 and x <= 1 and y >= 0 and y <= 1 and not at[spot] and not e.inside then
             local def = MS.ForeverData.RAIDS and MS.ForeverData.RAIDS[e.raid or ""]
             local pin = { x = x, y = y, raid = true,
                           dungeons = { { name = e[1], size = def and def.size, entrance = { map = e.map, x = e.x, y = e.y } } } }
@@ -68,8 +72,9 @@ end
 function MS:EntrancePinLines(pin)
     local out = {}
     for _, d in ipairs(pin.dungeons) do
-        _ins(out, { d.name, d.lo and _fmt(L["Levels %d-%d"], d.lo, d.hi)
-            or d.size and _fmt(L["%d players"], d.size) or "" })
+        local right = d.lo and _fmt(L["Levels %d-%d"], d.lo, d.hi) or d.size and _fmt(L["%d players"], d.size) or ""
+        if d.inside then right = right .. ", " .. L["entrance inside"] end
+        _ins(out, { d.name, right })
     end
     return out
 end

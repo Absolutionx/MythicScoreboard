@@ -135,7 +135,8 @@ local function Paint()
         local hit = results[i]
         if hit then
             row.hit = hit
-            row.name:SetText(hit.name)
+            -- (a raid with more than one entrance: which one, after its name)
+            row.name:SetText(hit.where and (hit.name .. "  |cff9e9485" .. hit.where .. "|r") or hit.name)
             if hit.kind == "dungeon" then
                 row.kind:SetText(hit.lo and string.format(L["Levels %d-%d"], hit.lo, hit.hi)
                     or hit.size and string.format(L["%d players"], hit.size) or "")

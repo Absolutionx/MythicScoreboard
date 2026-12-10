@@ -7,7 +7,8 @@ local MS = _G["MythicScoreboard"]
 -- typed: the start of the name or of any word in it, anywhere in it, with
 -- or without the apostrophes, or by its usual short name ("RFC", "BRD").
 
-local _ins, _sort, _lower, _gsub = table.insert, table.sort, string.lower, string.gsub
+local _ins, _sort, _lower, _gsub, _fmt = table.insert, table.sort, string.lower, string.gsub, string.format
+local L = MS.L
 
 -- The short names players use. Several dungeons can share one (DM, SM).
 local SHORT = {
@@ -74,6 +75,21 @@ local function Score(name, flatQuery, shorts)
         if word:sub(1, #qq) == qq then return 2 end
     end
     if nn:find(qq, 1, true) then return 3 end
+end
+
+-- Every word typed starts a word of the name ("barrow winter": Barrow Deeps
+-- Winterspring).
+local function WordsFit(name, flatQuery)
+    local words = {}
+    for w in Flat(name):gmatch("%S+") do words[#words + 1] = w end
+    local any = false
+    for qw in flatQuery:gmatch("%S+") do
+        any = true
+        local ok = false
+        for _, w in ipairs(words) do if w:sub(1, #qw) == qw then ok = true break end end
+        if not ok then return false end
+    end
+    return any
 end
 
 -- ── What can be found ──────────────────────────────────────────────────────
@@ -148,20 +164,39 @@ function MS:MapSearch(query, limit)
         end
     end
     -- Raids: their entrances, known and learned as you walked in (one per
-    -- raid and zone: Barrow Deeps has three).
-    local raids, seen = {}, {}
-    for _, e in ipairs(MS.ForeverData and MS.ForeverData.RAID_ENTRANCES or {}) do raids[#raids + 1] = e end
-    for _, d in ipairs(MS.RaidDoors and MS:RaidDoors() or {}) do
-        raids[#raids + 1] = { d.name, raid = d.raid, map = d.map, x = d.x, y = d.y }
-    end
+    -- raid and zone). A raid with more than one (Barrow Deeps has three)
+    -- names each row's zone, "inside Blackmaw Hold" for the one in a
+    -- dungeon, and the zone typed after the name picks one ("barrow
+    -- winter"). The nearest comes first.
+    local raids, seen, count = MS.RaidEntrances and MS:RaidEntrances() or {}, {}, {}
+    for _, e in ipairs(raids) do count[e[1]] = (count[e[1]] or 0) + 1 end
+    local CM = rawget(_G, "C_Map")
+    local hc, hx, hy
+    if MS.PlayerSpot then hc, hx, hy = MS:PlayerSpot() end
     for _, e in ipairs(raids) do
-        local spot = e[1] .. ":" .. tostring(e.map)
-        local score = not seen[spot] and Score(e[1], q, SHORT[e[1]])
+        local spot = e[1] .. ":" .. tostring(e.map) .. ":" .. tostring(e.inside)
+        local where
+        if (count[e[1]] or 0) > 1 then
+            if e.inside then where = _fmt(L["inside %s"], e.inside)
+            else
+                local info = CM and CM.GetMapInfo and CM.GetMapInfo(e.map)
+                where = info and info.name or nil
+                for _, z in ipairs(where and {} or MS:SearchableZones()) do
+                    if z.map == e.map then where = z.name break end
+                end
+            end
+        end
+        local score = not seen[spot] and (Score(e[1], q, SHORT[e[1]]) or (where and WordsFit(e[1] .. " " .. (e.inside or where), q) and 2))
         if score then
             seen[spot] = true
             local def = MS.ForeverData.RAIDS and MS.ForeverData.RAIDS[e.raid or ""]
+            local dist
+            if hc and MS.OnContinent then
+                local c, x, y = MS:OnContinent(e.map, e.x, e.y)
+                if c then dist = c == hc and math.sqrt((x - hx) ^ 2 + (y - hy) ^ 2) or 10 end
+            end
             _ins(hits, { kind = "dungeon", raid = true, name = e[1], map = e.map, x = e.x, y = e.y,
-                size = def and def.size, score = score })
+                size = def and def.size, score = score, where = where, inside = e.inside, dist = dist })
         end
     end
     for _, z in ipairs(MS:SearchableZones()) do
@@ -173,7 +208,9 @@ function MS:MapSearch(query, limit)
     _sort(hits, function(a, b)
         if a.score ~= b.score then return a.score < b.score end
         if a.kind ~= b.kind then return a.kind == "dungeon" end
-        return a.name < b.name
+        if a.name == b.name and (a.dist or 99) ~= (b.dist or 99) then return (a.dist or 99) < (b.dist or 99) end
+        if a.name ~= b.name then return a.name < b.name end
+        return tostring(a.where) < tostring(b.where)
     end)
     for i = #hits, limit + 1, -1 do hits[i] = nil end
     return hits

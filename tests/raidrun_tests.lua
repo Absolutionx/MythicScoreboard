@@ -192,7 +192,34 @@ local h = MS:MapSearch("onyxia")[1]
 check("search: Onyxia's Lair", h and h.name == "Onyxia's Lair" and h.raid and h.size == 40 and h.map == 1445, h and h.name)
 check("search: ony", MS:MapSearch("ony")[1] and MS:MapSearch("ony")[1].name == "Onyxia's Lair")
 local bd = MS:MapSearch("barrow")[1]
-check("search: Barrow Deeps, at its known entrance (Mount Hyjal)", bd and bd.name == "Barrow Deeps" and (bd.map == 2482 or bd.map == 2500), bd and bd.map)
+check("search: Barrow Deeps", bd and bd.name == "Barrow Deeps", bd and bd.name)
+-- Three entrances (and one learned): a row each, its zone named, nearest first.
+local gmi0 = C_Map.GetMapInfo
+C_Map.GetMapInfo = function(id) return ({ [2482] = { name = "Mount Hyjal" }, [1452] = { name = "Winterspring" },
+    [1447] = { name = "Azshara" }, [2500] = { name = "Testland" } })[id] end
+local maps, inside = {}, nil
+for _, hit in ipairs(MS:MapSearch("barrow")) do
+    if hit.name == "Barrow Deeps" then maps[hit.map] = hit; if hit.inside then inside = hit end end
+end
+check("search: every Barrow Deeps entrance a row", maps[2482] and maps[1452] and maps[1447] and maps[2500])
+check("search: each says where", maps[2482].where ~= nil and maps[1452].where ~= nil)
+check("search: the one in a dungeon says so", inside and inside.inside == "Blackmaw Hold" and inside.where:find("Blackmaw Hold", 1, true), inside and inside.where)
+local bw = MS:MapSearch("barrow winter")[1]
+check("search: barrow winter, the Winterspring one", bw and bw.map == 1452, bw and bw.map)
+local hs = MS:MapSearch("hyjal summit")[1]
+check("search: one entrance, no zone after it", hs and hs.name == "Hyjal Summit" and hs.where == nil, hs and hs.where)
+C_Map.GetMapInfo = gmi0
+-- Blackmaw Hold's marker carries the raid, its entrance inside.
+local bh
+for _, pin in ipairs(MS:EntrancePins(1447)) do
+    for _, d in ipairs(pin.dungeons) do if d.inside then bh = pin end end
+end
+local lines = bh and MS:EntrancePinLines(bh) or {}
+check("Blackmaw Hold's marker: the raid inside", bh and bh.dungeons[1].name == "Blackmaw Hold" and lines[2] and lines[2][1] == "Barrow Deeps"
+    and lines[2][2]:find("entrance inside", 1, true), lines[2] and lines[2][2])
+local own = 0
+for _, pin in ipairs(MS:EntrancePins(1447)) do if pin.raid then own = own + 1 end end
+check("Blackmaw Hold: no raid marker of its own", own == 0, own)
 
 -- Settings: raids not recorded; the raid in-run frame off.
 M.instance = { "Barrow Deeps", "raid", 14 }

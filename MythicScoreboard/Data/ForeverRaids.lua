@@ -15,9 +15,10 @@
 -- Entrances: Onyxia's Lair is where it always was, in Dustwallow Marsh's
 -- Wyrmbog; Hyjal Summit's at the Summit of Eternity on Mount Hyjal (read in
 -- game on release day: instance 2981, difficulty 242, "20 Player"). Barrow
--- Deeps (instance 3052, difficulty 243, "10 Player") has three: Mount Hyjal's
--- is here; Winterspring's and Blackmaw Hold's are learned the first time you
--- walk in (the spot you stood on before the loading screen).
+-- Deeps (instance 3052, difficulty 243, "10 Player") has three: on Mount
+-- Hyjal, in Winterspring, and one inside the Blackmaw Hold dungeon (drawn
+-- with that dungeon's marker). Any other is learned the first time you walk
+-- in (the spot you stood on before the loading screen).
 -- Loaded only by MythicScoreboard_Forever.toc.
 
 local MS = _G["MythicScoreboard"]
@@ -83,6 +84,9 @@ D.RAID_ENTRANCES = {
     -- (Mount Hyjal's Summit of Eternity, read in game on release day)
     { "Hyjal Summit",  raid = "hyjal",  map = 2482, x = 0.852, y = 0.331 },
     { "Barrow Deeps",  raid = "barrow", map = 2482, x = 0.705, y = 0.620 },
+    { "Barrow Deeps",  raid = "barrow", map = 1452, x = 0.505, y = 0.537 },
+    -- (the third: inside the Blackmaw Hold dungeon, so shown with its marker)
+    { "Barrow Deeps",  raid = "barrow", map = 1447, x = 0.387, y = 0.334, inside = "Blackmaw Hold" },
 }
 
 -- Onyxia's model is the classic one, so her portrait is drawn straight
