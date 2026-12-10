@@ -185,6 +185,7 @@ function UI.RaidView(run)
     local time_ = _max(1, run.live and (time() - run.startedAt) or run.time or 1)
     v = { key = "raid:" .. run.id, rev = rev, run = run, raid = run.raid, name = run.name, size = run.size,
           bosses = _max(1, run.bosses or #(run.bossNames or {})), killed = run.killed or 0, time = time_,
+          combat = run.combat,
           wipes = run.wipes or 0, bossNames = run.bossNames, live = run.live, startedAt = run.startedAt,
           pulls = {}, players = {}, loot = {} }
     -- (copies: the views write their own numbers on them, which aren't saved)

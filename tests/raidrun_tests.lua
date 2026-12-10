@@ -26,11 +26,13 @@ M.Fire("ADDON_LOADED", "MythicScoreboard"); M.RunTimers(2)
 
 -- The damage meter: each player's damage (and heals) as the game has it.
 local GUID = { Jay = "Player-1-AAA", Akasha = "Player-1-BBB", Girthy = "Player-1-CCC", Skip = "Player-1-DDD", Hizazi = "Player-1-EEE" }
-local function Meter(dmg, heal)
+local meterDur = 100
+local function Meter(dmg, heal, dur)
+    meterDur = dur or meterDur
     local function S(t)
         local list = {}
         for n, v in pairs(t) do list[#list + 1] = { name = n, sourceGUID = GUID[n], totalAmount = v } end
-        return { duration = 100, combatSources = list }
+        return { duration = meterDur, combatSources = list }
     end
     M.meter[0], M.meter[2] = S(dmg), S(heal or {})
 end
@@ -58,6 +60,12 @@ local v0 = UI.RaidView(run)
 Meter({ Jay = 6000, Akasha = 4000 }, { Skip = 9000 })
 wait(6)
 check("new numbers: the view drawn again with them (no /reload)", UI.RaidView(run) ~= v0)
+-- Rates over the time in combat (the meter's), not the whole night.
+Meter({ Jay = 6000, Akasha = 4000 }, { Skip = 9000 }, 130)
+wait(60)
+check("time in combat: the meter's 30 s, not the minute walked", run.combat == 30, run.combat)
+local vc = UI.RaidView(run)
+check("the view carries it", vc.combat == 30)
 check("then the raid's own", P("Jay").damage == 5000 and P("Akasha").damage == 2000 and P("Skip").healing == 9000, P("Jay").damage)
 
 -- A wipe on Chillhowl (a death in it, the boss at 40%), then the kill.

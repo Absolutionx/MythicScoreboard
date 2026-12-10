@@ -32,14 +32,24 @@ local function Rule(parent, y, col, a)
     return t
 end
 
--- A run's totals, and each player's rates over the run's time.
+-- The seconds a run's rates are over: its time in combat, as the game's own
+-- meter counts it (not the walking and waiting between pulls); a fight's
+-- own length for a fight; the whole time for a raid kept before this.
+local function RateTime(r)
+    local c = r.combat
+    if c and c >= 1 then return c end
+    return _max(1, r.time or 1)
+end
+
+-- A run's totals, and each player's rates over its time in combat.
 local function Totals(r)
     local t = { taken = 0, damage = 0, healing = 0, deaths = 0, kicks = 0, dispels = 0 }
+    local secs = RateTime(r)
     for _, p in ipairs(r.players) do
         for k in pairs(t) do t[k] = t[k] + (p[k] or 0) end
-        p.dps, p.hps = p.damage / r.time, p.healing / r.time
+        p.dps, p.hps = p.damage / secs, p.healing / secs
     end
-    t.dps, t.hps = t.damage / r.time, t.healing / r.time
+    t.dps, t.hps = t.damage / secs, t.healing / secs
     -- Each player's place in the raid for every stat (for the tooltips).
     for _, key in ipairs({ "dps", "hps", "taken", "deaths", "kicks", "dispels" }) do
         local list = {}
@@ -919,7 +929,7 @@ local function BuildOverview(f, r, t)
         for _, g in ipairs(GROUPS) do
             local list = {}
             for _, p in ipairs(r.players) do if p.role == g.role then list[#list + 1] = p end end
-            y = GroupHeader(body, y, g, list, r.time)
+            y = GroupHeader(body, y, g, list, RateTime(r))
             for i, p in ipairs(SortBy(list, g.sort)) do y = OverviewRow(body, y, 24, p, i, top, lootBy) end
         end
     end
@@ -1056,7 +1066,7 @@ local function FillRanks(v, r, t, m)
     local ranked, top = {}, 0
     for i, p in ipairs(r.players) do ranked[i] = p; top = _max(top, p[m.key] or 0) end
     SortBy(ranked, m.key)
-    local secs = _max(1, r.runTime or r.time or 1)
+    local secs = RateTime(r)
     local grey = _fmt("|cff%02x%02x%02x", P.ash[1] * 255, P.ash[2] * 255, P.ash[3] * 255)
     for i, c in ipairs(v.cells) do
         local p = ranked[i]
@@ -1334,6 +1344,7 @@ local function FightOf(r, idx)
     local rf = setmetatable({}, { __index = r })
     rf.key, rf.focus, rf.base = r.key .. "#" .. idx, idx, r
     rf.time, rf.runTime = d, r.time
+    rf.combat = false                         -- (a fight: its rates over its own length)
     rf.wipes = p.kill and 0 or 1
     rf.players = {}
     for i, pl in ipairs(r.players) do

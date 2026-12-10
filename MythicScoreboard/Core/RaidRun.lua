@@ -273,14 +273,29 @@ local function ReadMeter(run)
     local dur = s.damage and Num(s.damage.duration) or 0
     local totals = MeterTotals(run, s)
     -- (the meter started over: what was counted stays, the new totals go on top)
-    if run._meterDur and dur + 2 < run._meterDur then
+    local over = run._meterDur and dur + 2 < run._meterDur
+    if over then
         for _, p in ipairs(run.players) do
             p.base = p.base or {}
             for _, f in ipairs(FIELDS) do p.base[f] = p[f] or 0 end
         end
     end
+    -- Time in combat this raid (run.combat), as the meter counts it: the
+    -- rates are over it, as the game's own meter has them, not over the
+    -- whole night with its walking and waiting. Counted from the meter's own
+    -- time at the first reading (and again after a /reload, or the meter
+    -- starting over), on top of what was counted before.
+    if run._durBase == nil or run._rebase or over then
+        run._combatBase, run._durBase = run.combat or 0, (over and 0) or dur
+        -- (a raid kept from before this was counted: the meter's time is all
+        -- of it if it's no longer than the raid itself, the meter started
+        -- with the raid)
+        if run.combat == nil and not over and run.startedAt and dur <= time() - run.startedAt then run._durBase = 0 end
+    end
+    local combat = (run._combatBase or 0) + _max(0, dur - run._durBase)
+    local changed = combat ~= run.combat
+    run.combat = combat
     run._meterDur = dur
-    local changed = false
     for _, p in ipairs(run.players) do
         local t = totals[p] or {}
         if not p.base or run._rebase then
