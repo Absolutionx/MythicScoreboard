@@ -412,6 +412,27 @@ do
         for _, p in ipairs(cur.players) do if p.name == "Unknown" then unknown = true end end
         check("an \"Unknown\" kept from before, with nothing to them: gone", not unknown)
         M.roster.party3 = was
+        -- Someone who left: kept with their numbers, but not one who left
+        -- with nothing; and a pull's list only those in the raid for it.
+        local gone = M.roster.party3
+        M.roster.party3 = nil
+        M.Fire("GROUP_ROSTER_UPDATE"); wait(1)
+        local skip
+        for _, p in ipairs(cur.players) do if p.name:match("^Skip") then skip = p end end
+        skip.damage, skip.healing, skip.taken, skip.deaths = 0, 0, 0, 0
+        local function InView(n)
+            local v = UI.RaidView(cur)
+            for _, p in ipairs(v.players) do if p.name:match("^" .. n) then return true end end
+            return false
+        end
+        M.Fire("GROUP_ROSTER_UPDATE"); wait(1)
+        check("left with nothing to them: not in the list", skip.inGroup == false and not InView("Skip"))
+        M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40); wait(5)
+        M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0); wait(2)
+        local lp = cur.pulls[#cur.pulls]
+        check("a pull: who was in the raid for it noted", lp.roster and lp.roster[cur.players[1].name] and not lp.roster[skip.name])
+        M.roster.party3 = gone
+        M.Fire("GROUP_ROSTER_UPDATE"); wait(1)
     else
         check("in Onyxia's Lair for the Unknown check", false)
     end

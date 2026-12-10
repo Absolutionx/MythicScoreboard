@@ -212,6 +212,9 @@ local function Roster(run)
             table.remove(run.players, i)
         end
     end
+    -- (who's in the group now: marked again each look; those who've left
+    -- keep their numbers, but aren't counted among the raid's roles)
+    for _, p in ipairs(run.players) do p.inGroup = false end
     for i, unit in ipairs(Units()) do
         local name = MS:UnitPlayerName(unit)
         if Unnamed(name) then name = nil end     -- (not yet: the next look)
@@ -231,6 +234,7 @@ local function Roster(run)
                 byName[name] = p
             end
             if guid then p.guid = guid; byGUID[guid] = p end
+            p.inGroup = true
             local okC, _, cfile = pcall(UnitClass, unit)
             cfile = okC and Readable(cfile)
             if cfile then p.class = cfile end
@@ -437,6 +441,10 @@ local function FightStart(encounterID, name)
     BossIndex(run, boss)
     ReadMeter(run)
     local p = { s = Now(run), name = boss, encounter = Num(encounterID), pull = PullCount(run, boss) + 1, phase = 1 }
+    -- (who was in the raid for it: its list shows them, not those gone)
+    Roster(run)
+    p.roster = {}
+    for _, pl in ipairs(run.players) do if pl.inGroup then p.roster[pl.name] = true end end
     _ins(run.pulls, p)
     fight = { pull = p, before = Snapshot(run) }
     run.lastAt = time()

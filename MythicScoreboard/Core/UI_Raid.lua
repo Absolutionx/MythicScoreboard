@@ -1380,6 +1380,15 @@ local function FightOf(r, idx)
     rf.wipes = p.kill and 0 or 1
     rf.players = {}
     for i, pl in ipairs(r.players) do
+      -- (who was in the raid for that fight; before that was kept, anyone
+      -- with something in it)
+      local st0 = p.stats and p.stats[pl.name]
+      local inIt = (p.roster and p.roster[pl.name])
+          or (not p.roster and (not p.stats or (st0 and (st0[1] > 0 or st0[2] > 0 or st0[3] > 0))))
+      if not inIt and not p.roster then
+          for _, e in ipairs(pl.deathLog or {}) do if e.t >= p.s and e.t <= p.e then inIt = true end end
+      end
+      if inIt then
         local k = d / all * (0.8 + ((i * 7 + idx * 13) % 9) / 20)
         local np = setmetatable({}, { __index = pl })
         local st = p.stats and (p.stats[pl.name] or { 0, 0, 0, 0, 0 })
@@ -1398,7 +1407,8 @@ local function FightOf(r, idx)
             if e.t >= p.s and e.t <= p.e then np.deathLog[#np.deathLog + 1] = e end
         end
         np.deaths, np.rank = #np.deathLog, nil
-        rf.players[i] = np
+        rf.players[#rf.players + 1] = np
+      end
     end
     local who = p.name or NextKill(r, p)
     rf.loot = {}

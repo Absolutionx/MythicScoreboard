@@ -189,15 +189,23 @@ function UI.RaidView(run)
           wipes = run.wipes or 0, bossNames = run.bossNames, live = run.live, startedAt = run.startedAt,
           pulls = {}, players = {}, loot = {} }
     -- (copies: the views write their own numbers on them, which aren't saved)
-    for i, p in ipairs(run.players) do
-        v.players[i] = { name = p.name, class = p.class, role = p.role, group = p.group, me = p.me,
+    -- (the raid's players: those in it now, and anyone gone who did
+    -- something or got loot; not someone who left with nothing to them)
+    local looted = {}
+    for _, e in ipairs(run.loot or {}) do if e.who then looted[e.who] = true end end
+    for _, p in ipairs(run.players) do
+        local any = (p.damage or 0) > 0 or (p.healing or 0) > 0 or (p.taken or 0) > 0 or (p.deaths or 0) > 0
+            or (p.kicks or 0) > 0 or (p.dispels or 0) > 0 or looted[p.name]
+        if p.inGroup ~= false or any then
+        v.players[#v.players + 1] = { name = p.name, class = p.class, role = p.role, group = p.group, me = p.me,
                          damage = p.damage or 0, healing = p.healing or 0, taken = p.taken or 0,
                          kicks = p.kicks or 0, dispels = p.dispels or 0, deaths = p.deaths or 0,
                          deathLog = p.deathLog or {}, damagePS = p.damagePS, healingPS = p.healingPS }
+        end
     end
     for _, p in ipairs(run.pulls) do
         if p.e then                          -- (a fight going on shows in the in-run frame)
-            v.pulls[#v.pulls + 1] = { s = p.s, e = p.e, kill = p.kill, name = p.name, pull = p.pull,
+            v.pulls[#v.pulls + 1] = { s = p.s, e = p.e, kill = p.kill, name = p.name, pull = p.pull, roster = p.roster,
                                       stats = p.stats, at = _min(1, p.e / time_), t = p.kill and Clock(p.e) or nil }
         end
     end
