@@ -537,26 +537,6 @@ local function BuildPulls(f, r)
             if p.kill then UI.VGrad(seg, UI.FIGHT_BOT, UI.FIGHT_TOP) else UI.VGrad(seg, UI.WIPE_BOT, UI.WIPE_TOP) end
         end
     end
-    -- The fight going on (the whole raid's window, while in it): drawn up to
-    -- now, in bronze, hovered for the boss and how long so far.
-    local lp = not r.focus and r.livePull
-    if lp and lp.s and lp.e then
-        local x1, x2 = X(lp.s), X(lp.e)
-        local seg = f:CreateTexture(nil, "ARTWORK", nil, 2)
-        seg:SetPoint("TOPLEFT", x1, LINE_Y); seg:SetSize(_max(2, x2 - x1), LH)
-        UI.VGrad(seg, UI.FIGHT_BOT, UI.FIGHT_TOP)
-        local hit = CreateFrame("Frame", nil, f)
-        hit:SetSize(_max(16, x2 - x1), LH + 12); hit:SetPoint("TOPLEFT", f, "TOPLEFT", x1, LINE_Y + 6)
-        hit:SetFrameLevel(f:GetFrameLevel() + 5)
-        Hover(hit, function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT", 12, 12)
-            GameTooltip:SetText(L["fighting"], P.bronzeHi[1], P.bronzeHi[2], P.bronzeHi[3])
-            if lp.name then Tip2(L["Boss"], lp.name) end
-            Tip2(L["Fight length"], Clock(lp.e - lp.s))
-            GameTooltip:Show()
-        end)
-        f.livePullSeg = seg
-    end
     local shine = f:CreateTexture(nil, "ARTWORK", nil, 4)
     shine:SetPoint("TOPLEFT", PAD, LINE_Y); shine:SetSize(span, 1)
     HGrad(shine, P.bronze, P.bronzeHi, 0.2, 0.6)

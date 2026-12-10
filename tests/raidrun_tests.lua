@@ -139,11 +139,8 @@ check("the in-run frame: a fight", v.frame.mode == "fight" and v.frame.fightPull
 UI._RaidLiveRefresh()
 local fr = UI.RaidFrames["raid:" .. run.id]
 check("the in-run frame built, showing the fight", fr and fr:IsShown() and fr.healthBar ~= nil)
-local lv = UI.RaidView(run)
-check("the fight going on: on the window's timeline, up to now", lv.livePull and lv.livePull.e >= lv.livePull.s
-    and lv.livePull.name == "Khalith the Dreadspinner", lv.livePull and lv.livePull.name)
 M.Fire("ENCOUNTER_END", 3489, "Khalith the Dreadspinner", 14, 10, 0)
-local winNow = UI.RaidWindowShown() or win; winNow:Hide()   -- (the window open now: drawn again as the fight went on)
+win:Hide()
 UI._RaidLiveRefresh()
 fr = UI.RaidFrames["raid:" .. run.id]
 check("window closed in the raid: the in-run frame stays, on its own", fr and fr:IsShown())
