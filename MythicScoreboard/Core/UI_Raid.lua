@@ -1278,10 +1278,179 @@ end
 -- ── The window ─────────────────────────────────────────────────────────────
 local windows = {}
 
-local function Build(r)
+-- ── Drawn again in place ───────────────────────────────────────────────────
+-- A raid you're in is drawn again every few seconds. The game never frees a
+-- frame or a texture, so the window is kept and what's on it is given back
+-- to be used again: everything the drawing makes is noted, and the next
+-- drawing takes from what was given back before making anything new. (The
+-- window's stone and bronze are made once.)
+local pools = {}                  -- kind -> what's free to use again
+local building                    -- the window being drawn, or nil
+local made = setmetatable({}, { __mode = "k" })   -- (an object -> its keys when new)
+local mouseNew = setmetatable({}, { __mode = "k" })  -- (a frame -> whether it took the mouse when new)
+local SCRIPTS = { "OnEnter", "OnLeave", "OnClick", "OnMouseUp", "OnMouseDown", "OnUpdate", "OnShow", "OnHide",
+    "OnEvent", "OnSizeChanged", "OnMouseWheel", "OnDragStart", "OnDragStop", "OnValueChanged", "OnTextChanged",
+    "OnEscapePressed", "OnEnterPressed", "OnEditFocusLost", "OnEditFocusGained", "OnVerticalScroll",
+    "OnScrollRangeChanged", "OnKeyDown", "OnKeyUp", "OnReceiveDrag" }
+
+local function Real(obj, name)
+    local mt = getmetatable(obj)
+    local idx = mt and mt.__index
+    if type(idx) == "table" then return idx[name] end
+    if type(idx) == "function" then return idx(obj, name) end
+end
+local function Try(obj, name, ...)
+    local fn = obj[name]
+    if fn then pcall(fn, obj, ...) end
+end
+local function Keys(obj)
+    local k = {}
+    for key in pairs(obj) do k[key] = true end
+    return k
+end
+
+local PoolTexture, PoolFont, PoolMask
+local function Teach(fr)
+    -- (a frame drawn on: its textures and text taken from the pools too)
+    fr.CreateTexture, fr.CreateFontString, fr.CreateMaskTexture = PoolTexture, PoolFont, PoolMask
+end
+local function Note(obj, kind)
+    local list = building._drawn
+    list[#list + 1] = { obj, kind }
+end
+local function Take(kind)
+    local p = pools[kind]
+    if p and #p > 0 then return table.remove(p) end
+end
+
+function PoolTexture(self, name, layer, template, sub)
+    local real = Real(self, "CreateTexture")
+    if not building or name or template then return real(self, name, layer, template, sub) end
+    local t = Take("T")
+    if t then
+        Try(t, "SetParent", self); Try(t, "SetDrawLayer", layer or "ARTWORK", sub or 0); t:Show()
+    else
+        t = real(self, nil, layer, nil, sub); made[t] = Keys(t)
+    end
+    Note(t, "T")
+    return t
+end
+function PoolFont(self, name, layer, template)
+    local real = Real(self, "CreateFontString")
+    if not building or name then return real(self, name, layer, template) end
+    local kind = "S" .. tostring(template or "")
+    local t = Take(kind)
+    if t then
+        Try(t, "SetParent", self); Try(t, "SetDrawLayer", layer or "ARTWORK"); t:Show()
+    else
+        t = real(self, nil, layer, template); made[t] = Keys(t)
+    end
+    Note(t, kind)
+    return t
+end
+function PoolMask(self, name, layer, template, sub)
+    local real = Real(self, "CreateMaskTexture")
+    if not real then return nil end
+    if not building or name or template then return real(self, name, layer, template, sub) end
+    local t = Take("M")
+    if t then Try(t, "SetParent", self); t:Show() else t = real(self, nil, layer, nil, sub); made[t] = Keys(t) end
+    Note(t, "M")
+    return t
+end
+local origCreateFrame
+local function PoolFrame(ftype, name, parent, template, id)
+    if not building or name then return origCreateFrame(ftype, name, parent, template, id) end
+    local kind = tostring(ftype) .. "|" .. tostring(template or "")
+    local fr = Take(kind)
+    if fr then
+        parent = parent or UIParent
+        Try(fr, "SetParent", parent)
+        if parent.GetFrameStrata then Try(fr, "SetFrameStrata", parent:GetFrameStrata()) end
+        if parent.GetFrameLevel then Try(fr, "SetFrameLevel", parent:GetFrameLevel() + 1) end
+        fr:Show()
+    else
+        fr = origCreateFrame(ftype, nil, parent, template, id); made[fr] = Keys(fr)
+        -- (as new: a button takes the mouse, a plain frame doesn't)
+        mouseNew[fr] = fr.IsMouseEnabled and fr:IsMouseEnabled() or false
+    end
+    Teach(fr)
+    Note(fr, kind)
+    return fr
+end
+
+-- Given back: hidden, put back to as it was new, its own fields cleared.
+local function GiveBack(obj, kind)
+    obj:Hide()
+    Try(obj, "ClearAllPoints"); Try(obj, "SetAlpha", 1)
+    local c = kind:sub(1, 1)
+    if kind == "T" or kind == "M" then
+        Try(obj, "SetTexture", nil); Try(obj, "SetTexCoord", 0, 1, 0, 1); Try(obj, "SetVertexColor", 1, 1, 1, 1)
+        Try(obj, "SetBlendMode", "BLEND"); Try(obj, "SetDesaturated", false); Try(obj, "SetRotation", 0)
+        Try(obj, "SetHorizTile", false); Try(obj, "SetVertTile", false); Try(obj, "SetSize", 0, 0)
+        if obj.GetNumMaskTextures and obj.RemoveMaskTexture then
+            for i = obj:GetNumMaskTextures(), 1, -1 do pcall(obj.RemoveMaskTexture, obj, obj:GetMaskTexture(i)) end
+        end
+    elseif c == "S" then                                    -- (a font string)
+        Try(obj, "SetText", ""); Try(obj, "SetTextColor", 1, 1, 1, 1); Try(obj, "SetJustifyH", "CENTER")
+        Try(obj, "SetJustifyV", "MIDDLE"); Try(obj, "SetWordWrap", true); Try(obj, "SetNonSpaceWrap", false)
+        Try(obj, "SetMaxLines", 0); Try(obj, "SetSpacing", 0); Try(obj, "SetSize", 0, 0)
+    else
+        for _, sc in ipairs(SCRIPTS) do
+            if not obj.HasScript or obj:HasScript(sc) then pcall(obj.SetScript, obj, sc, nil) end
+        end
+        Try(obj, "UnregisterAllEvents"); Try(obj, "EnableMouse", mouseNew[obj] or false); Try(obj, "EnableMouseWheel", false)
+        Try(obj, "EnableKeyboard", false); Try(obj, "SetMovable", false); Try(obj, "SetScale", 1)
+        Try(obj, "SetSize", 0, 0); Try(obj, "SetHitRectInsets", 0, 0, 0, 0); Try(obj, "SetClipsChildren", false)
+        if obj.SetHighlightTexture and obj.GetHighlightTexture and obj:GetHighlightTexture() then
+            pcall(obj.ClearHighlightTexture or obj.SetHighlightTexture, obj, nil)
+        end
+        Try(obj, "SetVerticalScroll", 0)
+        if obj.ClearFocus then Try(obj, "ClearFocus") end
+        if kind:find("^EditBox") then Try(obj, "SetText", "") end
+    end
+    local base = made[obj]
+    if base then for k in pairs(obj) do if not base[k] then obj[k] = nil end end end
+    pools[kind] = pools[kind] or {}
+    table.insert(pools[kind], obj)
+end
+
+-- Draws the raid on the window, giving back what the last drawing made.
+local function Draw(f, r, draw)
+    if GameTooltip and GameTooltip.GetOwner and f._drawn then
+        local owner = GameTooltip:GetOwner()
+        for _, d in ipairs(f._drawn) do if d[1] == owner then GameTooltip:Hide(); break end end
+    end
+    for i = #(f._drawn or {}), 1, -1 do local d = f._drawn[i]; GiveBack(d[1], d[2]) end
+    for k in pairs(f) do if not f._base[k] then f[k] = nil end end
+    f._drawn = {}
+    building = f
+    origCreateFrame = CreateFrame
+    _G.CreateFrame = PoolFrame
+    Teach(f)
+    local ok, err = pcall(draw)
+    _G.CreateFrame = origCreateFrame
+    building = nil
+    f.CreateTexture, f.CreateFontString, f.CreateMaskTexture = nil, nil, nil
+    if not ok then error(err, 0) end
+end
+UI._RaidPools = pools                         -- (for tests)
+-- (for the in-run frame too: made once, drawn again in place)
+UI.DrawInPlace = function(f, draw) Draw(f, f.run, draw) end
+UI.ReadyInPlace = function(f) f._base = Keys(f); f._base._base = true; f._base._drawn = true end
+
+local function Fill(f, r)
     local t = Totals(r)
+    Draw(f, r, function()
+        f.run, f.totals = r, t
+        BuildHeader(f, r, t)
+        BuildPulls(f, r)
+        BuildTabs(f, r, t)
+        UI.AddRaidSwitch(f)
+    end)
+end
+
+local function Build(r)
     local f = CreateFrame("Frame", "MythicScoreboardRaid" .. r.size .. (r.focus and ("Fight" .. r.focus) or ""), UIParent)
-    f.run, f.totals = r, t
     f:SetWidth(W)
     f:SetPoint("CENTER", UIParent, "CENTER", -150, 30)
     f:SetFrameStrata("HIGH")
@@ -1291,10 +1460,6 @@ local function Build(r)
     f:SetScript("OnDragStart", function(self) if not MS:GetWindowLocked() then self:StartMoving() end end)
     f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.RaidMoved(self) end)
     UI.BuildChrome(f, 90)
-    BuildHeader(f, r, t)
-    BuildPulls(f, r)
-    BuildTabs(f, r, t)
-    UI.AddRaidSwitch(f)
     -- Closing the window closes the sample's in-run frame too.
     f:SetScript("OnHide", function()
         if UI.HideRaidFrame then UI.HideRaidFrame() end
@@ -1304,6 +1469,8 @@ local function Build(r)
     end)
     f:SetScript("OnShow", function() if UI._RaidEscSync then UI._RaidEscSync() end end)
     f:Hide()
+    f._base = Keys(f); f._base._base = true; f._base._drawn = true
+    Fill(f, r)
     return f
 end
 
@@ -1371,7 +1538,13 @@ local function OpenRaid(r, quiet)
     HideAll()
     -- (a real raid's window is built again when it has more to show)
     local had = windows[r.key]
-    if had and had.run.rev ~= r.rev then had:Hide(); windows[r.key] = nil end
+    if had and had.run.rev ~= r.rev then
+        -- (drawn again in place: the same window, what it had used again)
+        if had.history then had.history:Hide() end
+        if had.fights then had.fights:Hide() end
+        local ok, err = pcall(Fill, had, r)
+        if not ok then MS:ReportError("Raid", err); had:Hide(); windows[r.key] = nil end
+    end
     if not windows[r.key] then
         local ok, f = pcall(Build, r)
         if not ok then MS:ReportError("Raid", f); return end

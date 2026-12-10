@@ -521,6 +521,34 @@ do
     esc:Hide()
     check("escape: the raid window closed", not UI.RaidWindowShown())
 end
+-- Drawn again in place: the same window, nothing new made once its pools
+-- have what it uses (the game never frees a frame).
+do
+    local base = UI.RaidDemo("40")
+    local function Again(n)
+        local r = setmetatable({ rev = (base.rev or 0) + n }, { __index = base })
+        return UI.OpenRaidWindow(r, true)
+    end
+    local w1 = Again(1)
+    Again(2)
+    local count = #M.allFrames
+    local w3
+    for n = 3, 8 do w3 = Again(n) end
+    if os.getenv("DBG") then
+        local kinds = {}
+        for i = count + 1, #M.allFrames do
+            local w = M.allFrames[i]
+            local par = w._parent
+            local key = w._kind .. " <- " .. tostring(par and (par._kind .. (par == w1 and "(window)" or "") .. (par._name or "")) or "nil")
+            kinds[key] = (kinds[key] or 0) + 1
+        end
+        for k, v in pairs(kinds) do io.stdout:write("NEW ", k, " ", v, "\n") end
+    end
+    check("drawn again in place: the same window", w1 == w3)
+    check("drawn again in place: nothing new made", #M.allFrames == count, #M.allFrames - count)
+    check("drawn again in place: still all there", w3.tabs and #w3.tabs > 0 and w3:IsShown() and w3.views.overview._shown)
+    w3:Hide()
+end
 check("no errors", not errorsPrinted(), errorsPrinted())
 
 io.stdout:write("raid_tests: ", passes, " passed, ", fails, " failed\n")

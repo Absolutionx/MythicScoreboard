@@ -342,9 +342,18 @@ local function RefreshWindow()
     local pt, rel, rp, x, y = win:GetPoint()
     local tab
     for i, t in ipairs(win.tabs or {}) do if t == win.selected then tab = i end end
+    -- (where the list was scrolled to: kept)
+    local sc = win.views and win.views.overview and win.views.overview.scroll
+    local at = sc and sc.GetVerticalScroll and sc:GetVerticalScroll()
     local f = UI.OpenRaidWindow(v, true)
     if f and pt then f:ClearAllPoints(); f:SetPoint(pt, rel, rp, x, y) end
     if f and tab and f.tabs[tab] and f.tabs[tab]:GetScript("OnClick") then f.tabs[tab]:GetScript("OnClick")(f.tabs[tab]) end
+    local sc2 = f and f.views and f.views.overview and f.views.overview.scroll
+    if sc2 and at and at > 0 then
+        if sc2.UpdateRange then pcall(sc2.UpdateRange) end
+        if sc2.scrollBar then pcall(sc2.scrollBar.SetValue, sc2.scrollBar, at) end
+        pcall(sc2.SetVerticalScroll, sc2, at)
+    end
 end
 
 pump = CreateFrame("Frame", nil, UIParent)
