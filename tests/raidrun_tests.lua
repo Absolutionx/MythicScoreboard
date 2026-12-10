@@ -1,6 +1,7 @@
 -- usage: lua5.1 raidrun_tests.lua DIR TOC   (WoW Forever: real raids recorded and shown)
 table.unpack = table.unpack or unpack
 local M = dofile("wowmock.lua")
+M.startOnPull = true                       -- (the setting's default, as players get it)
 GetItemInfoInstant = function(link)
     local id = tonumber(tostring(link):match("item:(%d+)"))
     if not id then return nil end
@@ -72,9 +73,22 @@ local vc = UI.RaidView(run)
 check("the view carries it", vc.combat == 30)
 check("then the raid's own", P("Jay").damage == 5000 and P("Akasha").damage == 2000 and P("Skip").healing == 9000, P("Jay").damage)
 
+-- Before the first pull: the clock held, and a death not counted.
+check("before the first pull: the clock waits at 0", run.waiting and run.time == 0, run.time)
+M.dead.party2 = true; wait(1)
+check("a death before the first pull: not counted", (P("Skip").deaths or 0) == 0)
+M.dead.party2 = nil; wait(1)
 -- A wipe on Chillhowl (a death in it, the boss at 40%), then the kill.
 M.Fire("ENCOUNTER_START", 3491, "Chillhowl", 14, 10)
+check("the pull: the clock starts", not run.waiting)
 wait(3)
+check("and runs", run.time >= 3, run.time)
+-- (someone in the group out in the world: their death isn't the raid's)
+local idw = MS.InDungeonWithMe
+MS.InDungeonWithMe = function(_, u) return u ~= "party3" end
+M.dead.party3 = true; wait(1)
+check("a death outside the raid: not counted", (P("Hizazi").deaths or 0) == 0)
+M.dead.party3 = nil; MS.InDungeonWithMe = idw; wait(1)
 M.dead.party1 = true; wait(1)
 check("a death counted", P("Akasha").deaths == 1 and #P("Akasha").deathLog == 1)
 run._pct = 40

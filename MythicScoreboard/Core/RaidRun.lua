@@ -115,6 +115,9 @@ local function NewRun(key, name, size)
         size = (def and def.size) or size or 10, bosses = #names, bossNames = names,
         startedAt = now, lastAt = now, time = 0, killed = 0, wipes = 0, resetAt = now + ResetIn(),
         pulls = {}, players = {}, loot = {},
+        -- (as for dungeons, with "Start the clock on the first pull": the
+        -- clock waits for the first pull, trash or boss)
+        waiting = MS.GetStartOnPull and MS:GetStartOnPull() and true or nil,
     }
     local runs = MS:RaidRuns()
     _ins(runs, 1, run)
@@ -346,7 +349,10 @@ local function LookAtDeaths(run, prime)
         if p then
             local ok, dead = pcall(UnitIsDeadOrGhost, unit)
             dead = ok and not Secret(dead) and dead and true or false
-            if dead and not wasDead[name] and not prime then
+            -- (only deaths in the raid: not someone in the group dying out in
+            -- the world, nor before the first pull)
+            local here = unit == "player" or not MS.InDungeonWithMe or MS:InDungeonWithMe(unit)
+            if dead and not wasDead[name] and not prime and here and not run.waiting then
                 p.deaths = (p.deaths or 0) + 1
                 p.deathLog = p.deathLog or {}
                 _ins(p.deathLog, { t = Now(run) })
@@ -386,6 +392,8 @@ MS._RaidBossHealth = BossHealth              -- (the in-run frame shows it)
 local function FightStart(encounterID, name)
     local run = current
     if not run then return end
+    -- (a boss as the first pull: the clock starts with it)
+    if run.waiting then run.waiting, run.startedAt = nil, time() end
     local boss = BossFor(run, encounterID, name)
     if not boss then return end
     BossIndex(run, boss)
@@ -506,6 +514,16 @@ end
 local function Tick()
     local run = current
     if not run then return end
+    -- Waiting for the first pull: the clock held at 0 until someone in the
+    -- raid is in combat (trash or a boss).
+    if run.waiting then
+        if fight or (MS.GroupInCombat and MS:GroupInCombat()) then
+            run.waiting = nil
+            RaidChanged("run")
+        else
+            run.startedAt = time()
+        end
+    end
     run.lastAt, run.time = time(), Now(run)
     LookAtDeaths(run)
     if fight then
