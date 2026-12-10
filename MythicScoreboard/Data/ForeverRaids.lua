@@ -13,9 +13,10 @@
 -- groups choose their route).
 --
 -- Entrances: Onyxia's Lair is where it always was, in Dustwallow Marsh's
--- Wyrmbog. Barrow Deeps (three: Mount Hyjal, Winterspring and Blackmaw
--- Hold) and Hyjal Summit aren't published yet: each is learned the first
--- time you walk in (the spot you stood on before the loading screen).
+-- Wyrmbog; Hyjal Summit's at the Summit of Eternity on Mount Hyjal (read in
+-- game on release day: instance 2981, difficulty 242, "20 Player"). Barrow
+-- Deeps' (three: Mount Hyjal, Winterspring and Blackmaw Hold) are learned
+-- the first time you walk in (the spot you stood on before the loading screen).
 -- Loaded only by MythicScoreboard_Forever.toc.
 
 local MS = _G["MythicScoreboard"]
@@ -37,7 +38,7 @@ D.RAIDS = {
         },
     },
     hyjal = {
-        name = "Hyjal Summit", size = 20, final = "Nythus the Dreambound",
+        name = "Hyjal Summit", size = 20, final = "Nythus the Dreambound", instanceID = 2981,
         bosses = {
             { name = "Bandalar",              npc = 249790, encounter = 3337 },
             { name = "Time-Lost Battalion",                 encounter = 3339 },
@@ -78,6 +79,8 @@ D.RAID_ORDER = { "barrow", "hyjal", "onyxia" }
 -- Raid entrances known before anyone's been in (green markers on the map).
 D.RAID_ENTRANCES = {
     { "Onyxia's Lair", raid = "onyxia", map = 1445, x = 0.526, y = 0.768 },
+    -- (Mount Hyjal's Summit of Eternity, read in game on release day)
+    { "Hyjal Summit",  raid = "hyjal",  map = 2482, x = 0.852, y = 0.331 },
 }
 
 -- Onyxia's model is the classic one, so her portrait is drawn straight
