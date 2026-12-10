@@ -985,9 +985,13 @@ end
 local function MakeLine(parent, w)
     local c = CreateFrame("Frame", nil, parent)
     c:SetSize(w, ROW_H)
-    c.hoverBg = Solid(c, "BACKGROUND", 1, P.bronze[1], P.bronze[2], P.bronze[3], 0.10); c.hoverBg:SetAllPoints()
+    -- (the bronze wash for you, and on hover, stops at the top of the bar's
+    -- dark track, so it ends level under the icons and under the name)
+    c.hoverBg = Solid(c, "BACKGROUND", 1, P.bronze[1], P.bronze[2], P.bronze[3], 0.10)
+    c.hoverBg:SetPoint("TOPLEFT"); c.hoverBg:SetPoint("BOTTOMRIGHT", 0, BAR_H)
     c.hoverBg:Hide()
-    c.selfBg = Solid(c, "BACKGROUND", 0, P.bronze[1], P.bronze[2], P.bronze[3], 0.08); c.selfBg:SetAllPoints()
+    c.selfBg = Solid(c, "BACKGROUND", 0, P.bronze[1], P.bronze[2], P.bronze[3], 0.08)
+    c.selfBg:SetPoint("TOPLEFT"); c.selfBg:SetPoint("BOTTOMRIGHT", 0, BAR_H)
     -- The class icon, then the role (tank, healer, damage).
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetTexture(CLASS_TEX); c.icon:SetSize(ROW_H - 4, ROW_H - 4); c.icon:SetPoint("LEFT", 0, 0)
