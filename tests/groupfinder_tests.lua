@@ -1453,5 +1453,33 @@ do
     MS.groupRequests = {}; entry = entry0
 end
 
+-- Kept over a /reload: the listed time and who wants in.
+do
+    local entry0 = entry
+    entry = { activityIDs = { 1 }, comment = "", generalPlaystyle = 2 }
+    rawset(_G, "MythicScoreboardDB", rawget(_G, "MythicScoreboardDB") or {})
+    MS._GroupResetListedAt(); MS.groupRequests = {}
+    MS:ListedFor()
+    local r = MS:AddGroupRequest("asks", "Keeper-Surname"); r.attRaid = "onyxia"; r.attReply = "yep"
+    local t0 = time()
+    local realTime = time
+    rawset(_G, "time", function() return t0 + 300 end)
+    local before = MS:ListedFor()
+    MS._GroupSave()
+    MS._GroupResetListedAt(); MS.groupRequests = {}
+    MS._GroupLoad()
+    check("a /reload: listed time carried on", MS:ListedFor() == before and before >= 300, MS:ListedFor())
+    local back = MS.groupRequests[1]
+    check("a /reload: requests back, with the reply", back and back.name == "Keeper-Surname" and back.attReply == "yep", back and back.name)
+    check("a /reload: the save used up", MythicScoreboardDB.groupFinder == nil)
+    MS._GroupSave()
+    rawset(_G, "time", function() return t0 + 300 + 3600 end)
+    MS._GroupResetListedAt(); MS.groupRequests = {}
+    MS._GroupLoad()
+    check("logged back in an hour on: nothing old brought back", #MS.groupRequests == 0 and MS:ListedFor() < 60, MS:ListedFor())
+    rawset(_G, "time", realTime)
+    MS._GroupResetListedAt(); MS.groupRequests = {}; entry = entry0
+end
+
 io.stdout:write("forever: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

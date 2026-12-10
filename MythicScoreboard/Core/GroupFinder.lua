@@ -1265,16 +1265,19 @@ end
 -- listing from before a /reload: from the game's time left (listings run
 -- 30 minutes).
 local listedAt
+local savedListedAt                       -- (kept over a /reload: see Keep below)
 function MS:ListedFor()
     local mine = self:MyListing()
-    if not mine then listedAt = nil; return nil end
+    if not mine then listedAt, savedListedAt = nil, nil; return nil end
+    if not listedAt and savedListedAt then listedAt, savedListedAt = savedListedAt, nil end
     if not listedAt then
         local left = mine.duration
         listedAt = time() - ((left and left > 0 and left <= 1800) and (1800 - left) or 0)
     end
     return math.max(0, time() - listedAt)
 end
-function MS._GroupResetListedAt() listedAt = nil end
+function MS._GroupResetListedAt() listedAt, savedListedAt = nil, nil end
+
 
 -- Your roles, as the game keeps them: { TANK, HEALER, DAMAGER }.
 function MS:MyRoles()
@@ -2410,9 +2413,51 @@ end
 
 local watch = CreateFrame("Frame")
 watchFrame = watch
+-- ── Kept over a /reload ────────────────────────────────────────────────────
+-- When you've been listed and who wants in, saved as the game logs out or
+-- reloads (MythicScoreboardDB.groupFinder = { savedAt, listedAt, requests }),
+-- and taken back on the way in if that was moments ago (a /reload or a
+-- quick relog): an older save is from a listing long gone.
+local KEEP_OVER = 600
+local KEPT_FIELDS = { "kind", "name", "text", "guid", "at", "was", "test",
+    "attRaid", "att", "attBy", "attAsked", "attReply", "attPinged" }
+local function SaveGroupFinder()
+    local db = G("MythicScoreboardDB")
+    if type(db) ~= "table" then return end
+    local reqs = {}
+    for _, r in ipairs(MS.groupRequests) do
+        local c = {}
+        for _, k in ipairs(KEPT_FIELDS) do
+            local v = r[k]
+            if type(v) ~= "table" and not MS.IsSecret(v) then c[k] = v end
+        end
+        reqs[#reqs + 1] = c
+    end
+    db.groupFinder = { savedAt = time(), listedAt = MS:MyListing() and listedAt or nil,
+        requests = #reqs > 0 and reqs or nil }
+end
+local function LoadGroupFinder()
+    local db = G("MythicScoreboardDB")
+    local kept = type(db) == "table" and db.groupFinder
+    if type(db) == "table" then db.groupFinder = nil end
+    if type(kept) ~= "table" or type(kept.savedAt) ~= "number" then return end
+    if time() - kept.savedAt > KEEP_OVER then return end
+    if type(kept.listedAt) == "number" then savedListedAt = kept.listedAt end
+    if type(kept.requests) == "table" and #MS.groupRequests == 0 then
+        for _, c in ipairs(kept.requests) do
+            if type(c) == "table" and type(c.name) == "string" and type(c.kind) == "string" then
+                MS:GroupRequestInfo(c)
+                MS.groupRequests[#MS.groupRequests + 1] = c
+            end
+        end
+        if #MS.groupRequests > 0 then Changed() end
+    end
+end
+MS._GroupSave, MS._GroupLoad = SaveGroupFinder, LoadGroupFinder      -- (for tests)
+
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_INVITE_CONFIRMATION", "GROUP_ROSTER_UPDATE",
                       "PARTY_INVITE_CANCEL", "WHO_LIST_UPDATE", "CHAT_MSG_SYSTEM", "LFG_LIST_ACTIVE_ENTRY_UPDATE",
-                      "CHAT_MSG_ADDON", "PLAYER_LOGIN" }) do
+                      "CHAT_MSG_ADDON", "PLAYER_LOGIN", "PLAYER_LOGOUT" }) do
     pcall(watch.RegisterEvent, watch, ev)
 end
 local wasListed
@@ -2463,6 +2508,10 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
     elseif event == "PLAYER_LOGIN" then
         local C = G("C_ChatInfo")
         if C and C.RegisterAddonMessagePrefix then pcall(C.RegisterAddonMessagePrefix, JOIN_PREFIX) end
+        LoadGroupFinder()
+    elseif event == "PLAYER_LOGOUT" then
+        -- (a /reload too: what's kept for the way back in)
+        SaveGroupFinder()
     elseif event == "CHAT_MSG_ADDON" then
         -- Your leader's We're joining: asked whether to leave.
         local sender = select(2, ...)
