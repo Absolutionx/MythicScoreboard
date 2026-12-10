@@ -521,6 +521,25 @@ do
     esc:Hide()
     check("escape: the raid window closed", not UI.RaidWindowShown())
 end
+-- The in-run frame drawn again in place: the same frame, nothing new made
+-- once what it uses is there to be used again (the game never frees a frame).
+do
+    local base = UI.RaidDemo("40")
+    local function Again(n)
+        local r = setmetatable({ rev = (base.rev or 0) + 100 + n }, { __index = base })
+        UI.ShowRaidFrame(r)
+        return UI.RaidFrames[base.key]
+    end
+    local f1 = Again(1)
+    Again(2)
+    local count = #M.allFrames
+    local f3
+    for n = 3, 8 do f3 = Again(n) end
+    check("in-run frame drawn again in place: the same frame", f1 ~= nil and f1 == f3)
+    check("in-run frame drawn again in place: nothing new made", #M.allFrames == count, #M.allFrames - count)
+    check("in-run frame drawn again in place: still all there", f3 and f3.clock ~= nil and f3:IsShown())
+    UI.HideRaidFrame()
+end
 check("no errors", not errorsPrinted(), errorsPrinted())
 
 io.stdout:write("raid_tests: ", passes, " passed, ", fails, " failed\n")
