@@ -842,7 +842,13 @@ local function MakeRequestRow(parent, w)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tip, 1, 1, 1); GameTooltip:Show()
     end)
     r.b1:HookScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
+    -- (they carry the raid's item: Invite lit up in bronze)
+    r.b1.glow = Solid(r.b1, "OVERLAY", 0, P.bronze[1], P.bronze[2], P.bronze[3], 0.22); r.b1.glow:SetAllPoints(); r.b1.glow:Hide()
+    r.b1.glowEdge = Outline(r.b1, P.bronzeHi, 1, "OVERLAY", 1)
+    for _, t in ipairs(r.b1.glowEdge) do t:Hide() end
     r.b2 = Button(r, L["Message"]); r.b2:SetPoint("RIGHT", r.b1, "LEFT", -6, 0)
+    -- (listed for a raid that needs an item: ask them, by their name)
+    r.ask = Button(r, ""); r.ask:SetHeight(20); r.ask:SetPoint("LEFT", r.tags, "RIGHT", 10, 0); r.ask:Hide()
     r.who = Button(r, L["Who"]); r.who:SetPoint("RIGHT", r.b2, "LEFT", -6, 0); UI.whoButtons[r.who] = true
     r.black = Button(r, L["Blacklist"]); r.black:SetPoint("RIGHT", r.who, "LEFT", -6, 0)
     r.x = Box(Btn(r), true); r.x:SetSize(24, 24); r.x:SetPoint("RIGHT", r.black, "LEFT", -6, 0)
@@ -900,7 +906,23 @@ local function FillRequestRow(row, q)
     if q.info and q.info.friend then tags[#tags + 1] = Coloured(L["Friend"], FRIEND_COL) end
     if q.info and q.info.guild then tags[#tags + 1] = Coloured(L["Guild"], GUILD_COL) end
     if q.test then tags[#tags + 1] = Coloured(L["Test"], P.ash) end
+    -- (a raid that needs an item: whether they carry it)
+    local item = q.attRaid and MS:AttunementName(q.attRaid)
+    if item then
+        if q.att == "yes" then tags[#tags + 1] = Coloured(_fmt(L["Has the %s"], item), P.verdHi)
+        elseif q.att == "no" then tags[#tags + 1] = Coloured(_fmt(L["No %s"], item), RED)
+        elseif q.attAsked then tags[#tags + 1] = Coloured(_fmt(L["Asked about the %s"], item), P.ash) end
+    end
     row.tags:SetText(table.concat(tags, "  "))
+    local canAsk = item and not q.att and not q.attAsked and q.kind ~= "declined"
+    row.ask:SetShown(canAsk and true or false)
+    if canAsk then
+        row.ask.Label(_fmt(L["Ask about the %s"], item), nil)
+        row.ask:SetScript("OnClick", function() MS:GroupRequestAskAttunement(q) end)
+    end
+    local lit = q.att == "yes" and q.kind ~= "declined"
+    row.b1.glow:SetShown(lit)
+    for _, t in ipairs(row.b1.glowEdge) do t:SetShown(lit) end
     local when = Coloured(Ago(time() - (q.at or time())), P.ash)
     row.b2:Show()
     if q.kind == "declined" then

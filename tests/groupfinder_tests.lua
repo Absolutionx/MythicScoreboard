@@ -1353,5 +1353,70 @@ do
     C_ChatInfo.SendAddonMessage = sam0
 end
 
+-- Listed for Onyxia's Lair: does each who wants in carry the Drakefire Amulet?
+do
+    local R = MS.ReadAttunementReply
+    local link = "|cffa335ee|Hitem:16309::::::::60:::::|h[Drakefire Amulet]|h|r"
+    check("amulet reply: a link", R("here " .. link, 16309) == "yes")
+    check("amulet reply: yes words", R("yep", 16309) == "yes" and R("Yes!", 16309) == "yes" and R("ya I got it", 16309) == "yes"
+        and R("i have it on me", 16309) == "yes")
+    check("amulet reply: no words", R("no", 16309) == "no" and R("nope sorry", 16309) == "no" and R("I don't have it", 16309) == "no"
+        and R("not yet, doing the quest", 16309) == "no")
+    check("amulet reply: neither", R("what's that?", 16309) == nil and R("lol", 16309) == nil)
+
+    ACT[777] = { fullName = "Onyxia's Lair", mapID = 249 }
+    local entry0 = entry
+    entry = { activityIDs = { 777 }, generalPlaystyle = 2, comment = "" }
+    check("listed for Onyxia: a raid that needs an item", MS:ListedRaidNeeding() == "onyxia", MS:ListedRaidNeeding())
+    local sent = {}
+    local sam0, scm0 = C_ChatInfo.SendAddonMessage, rawget(_G, "SendChatMessage")
+    C_ChatInfo.SendAddonMessage = function(pre, msg, ch, to) sent[#sent + 1] = { pre = pre, msg = msg, ch = ch, to = to } end
+    local whispered
+    rawset(_G, "SendChatMessage", function(msg, ch, _, to) whispered = { msg = msg, to = to } end)
+    MS.groupRequests = {}
+    -- (one with the addon: asked by a hidden message, and answers by itself)
+    local r1 = MS:AddGroupRequest("asks", "Withaddon", nil, "Player-1-1")
+    check("asked by the addon, hidden", r1.attRaid == "onyxia" and sent[1] and sent[1].msg == "A?|onyxia" and sent[1].to == "Withaddon",
+        sent[1] and sent[1].msg)
+    M.Fire("CHAT_MSG_ADDON", MS.JOIN_PREFIX, "A|onyxia|1", "WHISPER", "Withaddon")
+    check("their addon: carries it", r1.att == "yes" and r1.attBy == "addon")
+    -- (one without: asked with a click, the reply read)
+    local r2 = MS:AddGroupRequest("whisper", "Noaddon", "inv for ony?", "Player-1-2")
+    MS:GroupRequestAskAttunement(r2)
+    check("asked in a whisper", whispered and whispered.to == "Noaddon" and whispered.msg:find("Drakefire Amulet", 1, true), whispered and whispered.msg)
+    M.Fire("CHAT_MSG_WHISPER", "yep got it", "Noaddon", "", "", "", "", 0, 0, "", 0, 0, "Player-1-2")
+    local now2
+    for _, q in ipairs(MS:GroupRequests()) do if q.name == "Noaddon" then now2 = q end end
+    check("their reply read: yes, kept with the request", now2 and now2.att == "yes" and now2.attBy == "reply", now2 and now2.att)
+    local r3 = MS:AddGroupRequest("asks", "Nope", nil, "Player-1-3")
+    MS:GroupRequestAskAttunement(r3)
+    M.Fire("CHAT_MSG_WHISPER", "nah not yet", "Nope", "", "", "", "", 0, 0, "", 0, 0, "Player-1-3")
+    check("a no: marked", r3.att == "no")
+    -- (the window: Invite lit for a yes; Ask shown for one not asked yet)
+    local r4 = MS:AddGroupRequest("asks", "Fresh", nil, "Player-1-4")
+    f.nav.requests:GetScript("OnClick")(f.nav.requests)
+    local rows = {}
+    for _, row in ipairs(f.pages.requests.list.rows or {}) do if row.req then rows[row.req.name] = row end end
+    check("Invite lit for one who has it", rows.Withaddon and rows.Withaddon.b1.glow._shown and not (rows.Nope and rows.Nope.b1.glow._shown))
+    check("Ask about it, for one not asked", rows.Fresh and rows.Fresh.ask._shown and not rows.Withaddon.ask._shown)
+    check("the answers said by their names", rows.Withaddon.tags._text:find("Has the Drakefire Amulet", 1, true)
+        and rows.Nope.tags._text:find("No Drakefire Amulet", 1, true), rows.Withaddon.tags._text)
+    -- (asked by another leader: your addon answers whether you carry it)
+    sent = {}
+    rawset(_G, "GetItemCount", function(id) return id == 16309 and 1 or 0 end)
+    M.Fire("CHAT_MSG_ADDON", MS.JOIN_PREFIX, "A?|onyxia", "WHISPER", "Someleader")
+    check("asked: answered, carried", sent[1] and sent[1].msg == "A|onyxia|1" and sent[1].to == "Someleader", sent[1] and sent[1].msg)
+    rawset(_G, "GetItemCount", function() return 0 end)
+    -- (your own sign-up for Onyxia without it: said)
+    local n0 = #M.printed
+    MS:GroupFinderSignUp("Oleader", true, { name = "Onyxia's Lair", activities = {} }, true)
+    local said = false
+    for i = n0 + 1, #M.printed do if M.printed[i]:find("Drakefire Amulet", 1, true) then said = true end end
+    check("signing up for Onyxia without it: told", said)
+    rawset(_G, "GetItemCount", nil)
+    C_ChatInfo.SendAddonMessage = sam0; rawset(_G, "SendChatMessage", scm0)
+    MS.groupRequests = {}; entry = entry0
+end
+
 io.stdout:write("forever: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

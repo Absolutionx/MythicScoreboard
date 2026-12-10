@@ -1346,6 +1346,13 @@ end
 local function Party(name) local P = G("C_PartyInfo"); return (P and P[name]) or G(name) end
 function MS:GroupFinderSignUp(leader, solo, g, direct)
     if not leader then return false end
+    -- (a raid you can't enter without an item you don't carry: said first)
+    local needKey = self:RaidNeedingFor(g)
+    if needKey and self.RaidAttuned and self:RaidAttuned(needKey) == false then
+        local def = self.ForeverData and self.ForeverData.RAIDS and self.ForeverData.RAIDS[needKey]
+        MS.Say(_fmt(L["You don't carry the %s: you can't enter %s without it."], self:AttunementName(needKey) or "?",
+            def and def.name or "?"))
+    end
     local party = self:MyParty()
     if party.n > 1 then
         if solo and not party.canInvite then
@@ -1604,16 +1611,125 @@ function MS:AddGroupRequest(kind, name, text, guid)
         if self:GetBlacklistHide() then return end
     end
     local list = self.groupRequests
+    local kept
     for i = #list, 1, -1 do
-        if Short(list[i].name) == Short(name) and list[i].kind == kind then table.remove(list, i) end
+        if Short(list[i].name) == Short(name) then
+            kept = kept or (list[i].attRaid and list[i])
+            if list[i].kind == kind then table.remove(list, i) end
+        end
     end
     local r = { kind = kind, name = name, text = text and R(text) or nil, guid = guid, at = time() }
+    if kept then r.attRaid, r.att, r.attBy, r.attAsked = kept.attRaid, kept.att, kept.attBy, kept.attAsked end
     MS:GroupRequestInfo(r)
+    if kind == "whisper" or kind == "asks" then MS:GroupRequestAttunement(r) end
     _ins(list, 1, r)
     while #list > 20 do table.remove(list) end
     Changed()
     return r
 end
+
+-- ── A raid that needs an item to enter ─────────────────────────────────────
+-- Onyxia's Lair: every raider carries the Drakefire Amulet. Listed for it,
+-- each who wants in is asked whether they carry it: their addon answers by
+-- itself (a hidden message), and anyone else is asked with a click (Ask
+-- about the amulet, a whisper). Their reply is read: the amulet linked, or a
+-- yes ("yes", "yep", "got it"...), and Invite glows; a no is marked too.
+-- r.attRaid (the raid's key), r.att ("yes" | "no"), r.attBy ("addon" |
+-- "reply"), r.attAsked (when they were whispered).
+local ATT_ASK, ATT_ANSWER = "A?|", "A|"
+
+-- The raid your listing is for, if it needs an item: its key.
+function MS:ListedRaidNeeding()
+    local mine = self:MyListing()
+    if not (mine and self.RaidKeyFor and self.RaidAttunement) then return nil end
+    for _, id in ipairs(mine.ids) do
+        local a = Activity(id)
+        for _, name in ipairs({ a and a.name, a and a.info and R(a.info.fullName) }) do
+            local key = name and self:RaidKeyFor(name)
+            if key and self:RaidAttunement(key) then return key end
+        end
+    end
+    return nil
+end
+
+-- A listing's raid that needs an item (for your own sign-up), or nil.
+function MS:RaidNeedingFor(g)
+    if not (g and self.RaidKeyFor and self.RaidAttunement) then return nil end
+    for _, name in ipairs({ g.name, g.dungeon, g.other }) do
+        local key = type(name) == "string" and self:RaidKeyFor(name)
+        if key and self:RaidAttunement(key) then return key end
+    end
+    for _, a in ipairs(g.activities or {}) do
+        local key = a.name and self:RaidKeyFor(a.name)
+        if key and self:RaidAttunement(key) then return key end
+    end
+    return nil
+end
+
+-- The item's name, as the game has it (your language), or the addon's.
+function MS:AttunementName(key)
+    local need = key and self:RaidAttunement(key)
+    if not need then return nil end
+    local C = G("C_Item")
+    local get = (C and C.GetItemInfo) or G("GetItemInfo")
+    if get then
+        local ok, name = pcall(get, need.item)
+        if ok and type(name) == "string" and not MS.IsSecret(name) and name ~= "" then return name end
+    end
+    return need.name
+end
+
+function MS:GroupRequestAttunement(r)
+    local key = self:ListedRaidNeeding()
+    if not key then return end
+    r.attRaid = key
+    if r.att or r.attPinged or r.test then return end
+    r.attPinged = true
+    local C = G("C_ChatInfo")
+    if C and C.SendAddonMessage then pcall(C.SendAddonMessage, MS.JOIN_PREFIX, ATT_ASK .. key, "WHISPER", r.name) end
+end
+
+function MS:GroupRequestAskAttunement(r)
+    local name = r and r.attRaid and self:AttunementName(r.attRaid)
+    if not name then return false end
+    r.attAsked = time()
+    if r.test then MS.Say(_fmt("(Test) " .. L["Do you have the %s?"], name)); Changed(); return true end
+    local send = G("SendChatMessage")
+    local ok = send and pcall(send, _fmt(L["Do you have the %s?"], name), "WHISPER", nil, r.name)
+    Changed()
+    return ok and true or false
+end
+
+-- A reply, read: the item linked, or yes or no in words (English: other
+-- languages are left to the link). nil: neither.
+local YES_FIRST = { yes = true, yep = true, yeah = true, ye = true, y = true, ya = true, yup = true, yea = true,
+    ofc = true, sure = true, yah = true, yesh = true, yessir = true, aye = true }
+local YES_PHRASES = { "got it", "have it", "i do", "i have", "of course", "got the", "have the", "on me" }
+local NO_PHRASES = { "don't", "dont", "do not", "not yet", "nope", "nah", "haven't", "havent", "no amulet" }
+function MS.ReadAttunementReply(text, item)
+    if type(text) ~= "string" or MS.IsSecret(text) then return nil end
+    if item and text:find("|Hitem:" .. item .. ":", 1, true) then return "yes" end
+    local t = " " .. text:lower():gsub("[%p%c]", function(c) return c == "'" and "'" or " " end) .. " "
+    for _, ph in ipairs(NO_PHRASES) do if t:find(" " .. ph .. " ", 1, true) or t:find(" " .. ph, 1, true) then return "no" end end
+    local first = t:match("^%s*(%S+)")
+    if first == "no" or first == "n" then return "no" end
+    if first and YES_FIRST[first] then return "yes" end
+    for _, ph in ipairs(YES_PHRASES) do if t:find(" " .. ph .. " ", 1, true) then return "yes" end end
+    return nil
+end
+
+local function SetAttunement(name, answer, by)
+    local any = false
+    for _, r in ipairs(MS.groupRequests) do
+        if r.attRaid and Short(r.name) == Short(name) and (by == "addon" or (r.attAsked and not r.att)) then
+            r.att, r.attBy = answer, by
+            any = true
+        end
+    end
+    if any then Changed() end
+    return any
+end
+MS._GroupSetAttunement = SetAttunement
 
 -- ── Who they are ───────────────────────────────────────────────────────────
 -- What the game and the addon know about someone who wants in, worked out
@@ -2309,6 +2425,14 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
     elseif event == "CHAT_MSG_WHISPER" then
         -- (the 12th of the whisper's details is the sender's player ID)
         local guid = select(10, ...)
+        -- (a reply about the amulet, from someone asked: read before it's
+        -- kept as a request, so the answer goes with it)
+        local key = MS:ListedRaidNeeding()
+        local need = key and MS:RaidAttunement(key)
+        if need then
+            local answer = MS.ReadAttunementReply(a1, need.item)
+            if answer then SetAttunement(a2, answer, "reply") end
+        end
         if MS:MyListing() then MS:AddGroupRequest("whisper", a2, a1, guid) end
         -- (the leader you signed up with, answering: the We're joining box)
         if joinTest and a1 == TEST_WHISPER then joinTest.whisper = { sender = a2, guid = guid }; return end
@@ -2326,6 +2450,18 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
         if a1 ~= JOIN_PREFIX or type(a2) ~= "string" or type(sender) ~= "string" then return end
         if MS.IsSecret and (MS.IsSecret(a2) or MS.IsSecret(sender)) then return end
         if joinTest and a2:find("^T|") then joinTest.got[a2] = sender; return end
+        -- (a leader asking whether you carry a raid's item; your answer)
+        local askKey = a2:match("^A%?|(%w+)$")
+        if askKey then
+            local carried = MS.RaidAttuned and MS:RaidAttuned(askKey)
+            local C = G("C_ChatInfo")
+            if carried ~= nil and C and C.SendAddonMessage then
+                pcall(C.SendAddonMessage, JOIN_PREFIX, ATT_ANSWER .. askKey .. "|" .. (carried and "1" or "0"), "WHISPER", sender)
+            end
+            return
+        end
+        local ansKey, ans = a2:match("^A|(%w+)|([01])$")
+        if ansKey then SetAttunement(sender, ans == "1" and "yes" or "no", "addon"); return end
         local leader, guid = a2:match("^J|([^|]+)|?(.*)$")
         if leader and not SameName(sender, MS:UnitPlayerName("player")) and MS.onJoinAsked then
             MS.onJoinAsked(sender, leader, guid ~= "" and guid or nil)
