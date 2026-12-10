@@ -1026,6 +1026,72 @@ local function RequestList(parent)
     return sl
 end
 
+-- ── Your group (a list) ────────────────────────────────────────────────────
+-- One line a member: role, class icon, name in their class colour, what's
+-- known of them (Leader, Friend, Guild, runs together, your blacklist), and
+-- at the right their level and where they are, or Offline or Dead.
+local GM_H = 30
+local function GroupMemberList(parent)
+    local sl = UI.MakeScrollFrame(parent)
+    local content = sl.scrollContent
+    local w = CW - 2 * PAD
+    content:SetWidth(w)
+    sl.rows = {}
+    local function MakeMemberRow()
+        local r = CreateFrame("Frame", nil, content)
+        r:SetSize(w - 8, GM_H - 4)
+        r.bg = Solid(r, "BACKGROUND", 0, 1, 1, 1, 0.025); r.bg:SetAllPoints()
+        r.role = RoleIcon(r, 16); r.role:SetPoint("LEFT", 10, 0)
+        r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetTexture(CLASS_TEX); r.icon:SetSize(18, 18)
+        r.icon:SetPoint("LEFT", r.role, "RIGHT", 6, 0)
+        r.name = Text(r, "semibold", 13, P.ivory); r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+        r.name:SetWidth(170); r.name:SetWordWrap(false)
+        r.tags = Text(r, "medium", 12, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
+        r.tags:SetWidth(w - 560); r.tags:SetWordWrap(false)
+        r.where = Text(r, "medium", 12, P.ash, "RIGHT"); r.where:SetPoint("RIGHT", -10, 0)
+        r.where:SetWidth(210); r.where:SetWordWrap(false)
+        r.level = Text(r, "medium", 12, P.ash, "RIGHT"); r.level:SetPoint("RIGHT", r.where, "LEFT", -14, 0)
+        r.level:SetWidth(60)
+        return r
+    end
+    function sl.Fill(list)
+        local y = 0
+        for i, m in ipairs(list) do
+            local r = sl.rows[i] or MakeMemberRow()
+            sl.rows[i] = r
+            SetRole(r.role, m.role); r.role:SetShown(m.role ~= nil)
+            local cc = UI.CLASS_ICON_COORDS[m.class or "UNKNOWN"] or UI.CLASS_ICON_COORDS.UNKNOWN
+            r.icon:SetTexCoord(cc[1], cc[2], cc[3], cc[4]); r.icon:SetShown(m.class ~= nil)
+            r.name:SetText((m.name:gsub("%-", " ", 1)))
+            local cr, cg, cb = UI.ClassColor(m.class or "UNKNOWN")
+            if m.class then r.name:SetTextColor(cr, cg, cb) else r.name:SetTextColor(P.ivory[1], P.ivory[2], P.ivory[3]) end
+            local tags, i2 = {}, m.info or {}
+            if m.leader then tags[#tags + 1] = Coloured(L["Leader"], P.bronzeHi) end
+            if i2.black then tags[#tags + 1] = Coloured(L["Blacklist"], RED) end
+            if i2.friend then tags[#tags + 1] = Coloured(L["Friend"], FRIEND_COL) end
+            if i2.guild then tags[#tags + 1] = Coloured(L["Guild"], GUILD_COL) end
+            if i2.played and (i2.played.runs or 0) > 0 then
+                tags[#tags + 1] = Coloured(_fmt(L["%d runs together, %d cleared"], i2.played.runs, i2.played.cleared or 0), P.bronzeHi)
+            end
+            r.tags:SetText(table.concat(tags, "  "))
+            r.level:SetText(m.level and _fmt(L["Level %d"], m.level) or "")
+            if not m.online then r.where:SetText(Coloured(L["Offline"], P.ash)); r.name:SetAlpha(0.5)
+            else
+                r.name:SetAlpha(1)
+                r.where:SetText(m.dead and Coloured(L["Dead"], RED) .. (m.zone and ("  ·  " .. m.zone) or "") or (m.zone or ""))
+            end
+            r:ClearAllPoints(); r:SetPoint("TOPLEFT", 4, -y)
+            r:Show()
+            y = y + GM_H
+        end
+        for i = #list + 1, #sl.rows do sl.rows[i]:Hide() end
+        content:SetHeight(_max(1, y))
+        sl.UpdateRange()
+        return #list
+    end
+    return sl
+end
+
 -- ── The pages ──────────────────────────────────────────────────────────────
 local function Page(f)
     local pg = CreateFrame("Frame", nil, f)
@@ -1226,6 +1292,14 @@ local function BuildListing(f)
     pg.wantList:SetPoint("TOPLEFT", wh, "BOTTOMLEFT", -4, -10)
     pg.wantList:SetPoint("BOTTOMRIGHT", sum, "BOTTOMRIGHT", -PAD + 12, 12)
     pg.want = pg.wantList.rows                  -- (for tests)
+    -- (your group, when someone else leads it: its members, in place of who
+    -- wants in, which goes to the leader)
+    pg.groupHead = Heading(sum, L["Your group"]); pg.groupHead:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -20)
+    pg.groupCount = Text(sum, "medium", 12, P.ash); pg.groupCount:SetPoint("LEFT", pg.groupHead, "RIGHT", 8, -1)
+    pg.groupList = GroupMemberList(sum)
+    pg.groupList:SetPoint("TOPLEFT", pg.groupHead, "BOTTOMLEFT", -4, -10)
+    pg.groupList:SetPoint("BOTTOMRIGHT", sum, "BOTTOMRIGHT", -PAD + 12, 12)
+    pg.wantHead = wh
 
     -- ── The edit screen ──
     local ed = CreateFrame("Frame", nil, pg)
@@ -1518,7 +1592,12 @@ local function BuildListing(f)
         if not mine then return end
         local left = mine.duration and mine.duration > 0 and ("  ·  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""
         pg.listedTime:SetText(Clock(MS:ListedFor() or 0) .. left)
-        if Sig(mine) ~= pg.sig then pg.FillSummary() end
+        if Sig(mine) ~= pg.sig then pg.FillSummary() return end
+        -- (your group's members: where they are kept up, every few seconds)
+        if pg.groupList:IsShown() and GetTime() - (pg.membersAt or 0) >= 5 then
+            pg.membersAt = GetTime()
+            pg.groupCount:SetText(tostring(pg.groupList.Fill(MS:MyGroupMembers())))
+        end
     end
     local namesFor, namesLevel                   -- (dungeon names by id, for your level)
     function pg.FillSummary()
@@ -1548,6 +1627,15 @@ local function BuildListing(f)
         if mine.comment and mine.comment ~= "" then me[#me + 1] = Coloured("\"" .. mine.comment .. "\"", P.ivory) end
         if mine.newFriendly then me[#me + 1] = L["New players welcome"] end
         pg.me:SetText(table.concat(me, "   ·   "))
+        -- (who wants in goes to the leader; anyone else sees the group)
+        pg.wantHead:SetShown(lead); pg.wantCount:SetShown(lead); pg.wantList:SetShown(lead)
+        pg.groupHead:SetShown(not lead); pg.groupCount:SetShown(not lead); pg.groupList:SetShown(not lead)
+        if not lead then
+            pg.wantEmpty:Hide()
+            local n = pg.groupList.Fill(MS:MyGroupMembers())
+            pg.groupCount:SetText(n > 0 and tostring(n) or "")
+            return
+        end
         local list = {}
         for _, q in ipairs(MS:GroupRequests()) do if q.kind ~= "declined" then list[#list + 1] = q end end
         pg.wantList.Fill(list)

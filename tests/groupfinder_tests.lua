@@ -1489,5 +1489,35 @@ do
     check("/who: your own realm left off still matches (retail)", them("Ally", "Ally-Realm") and them("Ally-Realm", "Ally"))
 end
 
+-- Your listing, someone else leading: your group's members in place of who
+-- wants in.
+do
+    local entry0 = entry
+    entry = { activityIDs = { 1 }, comment = "", generalPlaystyle = 2 }
+    local R = {
+        { "Tank-Ironside", 0, 1, 60, "Warrior", "WARRIOR", "Orgrimmar", true, false, nil, nil, "TANK" },
+        { "Boss-Leader", 2, 1, 60, "Mage", "MAGE", "Onyxia's Lair", true, false, nil, nil, "DAMAGER" },
+        { "Heal-Er", 0, 1, 58, "Priest", "PRIEST", nil, false, false, nil, nil, "HEALER" },
+        { "Dps-Dead", 0, 1, 60, "Rogue", "ROGUE", "Onyxia's Lair", true, true, nil, nil, "DAMAGER" },
+    }
+    local gi0, gn0, ig0, gl0 = rawget(_G, "GetRaidRosterInfo"), rawget(_G, "GetNumGroupMembers"), rawget(_G, "IsInGroup"), rawget(_G, "UnitIsGroupLeader")
+    rawset(_G, "GetRaidRosterInfo", function(i) local t = R[i]; if t then return unpack(t, 1, 12) end end)
+    rawset(_G, "GetNumGroupMembers", function() return #R end)
+    rawset(_G, "IsInGroup", function() return true end)
+    rawset(_G, "UnitIsGroupLeader", function() return false end)
+    local ms = MS:MyGroupMembers()
+    check("your group: the leader first, then tank, healer, damage",
+        #ms == 4 and ms[1].name == "Boss-Leader" and ms[1].leader and ms[2].role == "TANK" and ms[3].role == "HEALER", ms[1] and ms[1].name)
+    check("your group: offline and dead read", not ms[3].online and ms[4].dead and ms[2].zone == "Orgrimmar")
+    MS.UI.ShowGroupPage("listing")
+    local lp = f.pages.listing
+    if lp.FillSummary then lp.FillSummary() end
+    local shown = lp.groupList and lp.groupList._shown ~= false and lp.groupList.rows[1] and lp.groupList.rows[1].name._text
+    check("not the leader: the members shown, not who wants in", shown == "Boss Leader" and lp.wantHead._shown == false, shown)
+    rawset(_G, "GetRaidRosterInfo", gi0); rawset(_G, "GetNumGroupMembers", gn0)
+    rawset(_G, "IsInGroup", ig0); rawset(_G, "UnitIsGroupLeader", gl0)
+    entry = entry0
+end
+
 io.stdout:write("forever: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

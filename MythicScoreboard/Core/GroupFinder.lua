@@ -1813,6 +1813,39 @@ function MS:GroupRequestInfo(r)
     return info
 end
 
+-- Your own group, as the game has it: each member's name, class, level,
+-- role, zone, whether they're online or dead, who leads, and what's known of
+-- them (Friend, Guild, runs together, your blacklist). The leader first,
+-- then tanks, healers and damage, by name.
+local ROLE_ORDER = { TANK = 1, HEALER = 2, DAMAGER = 3 }
+function MS:MyGroupMembers()
+    local n = G("GetNumGroupMembers") and GetNumGroupMembers() or 0
+    local roster = G("GetRaidRosterInfo")
+    local out = {}
+    if n == 0 or not roster then return out end
+    for i = 1, n do
+        local ok, name, rank, _, level, _, class, zone, online, dead, _, _, role = pcall(roster, i)
+        name = ok and R(name)
+        if name then
+            local okG, guid = pcall(G("UnitGUID") or function() end, name)
+            local m = { name = name, guid = okG and R(guid) or nil, class = R(class), level = RN(level),
+                zone = R(zone), online = online ~= false, dead = dead and true or false,
+                leader = rank == 2, assist = rank == 1,
+                role = (R(role) and role ~= "NONE") and role or nil }
+            MS:GroupRequestInfo(m)
+            m.class = m.class or (m.info and m.info.class)
+            out[#out + 1] = m
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.leader ~= b.leader then return a.leader end
+        local ra, rb = ROLE_ORDER[a.role or "DAMAGER"] or 3, ROLE_ORDER[b.role or "DAMAGER"] or 3
+        if ra ~= rb then return ra < rb end
+        return a.name < b.name
+    end)
+    return out
+end
+
 -- /who for one of them (from a button: the game wants a click): their
 -- level, guild and where they are, a moment later. r.who = { level, guild,
 -- zone, class } or { offline = true }. The game shows a /who's answer in its
