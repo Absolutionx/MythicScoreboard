@@ -184,10 +184,11 @@ function Pages.Dumps(side)
     if #dumps == 0 then Heading(side, "(none yet)") end
 end
 
-local function LogText()
+-- (live: the newest 200 lines; asked for, the newest 1500)
+local function LogText(lines)
     local log = Dev.Loaded() and Dev.DB().log or {}
     local out = {}
-    for i = _max(1, #log - 1500), #log do out[#out + 1] = log[i].line end
+    for i = _max(1, #log - (lines or 1500) + 1), #log do out[#out + 1] = log[i].line end
     return _fmt("%d lines recorded (the newest %d below). Recorder %s.\n\n%s", #log, #out,
         Dev.DB().recording and "on" or "off", _concat(out, "\n"))
 end
@@ -388,8 +389,10 @@ function Dev.OnChanged(what)
     if what == "dumps" and frame.page == "Dumps" then Pages.Refresh()
     elseif what == "checks" and frame.page == "Tests" then Show(TestsText(Dev.DB().checks), "Checks")
     elseif what == "log" and frame.page == "Recorder" and not pending then
+        -- (at most every 3 seconds, the newest 200 lines: a few thousand
+        -- lines laid out again twice a second stalled the game in a fight)
         pending = true
-        C_Timer.After(0.5, function() pending = false; if frame:IsShown() and frame.page == "Recorder" then Show(LogText(), "Recorder") end end)
+        C_Timer.After(3, function() pending = false; if frame:IsShown() and frame.page == "Recorder" then Show(LogText(200), "Recorder") end end)
     end
 end
 

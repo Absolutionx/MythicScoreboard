@@ -56,8 +56,16 @@ function Dev.Log(line)
     local db = Dev.DB()
     if not db.recording then return end
     local e = { t = time(), line = _fmt("%s  [%s]  %s", date("%H:%M:%S"), where, line) }
-    db.log[#db.log + 1] = e
-    if #db.log > Dev.MAX_LOG then table.remove(db.log, 1) end
+    local log = db.log
+    log[#log + 1] = e
+    -- (trimmed in one go a few hundred over, not a line at a time: taking the
+    -- first of 4000 off moves all the rest, and in a fight that's every
+    -- line)
+    if #log > Dev.MAX_LOG + 400 then
+        local keep, from = {}, #log - Dev.MAX_LOG + 1
+        for i = from, #log do keep[#keep + 1] = log[i] end
+        db.log = keep
+    end
     if Dev.OnChanged then Dev.OnChanged("log") end
 end
 
@@ -131,6 +139,19 @@ for _, ev in ipairs(EVENTS) do
     if pcall(rec.RegisterEvent, rec, ev) then Dev.registered[#Dev.registered + 1] = ev
     else Dev.notRegistered[#Dev.notRegistered + 1] = ev end
 end
+-- The game's error line ("Spell is not ready yet", "Out of range") comes
+-- many times a second in a fight: the same one again within 10 seconds is
+-- counted, not written, and the count goes with the next one written.
+local lastErr, lastErrAt, errRepeats = nil, 0, 0
+function Handlers.UI_ERROR_MESSAGE(...)
+    local text = Args(...)
+    local now = GetTime()
+    if text == lastErr and now - lastErrAt < 10 then errRepeats = errRepeats + 1; return end
+    local more = errRepeats > 0 and _fmt("  (the one before, %d more times)", errRepeats) or ""
+    lastErr, lastErrAt, errRepeats = text, now, 0
+    Dev.Log("UI_ERROR_MESSAGE  " .. text .. more)
+end
+
 rec:SetScript("OnEvent", function(_, event, ...)
     local h = Handlers[event]
     if h then

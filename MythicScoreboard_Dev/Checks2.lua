@@ -139,7 +139,12 @@ end)
 local seenCLEU = 0
 local cl = CreateFrame("Frame")
 local cleuOK = pcall(cl.RegisterEvent, cl, "COMBAT_LOG_EVENT_UNFILTERED")
-cl:SetScript("OnEvent", function() seenCLEU = seenCLEU + 1 end)
+-- (enough heard to say it works: no more listening, in a raid it's hundreds
+-- a second)
+cl:SetScript("OnEvent", function(self)
+    seenCLEU = seenCLEU + 1
+    if seenCLEU >= 200 then self:UnregisterAllEvents() end
+end)
 
 -- (the add-on doesn't use it: it reads the game's damage meter. Said for
 -- what it's worth, never a failure.)
