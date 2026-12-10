@@ -822,28 +822,28 @@ function UI.BuildDungeonPicker(f, anchor)
 end
 
 -- ── Who wants in (a row) ───────────────────────────────────────────────────
-local REQ_H = 66
+local REQ_H = 74
 local FRIEND_COL, GUILD_COL = { 0.51, 0.77, 1 }, { 0.25, 1, 0.25 }
 local function MakeRequestRow(parent, w)
     local r = Panel(parent)
     r:SetSize(w, REQ_H - 6)
-    r.name = Text(r, "semibold", 14, P.ivory); r.name:SetPoint("TOPLEFT", 12, -7)
-    r.tags = Text(r, "semibold", 11, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
-    r.what = Text(r, "regular", 12, P.ash); r.what:SetPoint("TOPLEFT", 12, -25)
+    r.name = Text(r, "semibold", 16, P.ivory); r.name:SetPoint("TOPLEFT", 12, -8)
+    r.tags = Text(r, "semibold", 13, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
+    r.what = Text(r, "regular", 14, P.ash); r.what:SetPoint("TOPLEFT", 12, -29)
     r.what:SetWordWrap(false)
-    r.about = Text(r, "medium", 11, P.ash); r.about:SetPoint("TOPLEFT", 12, -42)
+    r.about = Text(r, "medium", 13, P.ash); r.about:SetPoint("TOPLEFT", 12, -48)
     r.about:SetWordWrap(false)
     -- (what they listed for, the full list: under the rest, as many lines as it takes)
-    r.listed = Text(r, "medium", 11, P.ash); r.listed:SetPoint("TOPLEFT", 12, -59)
+    r.listed = Text(r, "medium", 13, P.ash); r.listed:SetPoint("TOPLEFT", 12, -67)
     r.listed:SetWidth(w - 24); r.listed:SetWordWrap(true)
-    r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("TOPRIGHT", -8, -18)
+    r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("TOPRIGHT", -8, -22)
     r.b1:HookScript("OnEnter", function(self)
         if not self.tip then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tip, 1, 1, 1); GameTooltip:Show()
     end)
     r.b1:HookScript("OnLeave", function(self) if self.tip then GameTooltip:Hide() end end)
-    -- (they carry the raid's item: Invite lit up in bronze)
-    r.b1.glow = Solid(r.b1, "OVERLAY", 0, P.bronze[1], P.bronze[2], P.bronze[3], 0.22); r.b1.glow:SetAllPoints(); r.b1.glow:Hide()
+    -- (they carry the raid's item: Invite's edge brighter, no fill; the row
+    -- itself edged in bronze, below)
     r.b1.glowEdge = Outline(r.b1, P.bronzeHi, 1, "OVERLAY", 1)
     for _, t in ipairs(r.b1.glowEdge) do t:Hide() end
     r.b2 = Button(r, L["Message"]); r.b2:SetPoint("RIGHT", r.b1, "LEFT", -6, 0)
@@ -933,7 +933,6 @@ local function FillRequestRow(row, q)
     row.what:SetPoint("RIGHT", edge, "LEFT", -8, 0)
     row.about:SetPoint("RIGHT", edge, "LEFT", -8, 0)
     local lit = q.att == "yes" and q.kind ~= "declined"
-    row.b1.glow:SetShown(lit)
     for _, t in ipairs(row.b1.glowEdge) do t:SetShown(lit) end
     local when = Coloured(Ago(time() - (q.at or time())), P.ash)
     row.b2:Show()
@@ -968,7 +967,7 @@ local function FillRequestRow(row, q)
     local extra = 0
     if lf then
         local h = row.listed.GetStringHeight and row.listed:GetStringHeight() or 0
-        extra = _max(14, h or 0) + 6
+        extra = _max(16, h or 0) + 6
     end
     row:SetHeight(REQ_H - 6 + extra)
     row.h = REQ_H + extra
@@ -976,7 +975,8 @@ local function FillRequestRow(row, q)
     row.who:SetScript("OnClick", function() MS:GroupRequestWho(q) end)
     -- (on your blacklist already: the button takes them off it; the row edged in red)
     local black = q.info and q.info.black
-    row.line:SetColor((black or q.kind == "declined") and RED or P.line, 1)
+    -- (they carry the raid's item: the row edged in bronze)
+    row.line:SetColor((black or q.kind == "declined") and RED or (q.att == "yes" and P.bronzeHi) or P.line, 1)
     row.black.Label(black and L["Unblacklist"] or L["Blacklist"], black and 92 or 76)
     row.black:SetScript("OnClick", function() MS:GroupRequestBlacklist(q) end)
     -- (x: an invite or ask to join turned down, as Decline; anything else just cleared)

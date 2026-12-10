@@ -1397,7 +1397,7 @@ do
     f.nav.requests:GetScript("OnClick")(f.nav.requests)
     local rows = {}
     for _, row in ipairs(f.pages.requests.list.rows or {}) do if row.req then rows[row.req.name] = row end end
-    check("Invite lit for one who has it", rows.Withaddon and rows.Withaddon.b1.glow._shown and not (rows.Nope and rows.Nope.b1.glow._shown))
+    check("Invite edged for one who has it", rows.Withaddon and rows.Withaddon.b1.glowEdge[1]._shown and not (rows.Nope and rows.Nope.b1.glowEdge[1]._shown))
     check("Ask about it, for one not asked", rows.Fresh and rows.Fresh.ask._shown and not rows.Withaddon.ask._shown)
     check("the answers said by their names", rows.Withaddon.tags._text:find("Has the Drakefire Amulet", 1, true)
         and rows.Nope.tags._text:find("No Drakefire Amulet", 1, true), rows.Withaddon.tags._text)
