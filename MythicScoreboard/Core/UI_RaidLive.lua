@@ -12,7 +12,7 @@ local _fmt, _floor, _max, _min, _ceil = string.format, math.floor, math.max, mat
 -- open raid window showing it is brought up to date between pulls.
 
 local FRAME_EVERY  = 1.5     -- seconds: the in-run frame, at most this often
-local WINDOW_EVERY = 10      -- the raid window, at most this often (between pulls only)
+local WINDOW_EVERY = 5       -- the raid window, at most this often (its timeline going on)
 local SHOW_BOSSES  = 9       -- more than this: kills folded into one line, the rest shortened
 
 local function Clock(s)
@@ -209,6 +209,9 @@ function UI.RaidView(run)
                                       stats = p.stats, at = _min(1, p.e / time_), t = p.kill and Clock(p.e) or nil }
         end
     end
+    -- (the fight going on, up to now: the timeline draws it as it goes)
+    local lp = run.pulls[#run.pulls]
+    if run.live and lp and lp.s and not lp.e then v.livePull = { s = lp.s, e = _max(lp.s, time_), name = lp.name } end
     for i, e in ipairs(run.loot or {}) do v.loot[i] = Item(e) end
     v.frame = FrameOf(run, v)
     views[run.id] = v
@@ -316,14 +319,24 @@ local function RefreshFrame()
     refreshing = false
 end
 
+local again = false
+local pump
 local function RefreshWindow()
     windowDue = false
     local win = UI.RaidWindowShown()
     local cur = MS.CurrentRaid and MS:CurrentRaid()
     if not (win and cur and win.run and (win.run.base or win.run).run == cur) then return end
-    local last = cur.pulls[#cur.pulls]
-    if last and not last.e then windowDue = true; return end      -- (not during a fight)
     lastWindow = GetTime()
+    -- (as dungeons: the time and the timeline go on, a fight included: drawn
+    -- again in a few seconds while it's open on the raid you're in)
+    stale[cur.id] = true
+    if not again then
+        again = true
+        C_Timer.After(WINDOW_EVERY, function()
+            again = false
+            if MS:CurrentRaid() and UI.RaidWindowShown() then windowDue = true; pump:Show() end
+        end)
+    end
     local v = UI.RaidView(cur)
     if win.run == v then return end
     local pt, rel, rp, x, y = win:GetPoint()
@@ -334,7 +347,7 @@ local function RefreshWindow()
     if f and tab and f.tabs[tab] and f.tabs[tab]:GetScript("OnClick") then f.tabs[tab]:GetScript("OnClick")(f.tabs[tab]) end
 end
 
-local pump = CreateFrame("Frame", nil, UIParent)
+pump = CreateFrame("Frame", nil, UIParent)
 pump:SetScript("OnUpdate", function(self)
     local now = GetTime()
     if frameDue and now - lastFrame >= FRAME_EVERY then
