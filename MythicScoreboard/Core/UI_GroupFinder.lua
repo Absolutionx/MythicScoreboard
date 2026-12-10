@@ -952,7 +952,10 @@ local function FillRequestRow(row, q)
         row.b1:SetScript("OnClick", function() MS:GroupRequestInvite(q) end)
         row.b2:SetScript("OnClick", function() MS:GroupFinderMessage(q.name) end)
     else
-        row.what:SetText((q.kind == "asks" and L["asks to join"] or L["invited you"]) .. "  ·  " .. when)
+        -- (their reply about the amulet, as they wrote it)
+        local said = q.attReply and ("  ·  " .. Coloured(L["replied"], P.ash) .. " "
+            .. Coloured("\"" .. q.attReply .. "\"", P.ivory)) or ""
+        row.what:SetText((q.kind == "asks" and L["asks to join"] or L["invited you"]) .. "  ·  " .. when .. said)
         row.b1.Label(q.kind == "asks" and L["Invite"] or L["Accept"], 70); row.b2.Label(L["Decline"], 70)
         row.b1.tip = nil
         row.b1:SetScript("OnClick", function() MS:GroupRequestAnswer(q, true) end)

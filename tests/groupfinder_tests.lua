@@ -1424,6 +1424,20 @@ do
     MS:GroupRequestAskAttunement(tr2)
     M.Fire("CHAT_MSG_WHISPER", "yep", "Spaced Surname")
     check("a sender with a space before the surname: matched", tr2.att == "yes", tr2.att)
+    check("their reply kept, as written", tr2.attReply == "yep", tr2.attReply)
+    local tr3 = MS:AddGroupRequest("asks", "Puzzled"); tr3.test = true; tr3.attRaid = "onyxia"
+    MS:GroupRequestAskAttunement(tr3)
+    M.Fire("CHAT_MSG_WHISPER", "what amulet?", "Puzzled-Surname")
+    check("a reply read as neither: still kept to show", tr3.attReply == "what amulet?" and tr3.att == nil)
+    local tr4 = MS:AddGroupRequest("asks", "Notasked"); tr4.test = true; tr4.attRaid = "onyxia"
+    M.Fire("CHAT_MSG_WHISPER", "hello", "Notasked")
+    check("not asked yet: their whisper isn't taken as a reply", tr4.attReply == nil)
+    MS.UI.ShowGroupPage("requests")
+    local shown
+    for _, row in ipairs(f.pages.requests.list.rows or {}) do
+        if row.req == tr3 then shown = row.what._text end
+    end
+    check("the reply shown in the row", shown and shown:find("what amulet?", 1, true) and shown:find("replied", 1, true), shown)
     C_ChatInfo.SendAddonMessage = sam0; rawset(_G, "SendChatMessage", scm0)
     MS.groupRequests = {}; entry = entry0
 end

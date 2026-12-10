@@ -1621,7 +1621,9 @@ function MS:AddGroupRequest(kind, name, text, guid)
         end
     end
     local r = { kind = kind, name = name, text = text and R(text) or nil, guid = guid, at = time() }
-    if kept then r.attRaid, r.att, r.attBy, r.attAsked = kept.attRaid, kept.att, kept.attBy, kept.attAsked end
+    if kept then
+        r.attRaid, r.att, r.attBy, r.attAsked, r.attReply = kept.attRaid, kept.att, kept.attBy, kept.attAsked, kept.attReply
+    end
     MS:GroupRequestInfo(r)
     if kind == "whisper" or kind == "asks" then MS:GroupRequestAttunement(r) end
     _ins(list, 1, r)
@@ -2439,6 +2441,14 @@ watch:SetScript("OnEvent", function(_, event, a1, a2, ...)
         end
         local need = key and MS:RaidAttunement(key)
         if need then
+            -- (what they said back, kept to show: read as yes or no or not)
+            if type(a1) == "string" and not MS.IsSecret(a1) and not MS.IsSecret(a2) then
+                local any = false
+                for _, r in ipairs(MS.groupRequests) do
+                    if r.attRaid and r.attAsked and Short(r.name) == Short(a2) then r.attReply = a1; any = true end
+                end
+                if any then Changed() end
+            end
             local answer = MS.ReadAttunementReply(a1, need.item)
             if answer then SetAttunement(a2, answer, "reply") end
         end
