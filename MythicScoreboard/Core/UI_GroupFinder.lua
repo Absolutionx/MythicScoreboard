@@ -822,21 +822,21 @@ function UI.BuildDungeonPicker(f, anchor)
 end
 
 -- ── Who wants in (a row) ───────────────────────────────────────────────────
-local REQ_H = 74
+local REQ_H = 70
 local FRIEND_COL, GUILD_COL = { 0.51, 0.77, 1 }, { 0.25, 1, 0.25 }
 local function MakeRequestRow(parent, w)
     local r = Panel(parent)
     r:SetSize(w, REQ_H - 6)
-    r.name = Text(r, "semibold", 16, P.ivory); r.name:SetPoint("TOPLEFT", 12, -8)
-    r.tags = Text(r, "semibold", 13, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
-    r.what = Text(r, "regular", 14, P.ash); r.what:SetPoint("TOPLEFT", 12, -29)
+    r.name = Text(r, "semibold", 15, P.ivory); r.name:SetPoint("TOPLEFT", 12, -8)
+    r.tags = Text(r, "semibold", 12, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
+    r.what = Text(r, "regular", 13, P.ash); r.what:SetPoint("TOPLEFT", 12, -27)
     r.what:SetWordWrap(false)
-    r.about = Text(r, "medium", 13, P.ash); r.about:SetPoint("TOPLEFT", 12, -48)
+    r.about = Text(r, "medium", 12, P.ash); r.about:SetPoint("TOPLEFT", 12, -45)
     r.about:SetWordWrap(false)
     -- (what they listed for, the full list: under the rest, as many lines as it takes)
-    r.listed = Text(r, "medium", 13, P.ash); r.listed:SetPoint("TOPLEFT", 12, -67)
+    r.listed = Text(r, "medium", 12, P.ash); r.listed:SetPoint("TOPLEFT", 12, -63)
     r.listed:SetWidth(w - 24); r.listed:SetWordWrap(true)
-    r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("TOPRIGHT", -8, -22)
+    r.b1 = Button(r, L["Invite"], true); r.b1:SetPoint("TOPRIGHT", -8, -20)
     r.b1:HookScript("OnEnter", function(self)
         if not self.tip then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tip, 1, 1, 1); GameTooltip:Show()
@@ -967,7 +967,7 @@ local function FillRequestRow(row, q)
     local extra = 0
     if lf then
         local h = row.listed.GetStringHeight and row.listed:GetStringHeight() or 0
-        extra = _max(16, h or 0) + 6
+        extra = _max(15, h or 0) + 6
     end
     row:SetHeight(REQ_H - 6 + extra)
     row.h = REQ_H + extra
