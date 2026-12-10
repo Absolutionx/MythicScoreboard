@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.26.0
+
+### WoW Forever
+- **Raid numbers match the game's meter** (its Overall view): DPS and HPS are the meter's own, as on the dungeon scoreboard, not spread over the whole night's walking and waiting.
+- **One fight or the whole raid:** a new button by **Run history** lists every pull (its boss, kill or wipe, how long). Pick one to see that fight alone, or **Whole raid** to go back. The button says which is showing.
+- **Who was there:**
+  - A pull lists only the players in the raid for it.
+  - The whole raid no longer lists someone who left with nothing to their name.
+  - No more "Unknown" players: someone whose name the game hadn't loaded yet is added once it has.
+- **The raid clock waits for the first pull**, trash or boss, as in dungeons (the same setting). Deaths only count in the raid and after the pull, not someone dying out in the world.
+- **Onyxia:**
+  - The in-run frame's health bar stays on her, never an add you target; with no boss frames she's found through anyone's target.
+  - Her phases: phase 2 as she takes off (or with a Deep Breath), phase 3 as her health drops below 40%, no longer guessed from her yells.
+- **The raid window:**
+  - Escape closes it.
+  - Names with a space before the surname, as on the dungeon scoreboard.
+  - Death markers stay inside the window.
+- **The in-run frame** is lighter in a long fight: drawn again in place rather than made anew each time.
+- **Your listing, someone else leading:** your group's members, with their role, class, level, where they are, and Leader, Friend, Guild and runs together, in place of an empty "Who wants in".
+- **/who finds the right player** when several share a first name.
+
 ## 2.25.0
 
 ### WoW Forever
