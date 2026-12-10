@@ -1232,6 +1232,14 @@ do
     pk.rows[1]:GetScript("OnClick")(pk.rows[1])
     check("a category: searched for in it", sentP and sentP[1] == 1 and #sentP[7] == 1 and sentP[7][1] == 50, sentP and sentP[1])
     check("a category: the button says which", f.pick.label._text == "Quests & Zones", f.pick.label._text)
+    -- (its own list under it, as the dungeons have theirs: All, then each)
+    f.pick:GetScript("OnClick")(f.pick)
+    local names = {}
+    for _, r in ipairs(pk.rows) do if r._shown then names[#names + 1] = r.t._text end end
+    local joined = table.concat(names, "|")
+    check("a category: All, then each of its own, under the categories", joined:find("|All|", 1, true) ~= nil
+        and #names > 3, joined)
+    f.pick:GetScript("OnClick")(f.pick)
     f:GetScript("OnEvent")(f, "LFG_LIST_SEARCH_RESULTS_RECEIVED"); f:GetScript("OnUpdate")(f, 0.01); f:GetScript("OnUpdate")(f, 0.01)
     local quest
     for _, g in ipairs(f.shown or {}) do if g.id == 40 then quest = g end end

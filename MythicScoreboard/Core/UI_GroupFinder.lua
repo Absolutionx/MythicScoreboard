@@ -758,6 +758,11 @@ function UI.BuildDungeonPicker(f, anchor)
         if onDungeons then
             list[#list + 1] = { all = true, name = L["All dungeons"] }
             for _, x in ipairs(MS:ListableDungeons()) do list[#list + 1] = x end
+        elseif current then
+            -- (another category, raids say: all of it, then each of its own,
+            -- as the dungeons are; a click searches for that one)
+            list[#list + 1] = { all = true, name = L["All"] }
+            for _, x in ipairs(MS:ListableActivities(current)) do list[#list + 1] = x end
         end
         for i, x in ipairs(list) do
             local r = d.rows[i]
