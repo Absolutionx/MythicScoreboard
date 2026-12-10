@@ -16,7 +16,8 @@
   - For anyone else, **Ask about the Drakefire Amulet** whispers them for you. Their reply shows in the row as they wrote it, and a yes (or the amulet linked) is read for you.
   - A player who has it is edged in bronze, and Invite brightens.
   - Signing up for Onyxia without the amulet yourself, you're told you can't enter without it.
-- **Requests show the whole name** (surname too), in slightly bigger text.
+- **Requests show the whole name** (surname too), in slightly bigger text. A long whisper wraps onto more lines instead of being cut off.
+- **A `/reload` keeps your place:** your listed time carries on, and the Requests page keeps who wants in, with their answers.
 - **Group finder:**
   - Leaders' names in their class colour, a size up, with a bigger class icon. Players on their own are named too.
   - Play styles are colour-coded, and shown even when the game doesn't name one.
