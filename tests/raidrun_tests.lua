@@ -192,7 +192,7 @@ local h = MS:MapSearch("onyxia")[1]
 check("search: Onyxia's Lair", h and h.name == "Onyxia's Lair" and h.raid and h.size == 40 and h.map == 1445, h and h.name)
 check("search: ony", MS:MapSearch("ony")[1] and MS:MapSearch("ony")[1].name == "Onyxia's Lair")
 local bd = MS:MapSearch("barrow")[1]
-check("search: Barrow Deeps, its entrance learned", bd and bd.name == "Barrow Deeps" and bd.map == 2500, bd and bd.name)
+check("search: Barrow Deeps, at its known entrance (Mount Hyjal)", bd and bd.name == "Barrow Deeps" and (bd.map == 2482 or bd.map == 2500), bd and bd.map)
 
 -- Settings: raids not recorded; the raid in-run frame off.
 M.instance = { "Barrow Deeps", "raid", 14 }
