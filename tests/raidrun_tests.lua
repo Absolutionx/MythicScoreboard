@@ -388,5 +388,34 @@ M.instance = { "Winterspring", "none", 0 }; MS:CheckRaid()
 rawset(_G, "UnitHealth", uh0); rawset(_G, "UnitHealthMax", uhm0)
 M.roster.boss1 = nil
 
+-- Someone joining before the game has their name ("Unknown"): not written
+-- down as "Unknown", and added by name once it's loaded.
+do
+    M.instance = { "Onyxia's Lair", "raid", 14, 249 }
+    M.Fire("PLAYER_ENTERING_WORLD"); wait(2)
+    local cur = MS:CurrentRaid()
+    if cur then
+        local was = M.roster.party3
+        M.roster.party3 = { name = "Unknown", guid = "Player-1-FFF", class = "PRIEST", level = 60 }
+        M.Fire("GROUP_ROSTER_UPDATE"); wait(1)
+        local unknown, newbie = false, nil
+        for _, p in ipairs(cur.players) do if p.name == "Unknown" then unknown = true end end
+        check("a name not loaded yet: no \"Unknown\" in the raid", not unknown)
+        M.roster.party3.name = "Newbie"
+        M.Fire("UNIT_NAME_UPDATE", "party3"); wait(1)
+        for _, p in ipairs(cur.players) do if p.name:match("^Newbie") then newbie = p end end
+        check("their name loaded: added by it", newbie ~= nil and newbie.class == "PRIEST")
+        -- (one kept from before as "Unknown", nothing to them: let go)
+        table.insert(cur.players, { name = "Unknown", class = "UNKNOWN", damage = 0, healing = 0, taken = 0, deaths = 0, deathLog = {} })
+        M.Fire("GROUP_ROSTER_UPDATE"); wait(1)
+        unknown = false
+        for _, p in ipairs(cur.players) do if p.name == "Unknown" then unknown = true end end
+        check("an \"Unknown\" kept from before, with nothing to them: gone", not unknown)
+        M.roster.party3 = was
+    else
+        check("in Onyxia's Lair for the Unknown check", false)
+    end
+end
+
 io.stdout:write("raidrun_tests: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

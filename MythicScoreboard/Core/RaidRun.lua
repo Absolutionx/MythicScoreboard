@@ -194,13 +194,36 @@ local function GuessRole(p)
     return "DAMAGER"
 end
 
+-- (a name the game hasn't loaded yet: "Unknown", in the client's language)
+local function Unnamed(name)
+    return name == nil or name == "" or name == G("UNKNOWNOBJECT") or name == "Unknown"
+end
+
 local function Roster(run)
     local raid = G("IsInRaid") and IsInRaid()
+    -- Kept from before as "Unknown" with nothing to them: let go (they're
+    -- added again by name once the game has it).
+    for i = #run.players, 1, -1 do
+        local p = run.players[i]
+        if Unnamed(p.name) and (p.damage or 0) == 0 and (p.healing or 0) == 0 and (p.taken or 0) == 0
+                and (p.deaths or 0) == 0 then
+            if byName[p.name] == p then byName[p.name] = nil end
+            if p.guid and byGUID[p.guid] == p then byGUID[p.guid] = nil end
+            table.remove(run.players, i)
+        end
+    end
     for i, unit in ipairs(Units()) do
         local name = MS:UnitPlayerName(unit)
+        if Unnamed(name) then name = nil end     -- (not yet: the next look)
         if name then
             local guid = MS.UnitGUIDReadable and MS.UnitGUIDReadable(unit)
             local p = (guid and byGUID[guid]) or byName[name]
+            -- (written down as "Unknown" before the game had their name:
+            -- named now)
+            if p and Unnamed(p.name) then
+                if byName[p.name] == p then byName[p.name] = nil end
+                p.name = name; byName[name] = p
+            end
             if not p then
                 p = { name = name, class = "UNKNOWN", role = "DAMAGER", damage = 0, healing = 0, taken = 0,
                       kicks = 0, dispels = 0, deaths = 0, deathLog = {} }
@@ -648,6 +671,10 @@ for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
     MS:On(ev, function() C_Timer.After(1, Check); C_Timer.After(4, Check) end)
 end
 MS:On("GROUP_ROSTER_UPDATE", function() if current then Roster(current) end end)
+-- (a name the game had as "Unknown" when they joined, loaded now)
+MS:On("UNIT_NAME_UPDATE", function(_, unit)
+    if current and type(unit) == "string" and (unit:find("^raid%d") or unit:find("^party%d")) then Roster(current) end
+end)
 MS:On("ENCOUNTER_START", function(_, encounterID, name) if current then FightStart(encounterID, name) end end)
 MS:On("ENCOUNTER_END", function(_, encounterID, name, _, _, success)
     if current then FightEnd(encounterID, name, success) end
