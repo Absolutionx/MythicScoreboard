@@ -48,11 +48,16 @@ end
 local function Totals(r)
     local t = { taken = 0, damage = 0, healing = 0, deaths = 0, kicks = 0, dispels = 0 }
     local secs = RateTime(r)
+    -- (the meter's own per second where it has it, as for dungeons; a fight
+    -- has its own, over its length)
+    local own = r.combat ~= false
+    t.dps, t.hps = 0, 0
     for _, p in ipairs(r.players) do
-        for k in pairs(t) do t[k] = t[k] + (p[k] or 0) end
-        p.dps, p.hps = p.damage / secs, p.healing / secs
+        for k in pairs(t) do if k ~= "dps" and k ~= "hps" then t[k] = t[k] + (p[k] or 0) end end
+        p.dps = (own and p.damagePS) or p.damage / secs
+        p.hps = (own and p.healingPS) or p.healing / secs
+        t.dps, t.hps = t.dps + p.dps, t.hps + p.hps
     end
-    t.dps, t.hps = t.damage / secs, t.healing / secs
     -- Each player's place in the raid for every stat (for the tooltips).
     for _, key in ipairs({ "dps", "hps", "taken", "deaths", "kicks", "dispels" }) do
         local list = {}

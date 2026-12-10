@@ -264,6 +264,10 @@ local function MeterTotals(run, s)
             if p then
                 out[p] = out[p] or {}
                 out[p][field] = (out[p][field] or 0) + amt
+                -- (the meter's own per second, as the dungeon scoreboard and
+                -- the game's meter show it)
+                local aps = Num(src.amountPerSecond)
+                if aps then out[p][field .. "PS"] = (out[p][field .. "PS"] or 0) + aps end
             end
         end
     end
@@ -324,6 +328,17 @@ local function ReadMeter(run)
             local v = _max(0, (p.base[f] or 0) + (t[f] or 0))
             if v ~= (p[f] or 0) then changed = true end
             p[f] = v
+        end
+        -- Per second, as the dungeons have it: the meter's own figure, when
+        -- everything the meter has for them is this raid's (nothing from
+        -- before it to leave out); otherwise worked out over the time in
+        -- combat, in the window.
+        for _, f in ipairs({ "damage", "healing" }) do
+            local ps = t[f .. "PS"]
+            local own = math.abs(p.base[f] or 0) < 1
+            local v = (own and ps) or nil
+            if v ~= p[f .. "PS"] then changed = true end
+            p[f .. "PS"] = v
         end
         p.role = GuessRole(p)
     end

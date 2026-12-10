@@ -193,7 +193,7 @@ function UI.RaidView(run)
         v.players[i] = { name = p.name, class = p.class, role = p.role, group = p.group, me = p.me,
                          damage = p.damage or 0, healing = p.healing or 0, taken = p.taken or 0,
                          kicks = p.kicks or 0, dispels = p.dispels or 0, deaths = p.deaths or 0,
-                         deathLog = p.deathLog or {} }
+                         deathLog = p.deathLog or {}, damagePS = p.damagePS, healingPS = p.healingPS }
     end
     for _, p in ipairs(run.pulls) do
         if p.e then                          -- (a fight going on shows in the in-run frame)

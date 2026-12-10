@@ -71,6 +71,8 @@ wait(60)
 check("time in combat: the meter's 30 s, not the minute walked", run.inCombat == 30, run.inCombat)
 local vc = UI.RaidView(run)
 check("the view carries it", vc.combat == 30)
+check("per second: the meter's own where it's all the raid's (as dungeons)", P("Skip").healingPS and math.abs(P("Skip").healingPS - 9000 / 130) < 0.01, P("Skip").healingPS)
+check("per second: worked out where the meter had some from before", P("Jay").damagePS == nil)
 check("then the raid's own", P("Jay").damage == 5000 and P("Akasha").damage == 2000 and P("Skip").healing == 9000, P("Jay").damage)
 
 -- Before the first pull: the clock held, and a death not counted.
