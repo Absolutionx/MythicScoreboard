@@ -1087,7 +1087,30 @@ local function GroupMemberList(parent)
         for i = #list + 1, #sl.rows do sl.rows[i]:Hide() end
         content:SetHeight(_max(1, y))
         sl.UpdateRange()
+        -- (how many of each role: for the count by the heading)
+        sl.roles = { n = #list }
+        for _, m in ipairs(list) do
+            local k = m.role or "NONE"
+            sl.roles[k] = (sl.roles[k] or 0) + 1
+        end
         return #list
+    end
+    -- The count by the heading: everyone, then each role as its icon and a
+    -- number (the icons the rows have); anyone without a role last.
+    local function Icon(role)
+        local c = UI.ROLE_ICON_COORDS[role] or UI.ROLE_ICON_COORDS.DAMAGER
+        local function px(v) return _floor(v * 64 + 0.5) end
+        return _fmt("|T%s:16:16:0:-1:64:64:%d:%d:%d:%d|t", UI.ROLE_ICON_TEX, px(c[1]), px(c[2]), px(c[3]), px(c[4]))
+    end
+    function sl.CountText()
+        local c = sl.roles
+        if not c or c.n == 0 then return "" end
+        local out = { Coloured(tostring(c.n), P.ash) }
+        for _, role in ipairs(ROLES) do
+            if (c[role] or 0) > 0 then out[#out + 1] = Icon(role) .. " " .. c[role] end
+        end
+        if (c.NONE or 0) > 0 then out[#out + 1] = Coloured(_fmt("%s %d", L["No role"], c.NONE), P.ash) end
+        return table.concat(out, "      ")
     end
     return sl
 end
@@ -1277,8 +1300,17 @@ local function BuildListing(f)
     pg.remove = Button(card, L["Remove"]); pg.remove:SetPoint("RIGHT", pg.edit, "LEFT", -6, 0)
     pg.tags = Text(card, "medium", 13, P.ivory); pg.tags:SetPoint("TOPLEFT", 16, -46)
     pg.tags:SetPoint("RIGHT", -16, 0); pg.tags:SetWordWrap(true)
-    pg.me = Text(card, "medium", 12, P.ash); pg.me:SetPoint("BOTTOMLEFT", 16, 14)
+    pg.me = Text(card, "medium", 12, P.ash); pg.me:SetPoint("LEFT", 16, 0)
     pg.me:SetPoint("RIGHT", -16, 0); pg.me:SetWordWrap(false)
+    -- (the description: a line of its own under that, wrapped, the card as
+    -- tall as it needs)
+    pg.desc = Text(card, "medium", 12, P.ivory); pg.desc:SetPoint("LEFT", 16, 0)
+    pg.desc:SetPoint("RIGHT", -16, 0); pg.desc:SetWordWrap(true)
+    if pg.desc.SetJustifyH then pg.desc:SetJustifyH("LEFT") end
+    if pg.desc.SetNonSpaceWrap then pg.desc:SetNonSpaceWrap(true) end
+    pg.card = card
+    -- (laid out again once the card has its width: the text wraps to it)
+    card:HookScript("OnSizeChanged", function(_, w) if w and w > 0 and pg.LayoutCard then pg.LayoutCard() end end)
     pg.edit:SetScript("OnClick", function() pg.ShowEdit(true) end)
     pg.remove:SetScript("OnClick", function()
         MS:RemoveMyListing()                     -- (the page shows it: nothing in chat)
@@ -1295,7 +1327,7 @@ local function BuildListing(f)
     -- (your group, when someone else leads it: its members, in place of who
     -- wants in, which goes to the leader)
     pg.groupHead = Heading(sum, L["Your group"]); pg.groupHead:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -20)
-    pg.groupCount = Text(sum, "medium", 12, P.ash); pg.groupCount:SetPoint("LEFT", pg.groupHead, "RIGHT", 8, -1)
+    pg.groupCount = Text(sum, "semibold", 14, P.ivory); pg.groupCount:SetPoint("LEFT", pg.groupHead, "RIGHT", 12, 0)
     pg.groupList = GroupMemberList(sum)
     pg.groupList:SetPoint("TOPLEFT", pg.groupHead, "BOTTOMLEFT", -4, -10)
     pg.groupList:SetPoint("BOTTOMRIGHT", sum, "BOTTOMRIGHT", -PAD + 12, 12)
@@ -1519,7 +1551,7 @@ local function BuildListing(f)
         local sent = pg.st.comment or ""
         C_Timer.After(1.5, function()
             local mine = MS:MyListing()
-            if mine and sent ~= "" and mine.comment == "" then
+            if mine and not mine.hidden and sent ~= "" and mine.comment == "" then
                 MS.Say(L["The game didn't take the comment: add it in its own window if you want one."])
             end
             if pg:IsShown() then pg.Refresh() end
@@ -1582,34 +1614,64 @@ local function BuildListing(f)
     -- Each second: the time you've been listed; the rest only when the
     -- listing (or your roles) changed. Requests fill it as they come.
     local function Sig(mine)
-        local have, s = MS:MyRoles(), { tostring(mine.comment), tostring(mine.playstyle), tostring(mine.newFriendly) }
+        local have, s = MS:MyRoles(), { tostring(mine.comment), tostring(mine.playstyle), tostring(mine.newFriendly), tostring(mine.hidden) }
         for _, id in ipairs(mine.ids or {}) do s[#s + 1] = id end
         for _, role in ipairs(ROLES) do s[#s + 1] = have[role] and role or "" end
         return table.concat(s, "|")
     end
+    -- (your group's members: kept up every few seconds)
+    local function KeepMembers()
+        if pg.groupList:IsShown() and GetTime() - (pg.membersAt or 0) >= 5 then
+            pg.membersAt = GetTime()
+            pg.groupList.Fill(MS:MyGroupMembers())
+            pg.groupCount:SetText(pg.groupList.CountText())
+        end
+    end
     function pg.TickSummary()
         local mine = MS:MyListing()
-        if not mine then return end
+        -- (no longer listed, still in the group: its members kept up; listed
+        -- again: the summary drawn afresh)
+        if not mine then if pg.offList then KeepMembers() end return end
+        if pg.offList then pg.FillSummary() return end
         local left = mine.duration and mine.duration > 0 and ("  ·  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""
         pg.listedTime:SetText(Clock(MS:ListedFor() or 0) .. left)
         if Sig(mine) ~= pg.sig then pg.FillSummary() return end
-        -- (your group's members: where they are kept up, every few seconds)
-        if pg.groupList:IsShown() and GetTime() - (pg.membersAt or 0) >= 5 then
-            pg.membersAt = GetTime()
-            pg.groupCount:SetText(tostring(pg.groupList.Fill(MS:MyGroupMembers())))
+        KeepMembers()
+    end
+    -- The card's lines one under another, the card as tall as they are.
+    function pg.LayoutCard()
+        local w = (pg.card:GetWidth() or 0) - 32
+        if w > 0 then pg.tags:SetWidth(w); pg.me:SetWidth(w); pg.desc:SetWidth(w) end
+        local y = 46 + _max(16, pg.tags:GetStringHeight() or 16) + 14
+        pg.me:ClearAllPoints()
+        pg.me:SetPoint("TOPLEFT", 16, -y); pg.me:SetPoint("RIGHT", -16, 0)
+        y = y + _max(14, pg.me:GetStringHeight() or 14)
+        if pg.desc:IsShown() then
+            y = y + 6
+            pg.desc:ClearAllPoints()
+            pg.desc:SetPoint("TOPLEFT", 16, -y); pg.desc:SetPoint("RIGHT", -16, 0)
+            y = y + _max(14, pg.desc:GetStringHeight() or 14)
         end
+        pg.card:SetHeight(_max(120, y + 14))
     end
     local namesFor, namesLevel                   -- (dungeon names by id, for your level)
     function pg.FillSummary()
         local mine = MS:MyListing()
-        if not mine then return end
-        pg.sig = Sig(mine)
+        -- (taken off the list, the group full or the leader's doing, while
+        -- you're in it and don't lead it: what it was listed for, and its
+        -- members and roles, still shown)
+        pg.offList = not mine and IsInGroup() and not MS:LeadsOwnGroup() or nil
+        if not mine and not pg.offList then return end
+        if mine then pg.lastMine = mine end
+        mine = mine or pg.lastMine or MS.groupLastListing or { ids = {}, comment = "", playstyle = 0 }
+        pg.sig = (not pg.offList) and Sig(mine) or nil
         -- (your group, listed by its leader: theirs to change or take down)
         local lead = MS:LeadsOwnGroup()
-        pg.listed:SetText(lead and L["You're listed"] or L["Your group is listed"])
-        pg.edit:SetShown(lead); pg.remove:SetShown(lead)
+        pg.listed:SetText(pg.offList and L["Your group is no longer listed"]
+            or lead and L["You're listed"] or L["Your group is listed"])
+        pg.edit:SetShown(lead and not pg.offList); pg.remove:SetShown(lead and not pg.offList)
         local left = mine.duration and mine.duration > 0 and ("  ·  " .. _fmt(L["%d min left."], _ceil(mine.duration / 60))) or ""
-        pg.listedTime:SetText(Clock(MS:ListedFor() or 0) .. left)
+        pg.listedTime:SetText(pg.offList and "" or (Clock(MS:ListedFor() or 0) .. left))
         local level = UnitLevel("player")
         if namesLevel ~= level or not namesFor then
             namesFor, namesLevel = {}, level
@@ -1624,16 +1686,20 @@ local function BuildListing(f)
         local style = MS.GROUP_PLAYSTYLES[mine.playstyle or 0]
         local me = { table.concat(roles, ", ") }
         if style then me[#me + 1] = L[style] end
-        if mine.comment and mine.comment ~= "" then me[#me + 1] = Coloured("\"" .. mine.comment .. "\"", P.ivory) end
         if mine.newFriendly then me[#me + 1] = L["New players welcome"] end
         pg.me:SetText(table.concat(me, "   ·   "))
+        -- (hidden by the game in combat: shown as it is, without the quotes)
+        local okD = (mine.shownComment and pcall(pg.desc.SetText, pg.desc, mine.shownComment))
+            or (mine.comment ~= "" and pcall(pg.desc.SetText, pg.desc, "\"" .. mine.comment .. "\""))
+        pg.desc:SetShown(okD and true or false)
+        pg.LayoutCard()
         -- (who wants in goes to the leader; anyone else sees the group)
         pg.wantHead:SetShown(lead); pg.wantCount:SetShown(lead); pg.wantList:SetShown(lead)
         pg.groupHead:SetShown(not lead); pg.groupCount:SetShown(not lead); pg.groupList:SetShown(not lead)
         if not lead then
             pg.wantEmpty:Hide()
-            local n = pg.groupList.Fill(MS:MyGroupMembers())
-            pg.groupCount:SetText(n > 0 and tostring(n) or "")
+            pg.groupList.Fill(MS:MyGroupMembers())
+            pg.groupCount:SetText(pg.groupList.CountText())
             return
         end
         local list = {}
@@ -1648,7 +1714,10 @@ local function BuildListing(f)
     function pg.ShowEdit(on)
         pg.editing = on and true or false
         local mine = MS:MyListing()
-        if not mine then on = true end
+        -- (not listed: the edit screen; but in a group you don't lead, the
+        -- group itself, as it was while listed)
+        if not IsInGroup() then pg.lastMine = nil end
+        if not mine and not (IsInGroup() and not MS:LeadsOwnGroup()) then on = true end
         if on and not pg.editor:IsShown() then pg.Load() end
         pg.editor:SetShown(on); pg.summary:SetShown(not on)
         if on then pg.Borrow(); pg.Fill() else pg.GiveBack(); pg.FillSummary() end

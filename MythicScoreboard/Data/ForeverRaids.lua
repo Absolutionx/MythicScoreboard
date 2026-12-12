@@ -3,12 +3,15 @@
 -- NPC ID, and for some the encounter ID that ENCOUNTER_START and
 -- ENCOUNTER_END report), and where its entrance is.
 --
--- Every boss has its encounter ID: Barrow Deeps' eight and six of Hyjal
+-- Every boss has its encounter ID: Barrow Deeps' and six of Hyjal
 -- Summit's from the client's data, Hyjal's other seven from Warcraft Logs'
 -- Forever rankings on release day (which agree with all fourteen we had).
 -- An encounter not listed is still learned the first time it's fought
 -- (Core/RaidRun.lua).
--- Order: the achievement's for Barrow Deeps (Sonya Darkhallow last); for
+-- Barrow Deeps has five bosses. (Its achievement in the client's data names
+-- eight: Del'lynar Songwood, Ravus and Darlissa and Sonya Darkhallow aren't
+-- in the raid, and with them on the list it never counted as cleared.)
+-- Order: the achievement's for Barrow Deeps; for
 -- Hyjal Summit, the wiki's (Nythus the Dreambound last; the raid lets
 -- groups choose their route).
 --
@@ -27,16 +30,13 @@ MS.ForeverData = D
 
 D.RAIDS = {
     barrow = {
-        name = "Barrow Deeps", aka = { "The Barrow Deeps" }, size = 10, final = "Sonya Darkhallow", instanceID = 3052,
+        name = "Barrow Deeps", aka = { "The Barrow Deeps" }, size = 10, instanceID = 3052,
         bosses = {
             { name = "Chillhowl",                npc = 259867, encounter = 3491 },
             { name = "Elder Tangleclaw",         npc = 259904, encounter = 3486 },
             { name = "Khalith the Dreadspinner", npc = 259902, encounter = 3489 },
             { name = "Well of Sorrow",           npc = 259866, encounter = 3483 },
             { name = "Amethrax",                 npc = 259907, encounter = 3484 },
-            { name = "Del'lynar Songwood",       npc = 259911, encounter = 3487 },
-            { name = "Ravus and Darlissa",       npc = 259905, encounter = 3485 },
-            { name = "Sonya Darkhallow",         npc = 259912, encounter = 3490 },
         },
     },
     hyjal = {

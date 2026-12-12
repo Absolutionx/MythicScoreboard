@@ -344,7 +344,8 @@ local function BuildHeader(f, r, t)
         local shown = -1
         tick:SetScript("OnUpdate", function()
             if not live.live then return end
-            local s = _max(0, time() - (live.startedAt or time()))
+            -- (all its bosses down: stopped at the last kill)
+            local s = live.clearedAt or _max(0, time() - (live.startedAt or time()))
             if s ~= shown then shown = s; f.timeValue:SetText(Clock(s)) end
         end)
     end

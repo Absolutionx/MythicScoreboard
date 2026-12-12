@@ -142,6 +142,10 @@ local function BoxRow(box, y, left, right, lcol, rcol, lkind)
     l:SetPoint("TOPLEFT", 8, y); l:SetText(left)
     local r = Text(box, "medium", 12, rcol or P.ivory, "RIGHT")
     r:SetPoint("TOPRIGHT", -8, y); r:SetText(right or "")
+    -- (kept inside the box: up to what's on the right, cut short with "..."
+    -- rather than running past the frame's edge)
+    l:SetPoint("RIGHT", r, "LEFT", -8, 0)
+    l:SetWordWrap(false)
     return y - 18, l, r
 end
 
@@ -190,9 +194,19 @@ local function RestPanel(f, y, r)
     local box = Panel(f, y, 48)
     local yy = BoxRow(box, -8, L["Between pulls"], _fmt(L["%d of %d alive"], fr.alive, r.size), P.ivory, P.ivory, "semibold")
     local k = fr.lastKill
-    if k then BoxRow(box, yy, _fmt(L["%s down at %s, on pull %d"], BossName(k.boss), k.t, k.pull), "", P.verd)
+    local h = 48
+    if k then
+        -- (the last kill: wrapped onto a second line when it's long, the box
+        -- as tall as it needs)
+        local t = Text(box, "medium", 12, P.verd, "LEFT")
+        t:SetPoint("TOPLEFT", 8, yy)
+        t:SetWidth(W - 2 * PAD - 16)
+        t:SetWordWrap(true)
+        t:SetText(_fmt(L["%s down at %s, on pull %d"], BossName(k.boss), k.t, k.pull))
+        h = math.max(48, -yy + math.ceil(t:GetStringHeight() or 14) + 8)
+        box:SetHeight(h)
     else BoxRow(box, yy, L["No bosses down yet"], "", P.ash) end
-    return y - 48 - 10
+    return y - h - 10
 end
 
 -- A boss with phases: the phase, its health, each phase's time.

@@ -50,7 +50,7 @@ M.instance = { "Barrow Deeps", "raid", 14 }
 M.Fire("PLAYER_ENTERING_WORLD"); wait(2)
 local run = MS:CurrentRaid()
 check("in Barrow Deeps: a run", run and run.name == "Barrow Deeps" and run.raid == "barrow" and run.size == 10, run and run.name)
-check("its eight bosses", run and run.bosses == 8 and run.bossNames[8] == "Sonya Darkhallow")
+check("its five bosses", run and run.bosses == 5 and run.bossNames[5] == "Amethrax")
 check("everyone in it", run and #run.players == 5, run and #run.players)
 local function P(n) for _, p in ipairs(run.players) do if p.name:match("^" .. n) then return p end end end
 check("roles: the tank and healer the game knows; a mage is damage", P("Girthy").role == "TANK"
@@ -314,8 +314,9 @@ local n0 = #MS:RaidRuns()
 M.Fire("PLAYER_ENTERING_WORLD"); wait(5)
 check("cleared, a /reload inside: the same run", MS:CurrentRaid() == ony and #MS:RaidRuns() == n0)
 -- Her health and her yells' words hidden (Forever): yells counted for the
--- pull and phase 2 only; in the air she yells again and again, so more
--- yells don't make phase 3.
+-- pull and phase 2 only, and none taken for phase 2 in the pull's first 40
+-- seconds (more said in phase 1 flipped it early); in the air she yells
+-- again and again, so more yells don't make phase 3.
 local S = { __secret = true }
 rawset(_G, "UnitHealth", function(u) if u == "boss1" then return S end return 100 end)
 M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
@@ -323,15 +324,22 @@ local yp = ony.pulls[#ony.pulls]
 M.Fire("CHAT_MSG_MONSTER_YELL", S, S); wait(1)
 check("hidden yell 1 (the pull): phase 1", yp.phase == 1)
 wait(10); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
-check("hidden yell 2: phase 2", yp.phase == 2 and yp.phaseAt[2] ~= nil)
+check("hidden yell 2, 11 seconds in: still phase 1", yp.phase == 1)
+wait(5); M.Fire("CHAT_MSG_MONSTER_YELL", "Feed, my children!", "Onyxian Warder")
+check("someone else's yell: not hers, still phase 1", yp.phase == 1)
+wait(30); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
+check("a hidden yell past 40 seconds: phase 2", yp.phase == 2 and yp.phaseAt[2] ~= nil)
 wait(10); M.Fire("CHAT_MSG_MONSTER_YELL", S, S); M.Fire("CHAT_MSG_MONSTER_YELL", S, S)
 check("more hidden yells in the air: still phase 2", yp.phase == 2)
+check("what she said, noted on the pull", #(yp.signs or {}) == 6 and yp.signs[3].from == "Onyxian Warder", #(yp.signs or {}))
 M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
 -- Deep Breath (an emote, only in the air): phase 2 even with no yell counted.
 M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
 local ep = ony.pulls[#ony.pulls]
 wait(5); M.Fire("CHAT_MSG_MONSTER_EMOTE", S, S)
-check("her emote: phase 2", ep.phase == 2)
+check("an emote 5 seconds in: still phase 1", ep.phase == 1)
+wait(40); M.Fire("CHAT_MSG_MONSTER_EMOTE", S, S)
+check("her emote past 40 seconds: phase 2", ep.phase == 2)
 M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
 rawset(_G, "UnitHealth", function(u) if u == "boss1" then return hp end return uh0 and uh0(u) or 100 end)
 -- A player with more than three items: the rest on hovering "+N".

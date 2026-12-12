@@ -77,10 +77,18 @@ end
 -- pulses, and anywhere else the game's own waypoint goes on its entrance
 -- and chat says which zone to open.
 local function Pulsed(hit, directions)
-    if hit.kind == "dungeon" and not directions then
+    if hit.kind ~= "dungeon" or directions then return end
+    -- (the markers are laid out a moment after the map turns: looked for a
+    -- few times over the next second)
+    local tries = 0
+    local function Look()
+        tries = tries + 1
+        if MS._EntranceLayout then pcall(MS._EntranceLayout, true) end
         local pin = PinFor(hit.name)
-        if pin then Pulse(pin) end
+        if pin then Pulse(pin)
+        elseif tries < 10 then C_Timer.After(0.1, Look) end
     end
+    Look()
 end
 local function Restricted()
     local inInstance = IsInInstance and IsInInstance()
@@ -92,11 +100,7 @@ local function ShowMap(hit, directions)
     if here == hit.map then Pulsed(hit, directions) return end
     if map and map.SetMapID and not Restricted() then
         pcall(map.SetMapID, map, hit.map)
-        -- (the map adds its markers as it turns: look once they're there)
-        C_Timer.After(0, function()
-            if MS._EntranceLayout then pcall(MS._EntranceLayout) end
-            Pulsed(hit, directions)
-        end)
+        Pulsed(hit, directions)
         return
     end
     local CM, ST, UMP = rawget(_G, "C_Map"), rawget(_G, "C_SuperTrack"), rawget(_G, "UiMapPoint")

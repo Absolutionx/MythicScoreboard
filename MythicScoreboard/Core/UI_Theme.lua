@@ -331,8 +331,15 @@ end
 -- move, which made dragging the window drop to single-digit FPS.
 local TILE_PX = { Grain = 256, Grit = 128, Hatch = 16 }
 
+-- (a size the game keeps to itself: a "secret" number, which can't be
+-- compared or divided; as when the game's own tooltip is laid out in combat
+-- or for the loot history. Left as tiled last; done again when it's readable.)
+local issecret = rawget(_G, "issecretvalue")
+local function Hidden(v) return issecret ~= nil and v ~= nil and issecret(v) end
+
 local function Retile(t)
     local w, h = t:GetSize()
+    if Hidden(w) or Hidden(h) then return end
     if w and h and w > 0 and h > 0 then
         t:SetTexCoord(0, w / t._tilePx, 0, h / t._tilePx)
     end

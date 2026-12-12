@@ -83,8 +83,8 @@ end
 -- The in-run frame's part: the moment (a fight, or between pulls), the
 -- bosses, deaths, and the lockout.
 local function FrameOf(run, v)
-    local now = run.live and (time() - run.startedAt) or run.time
-    local fr = { clock = now, at = run.live and time() or nil, killedNow = run.killed or 0, wipes = run.wipes or 0, list = {} }
+    local now = MS.RaidElapsed and MS.RaidElapsed(run) or (run.live and (time() - run.startedAt) or run.time)
+    local fr = { clock = now, at = (run.live and not run.clearedAt) and time() or nil, killedNow = run.killed or 0, wipes = run.wipes or 0, list = {} }
     local last = run.pulls[#run.pulls]
     local deaths = 0
     for _, p in ipairs(run.players) do deaths = deaths + (p.deaths or 0) end
@@ -182,7 +182,7 @@ function UI.RaidView(run)
     if v and not stale[run.id] then return v end
     stale[run.id] = nil
     rev = rev + 1
-    local time_ = _max(1, run.live and (time() - run.startedAt) or run.time or 1)
+    local time_ = _max(1, MS.RaidElapsed and MS.RaidElapsed(run) or (run.live and (time() - run.startedAt) or run.time or 1))
     v = { key = "raid:" .. run.id, rev = rev, run = run, raid = run.raid, name = run.name, size = run.size,
           bosses = _max(1, run.bosses or #(run.bossNames or {})), killed = run.killed or 0, time = time_,
           combat = run.inCombat,

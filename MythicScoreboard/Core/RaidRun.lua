@@ -53,10 +53,16 @@ local function Here()
 end
 MS._RaidHereInfo = Here                      -- (for tests)
 
+local Reconcile                             -- (below: a run's bosses as the raid's are now)
+local reconciled = false                    -- (done once a session, on the first look)
 function MS:RaidRuns()
     local db = rawget(_G, "MythicScoreboardDB")
     if type(db) ~= "table" then return {} end
     db.raidRuns = db.raidRuns or {}
+    if not reconciled then
+        reconciled = true
+        for _, run in ipairs(db.raidRuns) do pcall(Reconcile, run) end
+    end
     return db.raidRuns
 end
 
@@ -104,6 +110,36 @@ local function ResetIn()
 end
 
 local current                               -- the run being recorded, while in its raid
+
+-- A run's boss list as the raid's is now (a run kept from when the list
+-- had more, or fewer: Barrow Deeps was taken for eight bosses, it has
+-- five), with any boss fought there that isn't on it kept. Cleared: its
+-- time stops at the last kill.
+function Reconcile(run)
+    local def = RAIDS[run.raid]
+    if not def then return end
+    local names, seen = {}, {}
+    for _, b in ipairs(def.bosses or {}) do names[#names + 1] = b.name; seen[b.name] = true end
+    local killedNames = {}
+    for _, p in ipairs(run.pulls or {}) do
+        if p.name and not seen[p.name] then names[#names + 1] = p.name; seen[p.name] = true end
+        if p.kill and p.name then killedNames[p.name] = true end
+    end
+    run.bossNames, run.bosses = names, #names
+    local killed, lastKill = 0, nil
+    for _ in pairs(killedNames) do killed = killed + 1 end
+    for _, p in ipairs(run.pulls or {}) do
+        if p.kill and p.e and (not lastKill or p.e > lastKill) then lastKill = p.e end
+    end
+    run.killed = killed
+    if killed >= #names and #names > 0 and lastKill then
+        run.clearedAt = run.clearedAt or lastKill
+        run.time = run.clearedAt
+    else
+        run.clearedAt = nil
+    end
+end
+MS._RaidReconcile = Reconcile                -- (for tests)
 
 local function NewRun(key, name, size)
     local def = RAIDS[key]
@@ -153,6 +189,14 @@ local function Continuing(key, name)
 end
 
 local function Now(run) return time() - run.startedAt end
+-- The raid's time: up to its last boss once they're all down (the clock
+-- stops there, though you stay in), else counting while you're in it.
+local function Elapsed(run) return run.clearedAt or Now(run) end
+function MS.RaidElapsed(run)
+    if run.clearedAt then return run.clearedAt end
+    if run.live and run.startedAt then return time() - run.startedAt end
+    return run.time or 0
+end
 
 -- Raid changes have listeners of their own (the raid window, the in-run
 -- frame, the map): MS:Changed would redraw the dungeon views too.
@@ -465,6 +509,32 @@ local function BossHealth()
 end
 MS._RaidBossHealth = BossHealth              -- (the in-run frame shows it)
 
+-- Pulls over whose numbers aren't in yet (p.before): worked out once out of
+-- combat and the meter reads. True if any was.
+local function Settle(run)
+    local waiting = false
+    for _, p in ipairs(run.pulls) do if p.before and p.e then waiting = true break end end
+    if not waiting then return false end
+    local InCombat = G("InCombatLockdown")
+    if (InCombat and InCombat()) or (G("UnitAffectingCombat") and UnitAffectingCombat("player")) then return false end
+    if not ReadMeter(run) then return false end
+    for _, p in ipairs(run.pulls) do
+        if p.before and p.e then
+            local before = p.before
+            p.stats = {}
+            for _, pl in ipairs(run.players) do
+                local b = before[pl.name] or { 0, 0, 0, 0, 0 }
+                local d = { _max(0, (pl.damage or 0) - b[1]), _max(0, (pl.healing or 0) - b[2]), _max(0, (pl.taken or 0) - b[3]),
+                            _max(0, (pl.kicks or 0) - b[4]), _max(0, (pl.dispels or 0) - b[5]) }
+                if d[1] > 0 or d[2] > 0 or d[3] > 0 or d[4] > 0 or d[5] > 0 then p.stats[pl.name] = d end
+            end
+            p.before = nil
+        end
+    end
+    RaidChanged("run")
+    return true
+end
+
 local function FightStart(encounterID, name)
     local run = current
     if not run then return end
@@ -491,20 +561,22 @@ local function FightEnd(encounterID, name, success)
     local p = fight.pull
     p.e = _max(p.s, Now(run))
     p.kill = success == 1 or nil
-    ReadMeter(run)
-    -- That fight's numbers: the totals now less those at the pull.
-    local before = fight.before
+    -- That fight's numbers: the totals once the meter can be read again, less
+    -- those at the pull. (The fight ends while everyone's still in combat,
+    -- and the game hides the meter's numbers then: read now, they'd be the
+    -- same as at the pull and the fight would show nothing.) Until then the
+    -- pull shows no numbers; kept over a /reload (p.before).
+    p.before = fight.before
     p.stats = {}
-    for _, pl in ipairs(run.players) do
-        local b = before[pl.name] or { 0, 0, 0, 0, 0 }
-        local d = { (pl.damage or 0) - b[1], (pl.healing or 0) - b[2], (pl.taken or 0) - b[3],
-                    (pl.kicks or 0) - b[4], (pl.dispels or 0) - b[5] }
-        if d[1] > 0 or d[2] > 0 or d[3] > 0 or d[4] > 0 or d[5] > 0 then p.stats[pl.name] = d end
-    end
+    Settle(run)
     if p.kill then
         local first = true
         for _, q in ipairs(run.pulls) do if q ~= p and q.kill and q.name == p.name then first = false end end
         if first then run.killed = (run.killed or 0) + 1 end
+        -- (the last boss down: the raid's time stops at this kill)
+        if not run.clearedAt and (run.killed or 0) >= (run.bosses or 0) and (run.bosses or 0) > 0 then
+            run.clearedAt = p.e
+        end
         run.lastKill, run.lastKillAt = p.name, GetTime()
     else
         p.at = run._pct
@@ -512,7 +584,7 @@ local function FightEnd(encounterID, name, success)
     end
     run._pct = nil
     fight = nil
-    run.lastAt, run.time = time(), Now(run)
+    run.lastAt, run.time = time(), Elapsed(run)
     RaidChanged("run")
 end
 MS._RaidFightStart, MS._RaidFightEnd = FightStart, FightEnd      -- (for tests)
@@ -604,7 +676,7 @@ local function Tick()
             run.startedAt = time()
         end
     end
-    run.lastAt, run.time = time(), Now(run)
+    run.lastAt, run.time = time(), Elapsed(run)
     LookAtDeaths(run)
     if fight then
         local pct = BossHealth()
@@ -618,6 +690,8 @@ local function Tick()
             ToPhase(run, phase)
         end
     end
+    -- (a pull's numbers, as soon as out of combat: not waiting for the next reading)
+    if not fight and Settle(run) then meterAt = GetTime() end
     if GetTime() - meterAt >= METER_EVERY then
         meterAt = GetTime()
         -- (new numbers: the raid window drawn again with them)
@@ -630,8 +704,9 @@ local function Stop()
     if ticker then ticker:Cancel(); ticker = nil end
     if current then
         if fight then FightEnd(nil, nil, 0) end
+        pcall(Settle, current)                -- (a pull's numbers, if they can be read now; else next time in)
         current.live = nil
-        current.lastAt, current.time = time(), Now(current)
+        current.lastAt, current.time = time(), Elapsed(current)
         current = nil
         RaidChanged("run")
     end
@@ -723,9 +798,32 @@ MS:On("ENCOUNTER_END", function(_, encounterID, name, _, _, success)
 end)
 -- A boss's yell as a phase begins (Onyxia: "...from above!", "It seems
 -- you'll need another lesson").
-MS:On("CHAT_MSG_MONSTER_YELL", function(_, text)
-    if not (current and fight) then return end
+-- When the game hides what's said (in a boss fight, often), what comes is
+-- still a sign, but a weak one: any monster's yell or emote, and Onyxia may
+-- say more in phase 1 than her pull. So: only her own (when who said it can
+-- be read), and none taken as a new phase in a pull's first PHASE_SIGN_AFTER
+-- seconds (her phase 2, at 65%, is never that soon). Each one is noted on the
+-- pull (p.signs: { t, kind, from }) to see what a fight really sends.
+local PHASE_SIGN_AFTER = 40
+local function Sign(kind, text, from)
+    if not (current and fight) then return nil end
     local def = RAIDS[current.raid]
+    if not def then return nil end
+    local p = fight.pull
+    local t = Now(current) - (p.s or 0)
+    local who = (type(from) == "string" and not Secret(from) and from ~= "") and from or nil
+    p.signs = p.signs or {}
+    if #p.signs < 40 then
+        p.signs[#p.signs + 1] = { t = t, kind = kind, from = who or "?",
+            said = (type(text) == "string" and not Secret(text)) and text:sub(1, 60) or nil }
+    end
+    -- (someone else's: not hers)
+    if who and p.name and who ~= p.name then return nil end
+    return def, p, t
+end
+
+MS:On("CHAT_MSG_MONSTER_YELL", function(_, text, from)
+    local def, _, t = Sign("yell", text, from)
     if not def then return end
     if type(text) == "string" and not Secret(text) then
         for phase, words in pairs(def.phaseYells or {}) do
@@ -733,18 +831,21 @@ MS:On("CHAT_MSG_MONSTER_YELL", function(_, text)
         end
         return
     end
-    -- (the words hidden by the game: her yells counted instead)
+    -- (the words hidden by the game: her yells counted instead, after the
+    -- first moments of the pull)
     local order = def.phaseByYellCount
     if not order then return end
     fight.yells = (fight.yells or 0) + 1
-    if order[fight.yells] then ToPhase(current, order[fight.yells]) end
+    -- (past the list: its last, so a yell held back early still counts later)
+    local phase = order[math.min(fight.yells, #order)]
+    if phase and (phase <= 1 or t >= PHASE_SIGN_AFTER) then ToPhase(current, phase) end
 end)
 -- A boss's emote that comes only in one phase (Onyxia's Deep Breath, in the
--- air): that phase at least, its words hidden or not.
-MS:On("CHAT_MSG_MONSTER_EMOTE", function()
-    if not (current and fight) then return end
-    local def = RAIDS[current.raid]
-    if def and def.phaseByEmote then ToPhase(current, def.phaseByEmote) end
+-- air): that phase at least, its words hidden or not; hers, and not in the
+-- pull's first moments.
+MS:On("CHAT_MSG_MONSTER_EMOTE", function(_, text, from)
+    local def, _, t = Sign("emote", text, from)
+    if def and def.phaseByEmote and t >= PHASE_SIGN_AFTER then ToPhase(current, def.phaseByEmote) end
 end)
 MS:On("CHAT_MSG_LOOT", function(_, text)
     if not current or not MS._ParseLootMessage then return end

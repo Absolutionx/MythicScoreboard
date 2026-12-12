@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.26.2
+
+### WoW Forever
+- **Raids:**
+  - **Each boss pull has its numbers.** A pull's damage, healing, damage taken, interrupts and dispels fill in once you're out of combat. They were read as the fight ended, while the game still hides the meter, and every pull showed dashes.
+  - **The Barrow Deeps has five bosses**, not eight. The raid shows as cleared after the fifth, and its clock stops at the last kill instead of counting until you leave. Raids already recorded are put right.
+  - **Onyxia no longer jumps to phase 2** seconds into the pull. Only her own yells and emotes count, and none in the pull's first 40 seconds.
+  - **The in-run frame:** the last kill wraps onto a second line, and the other lines stop at the frame's edge instead of running past it.
+- **Group finder:**
+  - **Your listing:** the description has its own lines, wrapped, instead of being cut off.
+  - **Your group:** how many of each role, with the role icons, beside the heading.
+  - **Taken off the list** (the group full, or the leader's doing): if you're in the group and don't lead it, the page still shows what it was listed for, its members and its roles.
+  - No more error when your listing changes in combat ("attempt to compare field 'newPlayerFriendly'"), and no wrong "The game didn't take the comment" when you list in combat.
+- **Map search:** picking a dungeon pulses its entrance once the map has drawn it, not only when it was drawn already.
+- **No more errors from the game's tooltips** (the loot history's: "attempt to compare local 'w' (a secret number value)").
+
 ## 2.26.1
 
 ### WoW Forever

@@ -89,7 +89,7 @@ check("10: back to overview", b.views.overview._shown and not b.views.loot._show
 local pt, rel, rp = run("barrow"):GetPoint()
 check("10: frame beside the window", pt == "TOPLEFT" and rel == b and rp == "TOPRIGHT", tostring(rp))
 check("10: frame's fight", has(run("barrow"), "^Well of Sorrow, pull 2$"), has(run("barrow"), "pull"))
-check("10: frame's boss list", has(run("barrow"), "^Sonya Darkhallow$") and has(run("barrow"), "^fighting$"))
+check("10: frame's boss list", has(run("barrow"), "^Amethrax$") and has(run("barrow"), "^fighting$"))
 check("10: frame's lockout", has(run("barrow"), "Resets in 4 days"))
 
 -- The clock counts up.
@@ -257,8 +257,8 @@ check("bosses on the line never overlap", overlaps == 0 and kills == 10, overlap
 check("a kill's time beside its boss", UI.RaidDemo("10").pulls[1].badge._text == "6:12")
 slash("raid 20")
 local enc = UI.RAID_ENCOUNTERS
-check("raid data: 8 and 13 bosses, Barrow's encounter IDs all known", #enc.barrow == 8 and #enc.hyjal == 13
-    and enc.barrow[8].encounter == 3490 and enc.hyjal[13].name == "Nythus the Dreambound")
+check("raid data: 5 and 13 bosses, Barrow's encounter IDs all known", #enc.barrow == 5 and #enc.hyjal == 13
+    and enc.barrow[5].encounter == 3484 and enc.hyjal[13].name == "Nythus the Dreambound")
 local hyl = UI.RaidDemo("20").frame.list
 local fold, more = hyl[1], hyl[7]
 local tl = {}

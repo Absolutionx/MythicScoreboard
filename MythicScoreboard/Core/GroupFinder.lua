@@ -16,6 +16,12 @@ local MS = _G["MythicScoreboard"]
 local L = MS.L
 local _fmt, _ins, _sort, _max, _min = string.format, table.insert, table.sort, math.max, math.min
 local R, RN = MS.Readable, MS.ReadableNumber
+-- True for a yes the game lets be read, else nil (a "secret" one, hidden
+-- in combat, can't even be compared).
+local function Yes(v)
+    if MS.IsSecret and MS.IsSecret(v) then return nil end
+    return v == true or nil
+end
 local function G(name) return rawget(_G, name) end
 local function LFG() return G("C_LFGList") end
 
@@ -275,7 +281,7 @@ local function Members(C, id, info)
             if ok and type(a) == "table" then
                 _ins(out, { name = R(a.name), class = R(a.classFilename) or R(a.class), level = RN(a.level),
                             role = MemberRole(a), leader = a.isLeader and true or nil,
-                            zone = R(a.areaName), spec = R(a.specName), leaver = a.isLeaver == true or nil,
+                            zone = R(a.areaName), spec = R(a.specName), leaver = Yes(a.isLeaver),
                             roles = MemberRoles(a) })
             elseif ok and a ~= nil then
                 -- (older shape: role, class, classLocalized, ...)
@@ -375,7 +381,7 @@ local function ReadListing(C, id, ctx, anyActivity)
         name = (title and title ~= "" and title) or act.name, size = size,
         lo = act.lo, hi = act.hi, comment = info.comment, age = RN(info.age), leader = R(info.leaderName),
         numMembers = n, solo = n == 1, seenAt = GetTime(),
-        mine = info.hasSelf == true or nil, newFriendly = info.newPlayerFriendly == true or nil,
+        mine = Yes(info.hasSelf), newFriendly = Yes(info.newPlayerFriendly),
     }
     -- On their own: every role they're down for (tank, healer, damage...),
     -- for the Has tank / Has healer filters and their row.
@@ -691,6 +697,12 @@ end
 -- "damage"). Also roles (counted, unknown ones as NONE) and unknown (their
 -- classes). On your own: n = 1.
 -- On your own, or leading your group: whether listing it is yours to do.
+-- (out of the group: the listing it had is no longer yours to show)
+MS:On("GROUP_ROSTER_UPDATE", function()
+    local inGroup = G("IsInGroup")
+    if not (inGroup and inGroup()) then MS.groupLastListing = nil end
+end)
+
 function MS:LeadsOwnGroup()
     local inGroup, isLeader = G("IsInGroup"), G("UnitIsGroupLeader")
     if not (inGroup and inGroup()) then return true end
@@ -1246,18 +1258,38 @@ function MS:ActivityName(id)
     return R(info.fullName) or R(info.shortName) or (a and a.name) or tostring(id)
 end
 
--- Your listing as the game has it, or nil.
+-- Your listing as the game has it, or nil. (While the game hides its
+-- details, in combat: the last ones read, hidden = true.)
+local lastMine
 function MS:MyListing()
     local C = LFG()
     if not (C and C.HasActiveEntryInfo and C.GetActiveEntryInfo) then return nil end
     local okH, has = pcall(C.HasActiveEntryInfo)
-    if not (okH and has) then return nil end
+    if MS.IsSecret(has) then has = lastMine ~= nil end
+    if not (okH and has) then lastMine = nil; return nil end
     local ok, e = pcall(C.GetActiveEntryInfo)
     if not (ok and type(e) == "table") then return nil end
     local ids = {}
     for _, id in ipairs(type(e.activityIDs) == "table" and e.activityIDs or { e.activityID }) do ids[#ids + 1] = RN(id) end
-    return { ids = ids, playstyle = RN(e.generalPlaystyle) or 0, comment = R(e.comment) or "",
-             newFriendly = e.newPlayerFriendly == true, duration = RN(e.duration) }
+    -- (in combat the game hides its details from addons: "secret" values,
+    -- which can't be compared or stored. Each read only when it can be;
+    -- `hidden` says some weren't. The comment can still be shown, as given:
+    -- shownComment.)
+    local S = MS.IsSecret
+    local hidden = S(e.comment) or S(e.generalPlaystyle) or S(e.newPlayerFriendly) or S(e.duration) or nil
+    local out = { ids = ids, playstyle = RN(e.generalPlaystyle) or 0, comment = R(e.comment) or "",
+             newFriendly = not S(e.newPlayerFriendly) and e.newPlayerFriendly == true, duration = RN(e.duration),
+             hidden = hidden, shownComment = S(e.comment) and e.comment or nil }
+    if not hidden then
+        lastMine = out
+        MS.groupLastListing = out             -- (kept after it's taken down, while you're in the group)
+    elseif lastMine then
+        out.playstyle, out.comment, out.newFriendly = lastMine.playstyle, lastMine.comment, lastMine.newFriendly
+        out.duration = out.duration or lastMine.duration
+        if #ids == 0 then out.ids = lastMine.ids end
+        if out.comment ~= "" then out.shownComment = nil end
+    end
+    return out
 end
 
 -- How long you've been listed, in seconds (nil if you aren't). Counted
@@ -1285,7 +1317,7 @@ function MS:MyRoles()
     local out = { TANK = false, HEALER = false, DAMAGER = false }
     if get then
         local ok, _, t, h, d = pcall(get)
-        if ok then out.TANK, out.HEALER, out.DAMAGER = t == true, h == true, d == true end
+        if ok then out.TANK, out.HEALER, out.DAMAGER = Yes(t) or false, Yes(h) or false, Yes(d) or false end
     end
     return out
 end
