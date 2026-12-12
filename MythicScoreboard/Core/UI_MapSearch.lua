@@ -69,36 +69,23 @@ local function HideList()
     if list then list:Hide() end
 end
 
--- Turning the world map from here makes the game's own markers set
--- themselves up under this addon's name, and in combat or inside an
--- instance the game refuses them (blocked, and blamed on us). So out in the
--- world and out of combat the map turns to the result; in combat or inside
--- an instance it's never turned: a dungeon on the map you're looking at
--- pulses, and anywhere else the game's own waypoint goes on its entrance
--- and chat says which zone to open.
+-- The world map is never turned from here. Turning it makes the game's own
+-- markers (quests and the rest) set themselves up under this addon's name,
+-- and they stay that way for the session: later, in combat, the game
+-- refuses them when you open the map ("tried to call the protected function
+-- SetPassThroughButtons", blamed on us), even long after. So a dungeon on
+-- the map you're looking at pulses, and anywhere else the game's own
+-- waypoint goes on its entrance and chat says which zone to open.
 local function Pulsed(hit, directions)
     if hit.kind == "dungeon" and not directions then
         local pin = PinFor(hit.name)
         if pin then Pulse(pin) end
     end
 end
-local function Restricted()
-    local inInstance = IsInInstance and IsInInstance()
-    return InCombatLockdown() or inInstance
-end
 local function ShowMap(hit, directions)
     local map = Map()
     local here = map and map.IsShown and map:IsShown() and map.GetMapID and map:GetMapID()
     if here == hit.map then Pulsed(hit, directions) return end
-    if map and map.SetMapID and not Restricted() then
-        pcall(map.SetMapID, map, hit.map)
-        -- (the map adds its markers as it turns: look once they're there)
-        C_Timer.After(0, function()
-            if MS._EntranceLayout then pcall(MS._EntranceLayout) end
-            Pulsed(hit, directions)
-        end)
-        return
-    end
     local CM, ST, UMP = rawget(_G, "C_Map"), rawget(_G, "C_SuperTrack"), rawget(_G, "UiMapPoint")
     local info = CM and CM.GetMapInfo and CM.GetMapInfo(hit.map)
     local zone = info and info.name or "?"
