@@ -69,13 +69,30 @@ local function HideList()
     if list then list:Hide() end
 end
 
--- Turning the world map from here makes the game's own markers set
--- themselves up under this addon's name, and in combat or inside an
--- instance the game refuses them (blocked, and blamed on us). So out in the
--- world and out of combat the map turns to the result; in combat or inside
--- an instance it's never turned: a dungeon on the map you're looking at
--- pulses, and anywhere else the game's own waypoint goes on its entrance
--- and chat says which zone to open.
+-- Turning the map: never WorldMapFrame:SetMapID from here. That runs the
+-- map's whole refresh under this addon's name, and the map's mapID (and any
+-- pin pool made then) stays tainted for the rest of the session: SetMapID
+-- only writes when the map changes, so reopening on the same zone keeps our
+-- value. Hours later, M in combat is blocked and blamed on us ("tried to
+-- call the protected function SetPassThroughButtons").
+-- Instead C_Map.OpenWorldMap(mapID): the client fires WORLD_MAP_OPEN and
+-- Blizzard's own handler turns the map. Checked once after each call with
+-- issecurevariable; if the map's mapID still comes out tainted, that way is
+-- dropped for the session and the waypoint fallback below is used.
+local openTaints = false
+local function OpenClean(mapID)
+    local CM = rawget(_G, "C_Map")
+    local map = Map()
+    if openTaints or not (CM and CM.OpenWorldMap and map) then return false end
+    if InCombatLockdown() then return false end
+    if not pcall(CM.OpenWorldMap, mapID) then return false end
+    local isv = rawget(_G, "issecurevariable")
+    if isv and rawget(map, "mapID") ~= nil and not isv(map, "mapID") then
+        openTaints = true
+        MS:ReportError("Map search", "C_Map.OpenWorldMap left the map tainted; map turning is off until /reload")
+    end
+    return map.GetMapID and map:GetMapID() == mapID
+end
 local function Pulsed(hit, directions)
     if hit.kind ~= "dungeon" or directions then return end
     -- (the markers are laid out a moment after the map turns: looked for a
@@ -90,19 +107,11 @@ local function Pulsed(hit, directions)
     end
     Look()
 end
-local function Restricted()
-    local inInstance = IsInInstance and IsInInstance()
-    return InCombatLockdown() or inInstance
-end
 local function ShowMap(hit, directions)
     local map = Map()
     local here = map and map.IsShown and map:IsShown() and map.GetMapID and map:GetMapID()
     if here == hit.map then Pulsed(hit, directions) return end
-    if map and map.SetMapID and not Restricted() then
-        pcall(map.SetMapID, map, hit.map)
-        Pulsed(hit, directions)
-        return
-    end
+    if OpenClean(hit.map) then Pulsed(hit, directions) return end
     local CM, ST, UMP = rawget(_G, "C_Map"), rawget(_G, "C_SuperTrack"), rawget(_G, "UiMapPoint")
     local info = CM and CM.GetMapInfo and CM.GetMapInfo(hit.map)
     local zone = info and info.name or "?"

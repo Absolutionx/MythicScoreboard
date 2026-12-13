@@ -220,13 +220,31 @@ local function Distance(dungeon, here)
     if c ~= here.c then return 10 end
     return math.sqrt((x - here.x) ^ 2 + (y - here.y) ^ 2)
 end
+-- A raid's ways in, by its name (Barrow Deeps has more than one): those
+-- out in the world (not the one inside another dungeon).
+local function RaidDoorsNamed(name)
+    local out, f = {}, Flat(name)
+    if f == "" or not MS.RaidEntrances then return out end
+    for _, e in ipairs(MS:RaidEntrances()) do
+        if not e.inside and Flat(e[1]) == f then out[#out + 1] = e end
+    end
+    return out
+end
+MS._GroupRaidDoorsNamed = RaidDoorsNamed      -- (for UI_GroupFinder.lua and tests)
+-- The way there: a dungeon's door, or (a raid) the nearest of its doors.
 function MS._GroupTravelNow(dungeon, here)
-    local e = dungeon and Entrance(dungeon)
-    if not (e and here and MS.OnContinent and MS.PlanRoute) then return nil end
-    local c, x, y = MS:OnContinent(e.map, e.x, e.y)
-    if not c then return nil end
-    local ok, legs, secs = pcall(MS.PlanRoute, MS, here, { c = c, x = x, y = y, name = e[1] })
-    return ok and legs and secs or nil
+    if not (dungeon and here and MS.OnContinent and MS.PlanRoute) then return nil end
+    local e = Entrance(dungeon)
+    local doors = e and { e } or RaidDoorsNamed(dungeon)
+    local best
+    for _, d in ipairs(doors) do
+        local c, x, y = MS:OnContinent(d.map, d.x, d.y)
+        if c then
+            local ok, legs, secs = pcall(MS.PlanRoute, MS, here, { c = c, x = x, y = y, name = d[1] })
+            if ok and legs and secs and (not best or secs < best) then best = secs end
+        end
+    end
+    return best
 end
 
 -- ── The listings ───────────────────────────────────────────────────────────

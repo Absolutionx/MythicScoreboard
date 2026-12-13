@@ -8,6 +8,8 @@
   - **The clock waits for your raid's first pull.** A raider out in the world fighting something no longer starts it.
   - **After a /reload, the raid window and the in-run frame show the same time.** While the raid waited for its first pull, the in-run frame counted up on its own.
   - **Loot** keeps the window the size of the Overview; more items than fit scroll.
+  - **Onyxia's phase 3 shows as she lands.** The game hides her health in the fight, so her landing is read from the fight itself, with the first fear as a backup.
+  - **Barrow Deeps lists all eight bosses.** The last three are behind the door the Brooch of the Wardens opens: until you fight one of them, the raid counts as cleared, and its clock stops, once the five before the door are down.
 - **Group finder:**
   - **Your group:** how far each member is from where you're listed for, beside their zone ("~12 min from the dungeon", or "at the dungeon"). Not listed, it's the dungeon most of the group is in.
   - **Raids too:** "at the raid" and "~12 min from the raid", from the raid's nearest entrance, on Your group, Requests and Who. Groups listed for a raid show their travel time.

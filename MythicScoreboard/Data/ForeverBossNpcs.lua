@@ -1,4 +1,4 @@
--- WoW Forever dungeon bosses: which creature each one is (npc) and what it
+-- WoW Forever dungeon and raid bosses: which creature each one is (npc) and what it
 -- looks like (display), so the timeline can draw its portrait before anyone
 -- on this account has met it (Core/Portraits.lua). A boss met in play is
 -- kept in MythicScoreboardPortraitsDB and wins over this list.
@@ -379,4 +379,33 @@ MS.ForeverData.BOSSES = {
     ["Umbra"]                  = { npc = 264172, display = 144022 },
     ["\"Pyromancer\" Braxton"] = { npc = 260468, display = 142457 },
     ["Min'loth the Serpent"]   = { npc = 260274, display = 142322 },
+
+    -- Raids. sure = true: drawn as given, never replaced by the game's
+    -- answer when asked (for these it answers with the wrong model).
+    -- Sonya Darkhallow and the Council of Thorns have none known yet: theirs
+    -- is learned in play. The Wild King: its model is creature 256409's; the
+    -- raid's achievement names him as 250079 (Data/ForeverRaids.lua).
+    -- The Barrow Deeps
+    ["Chillhowl"]                = { npc = 259867, display = 141938, sure = true },
+    ["Elder Tangleclaw"]         = { npc = 259904, display = 145087, sure = true },
+    ["Khalith the Dreadspinner"] = { npc = 259902, display = 144154, sure = true },
+    ["Well of Sorrow"]           = { npc = 259866, display = 144287, sure = true },
+    ["Amethrax"]                 = { npc = 259907, display = 144670, sure = true },
+    ["Del'lynar Songwood"]       = { npc = 259911, display = 142070, sure = true },
+    ["Ravus and Darlissa"]       = { npc = 259905, display = 105317, sure = true },
+    -- Hyjal Summit
+    ["Bandalar"]              = { npc = 249790, display = 136071, sure = true },
+    ["Time-Lost Battalion"]   = { npc = 250081, display = 136165, sure = true },
+    ["Old Gloomlurker"]       = { npc = 250070, display = 140148, sure = true },
+    ["Kathris the Haunted"]   = { npc = 250077, display = 136184, sure = true },
+    ["Elder Minderel"]        = { npc = 253861, display = 138023, sure = true },
+    ["The Wild King"]         = { npc = 250079, display = 139553, sure = true },
+    ["Ancient of Decay"]      = { npc = 250076, display = 137771, sure = true },
+    ["Sylvestris Dusksong"]   = { npc = 257638, display = 140306, sure = true },
+    ["Gharalis the Abyssal"]  = { npc = 250075, display = 138177, sure = true },
+    ["Anara Chillwind"]       = { npc = 249787, display = 136065, sure = true },
+    ["Tracker Stillwind"]     = { npc = 250074, display = 136167, sure = true },
+    ["Nythus the Dreambound"] = { npc = 250078, display = 137726, sure = true },
+    -- Onyxia's Lair
+    ["Onyxia"]                = { npc = 10184,  display = 8570, sure = true },
 }

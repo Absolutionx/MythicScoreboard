@@ -84,6 +84,8 @@ b.tabs[1]:GetScript("OnClick")(b.tabs[1])
 check("10: overview tab", b.views.overview._shown and not b.views.ranks._shown)
 b.tabs[8]:GetScript("OnClick")(b.tabs[8])
 check("10: loot tab", b.views.loot._shown and has(b.views.loot, "^Jailer's Edge$") and has(b.views.loot, "^6 items$"))
+check("10: loot as tall as the overview, not as its items", b.views.loot.height == b.views.overview.height,
+    tostring(b.views.loot.height) .. " vs " .. tostring(b.views.overview.height))
 b.tabs[1]:GetScript("OnClick")(b.tabs[1])
 check("10: back to overview", b.views.overview._shown and not b.views.loot._shown)
 local pt, rel, rp = run("barrow"):GetPoint()
@@ -257,8 +259,8 @@ check("bosses on the line never overlap", overlaps == 0 and kills == 10, overlap
 check("a kill's time beside its boss", UI.RaidDemo("10").pulls[1].badge._text == "6:12")
 slash("raid 20")
 local enc = UI.RAID_ENCOUNTERS
-check("raid data: 5 and 13 bosses, Barrow's encounter IDs all known", #enc.barrow == 5 and #enc.hyjal == 13
-    and enc.barrow[5].encounter == 3484 and enc.hyjal[13].name == "Nythus the Dreambound")
+check("raid data: 8 and 13 bosses, Barrow's encounter IDs all known", #enc.barrow == 8 and #enc.hyjal == 13
+    and enc.barrow[5].encounter == 3484 and enc.barrow[8].encounter == 3490 and enc.hyjal[13].name == "Nythus the Dreambound")
 local hyl = UI.RaidDemo("20").frame.list
 local fold, more = hyl[1], hyl[7]
 local tl = {}

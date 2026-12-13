@@ -111,10 +111,37 @@ end
 
 local current                               -- the run being recorded, while in its raid
 
+-- Whether a run is cleared: every boss down; or, in a raid with bosses
+-- behind a locked door (locked = true: Barrow Deeps' last three), every one
+-- before the door down, while none behind it has been fought this run.
+local function Cleared(run)
+    local def = RAIDS[run.raid]
+    local killed, fought = {}, {}
+    for _, p in ipairs(run.pulls or {}) do
+        if p.name then fought[p.name] = true end
+        if p.kill and p.name then killed[p.name] = true end
+    end
+    local all, open, anyLocked, lockedFought = true, true, false, false
+    for _, name in ipairs(run.bossNames or {}) do
+        if not killed[name] then all = false end
+    end
+    for _, b in ipairs(def and def.bosses or {}) do
+        if b.locked then
+            anyLocked = true
+            if fought[b.name] then lockedFought = true end
+        elseif not killed[b.name] then
+            open = false
+        end
+    end
+    if #(run.bossNames or {}) == 0 then return false end
+    return all or (anyLocked and open and not lockedFought)
+end
+MS._RaidCleared = Cleared                    -- (for tests)
+
 -- A run's boss list as the raid's is now (a run kept from when the list
--- had more, or fewer: Barrow Deeps was taken for eight bosses, it has
--- five), with any boss fought there that isn't on it kept. Cleared: its
--- time stops at the last kill.
+-- had more, or fewer: Barrow Deeps was taken for five bosses in 2.26.2, it
+-- has eight), with any boss fought there that isn't on it kept. Cleared:
+-- its time stops at the last kill.
 function Reconcile(run)
     local def = RAIDS[run.raid]
     if not def then return end
@@ -132,7 +159,7 @@ function Reconcile(run)
         if p.kill and p.e and (not lastKill or p.e > lastKill) then lastKill = p.e end
     end
     run.killed = killed
-    if killed >= #names and #names > 0 and lastKill then
+    if lastKill and Cleared(run) then
         run.clearedAt = run.clearedAt or lastKill
         run.time = run.clearedAt
     else
@@ -194,6 +221,10 @@ local function Now(run) return time() - run.startedAt end
 local function Elapsed(run) return run.clearedAt or Now(run) end
 function MS.RaidElapsed(run)
     if run.clearedAt then return run.clearedAt end
+    -- (waiting for the first pull: held at 0. Tick keeps moving startedAt
+    -- up while it waits, so anything counting from startedAt on its own
+    -- would run ahead of it)
+    if run.waiting then return 0 end
     if run.live and run.startedAt then return time() - run.startedAt end
     return run.time or 0
 end
@@ -544,6 +575,13 @@ local function FightStart(encounterID, name)
     if not boss then return end
     BossIndex(run, boss)
     ReadMeter(run)
+    -- (a boss behind the locked door, fought after those before it were down:
+    -- not cleared after all, the clock going again)
+    if run.clearedAt then
+        for _, b in ipairs((RAIDS[run.raid] or {}).bosses or {}) do
+            if b.locked and b.name == boss then run.clearedAt = nil end
+        end
+    end
     local p = { s = Now(run), name = boss, encounter = Num(encounterID), pull = PullCount(run, boss) + 1, phase = 1 }
     -- (who was in the raid for it: its list shows them, not those gone)
     Roster(run)
@@ -573,10 +611,9 @@ local function FightEnd(encounterID, name, success)
         local first = true
         for _, q in ipairs(run.pulls) do if q ~= p and q.kill and q.name == p.name then first = false end end
         if first then run.killed = (run.killed or 0) + 1 end
-        -- (the last boss down: the raid's time stops at this kill)
-        if not run.clearedAt and (run.killed or 0) >= (run.bosses or 0) and (run.bosses or 0) > 0 then
-            run.clearedAt = p.e
-        end
+        -- (the last boss down, or the last before a locked door: the raid's
+        -- time stops at this kill)
+        if not run.clearedAt and Cleared(run) then run.clearedAt = p.e end
         run.lastKill, run.lastKillAt = p.name, GetTime()
     else
         p.at = run._pct
@@ -847,6 +884,85 @@ MS:On("CHAT_MSG_MONSTER_EMOTE", function(_, text, from)
     local def, _, t = Sign("emote", text, from)
     if def and def.phaseByEmote and t >= PHASE_SIGN_AFTER then ToPhase(current, def.phaseByEmote) end
 end)
+-- You feared, in a fight whose boss fears only in one phase (Onyxia's
+-- Bellowing Roar, once she's landed): that phase at least. Known from the
+-- game's loss of control (its kind, when it can be read), or else from its
+-- "while fleeing" errors as you try to act; not in the pull's first moments.
+local function Feared()
+    if not (current and fight) then return end
+    local def = RAIDS[current.raid]
+    if not (def and def.phaseByFear) then return end
+    local t = Now(current) - (fight.pull.s or 0)
+    if t < PHASE_SIGN_AFTER then return end
+    ToPhase(current, def.phaseByFear)
+end
+local FEAR_KINDS = { FEAR = true, FEAR_MECHANIC = true }
+MS:On("LOSS_OF_CONTROL_ADDED", function(_, unit, index)
+    if unit and unit ~= "player" then return end
+    local LOC = G("C_LossOfControl")
+    if not (LOC and LOC.GetActiveLossOfControlData) then return end
+    local ok, e = pcall(LOC.GetActiveLossOfControlData, index or 1)
+    local kind = ok and type(e) == "table" and e.locType
+    if type(kind) == "string" and not Secret(kind) and FEAR_KINDS[kind] then Feared() end
+end)
+MS:On("UI_ERROR_MESSAGE", function(_, _, text)
+    if type(text) ~= "string" or Secret(text) then return end
+    for _, k in ipairs({ "SPELL_FAILED_FLEEING", "ERR_ATTACK_FLEEING" }) do
+        local s = G(k)
+        if type(s) == "string" and s ~= "" and text == s then Feared(); return end
+    end
+end)
+
+-- A boss's casts, timed: start to end. The game hides which spell a boss
+-- casts in its fight, but not that a cast started and finished, so a phase
+-- whose change comes with a cast of its own length is known by that length
+-- (phaseByCast: { during = phase, min, max seconds, to = phase }). Only a
+-- boss's (its level shown as "??", one you can attack). One cast can come
+-- on several units at once (her target, a nameplate, the raid's targets):
+-- each a cast bar of its own, started together; they're kept as one cast.
+local castStart, castDone, lastCastAt = {}, {}, nil
+local function IsBossUnit(unit)
+    if type(unit) ~= "string" then return false end
+    local okL, level = pcall(G("UnitLevel"), unit)
+    if not (okL and level == -1) then return false end
+    local okA, can = pcall(G("UnitCanAttack"), "player", unit)
+    return okA and can == true
+end
+local function CastRules()
+    if not (current and fight) then return nil end
+    local def = RAIDS[current.raid]
+    return def and def.phaseByCast
+end
+MS:On("UNIT_SPELLCAST_START", function(_, unit, _, _, bar)
+    if bar == nil or Secret(bar) or not CastRules() or not IsBossUnit(unit) then return end
+    if castStart[bar] then return end
+    local now = GetTime()
+    -- (the same cast on another unit: started with the last one)
+    if lastCastAt and now - lastCastAt < 0.8 then castStart[bar] = lastCastAt; return end
+    lastCastAt = now
+    castStart[bar] = now
+end)
+local function CastOver(bar)
+    if bar == nil or Secret(bar) then return nil end
+    local s = castStart[bar]
+    castStart[bar] = nil
+    return s
+end
+MS:On("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, _, bar)
+    local s = CastOver(bar)
+    local rules = CastRules()
+    if not (s and rules) or castDone[s] then return end
+    castDone[s] = true
+    local took = GetTime() - s
+    local phase = fight.pull.phase or 1
+    for _, r in ipairs(rules) do
+        if phase == r.during and took >= r.min and took < r.max then ToPhase(current, r.to) end
+    end
+end)
+MS:On("UNIT_SPELLCAST_STOP", function(_, _, _, _, bar) CastOver(bar) end)
+MS:On("UNIT_SPELLCAST_INTERRUPTED", function(_, _, _, _, bar) CastOver(bar) end)
+MS:On("ENCOUNTER_START", function() castStart, castDone, lastCastAt = {}, {}, nil end)
+
 MS:On("CHAT_MSG_LOOT", function(_, text)
     if not current or not MS._ParseLootMessage then return end
     local ok, who, item = pcall(MS._ParseLootMessage, MS, text)

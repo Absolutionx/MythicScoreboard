@@ -370,10 +370,34 @@ local function MapOf(unit)
     local ok, map = pcall(C.GetBestMapForUnit, unit)
     return ok and MS.ReadableNumber(map) or nil
 end
+-- A raid member's zone, as the raid's roster has it (anyone, anywhere: the
+-- game names the zone even for someone far off), or nil.
+local function RosterZone(unit)
+    local n = type(unit) == "string" and tonumber(unit:match("^raid(%d+)$"))
+    local get = rawget(_G, "GetRaidRosterInfo")
+    if not (n and get) then return nil end
+    local ok, _, _, _, _, _, _, zone = pcall(get, n)
+    return ok and type(zone) == "string" and not MS.IsSecret(zone) and zone ~= "" and zone or nil
+end
+local function MyZone()
+    local get = rawget(_G, "GetRealZoneText")
+    local ok, z = pcall(get or function() end)
+    return ok and type(z) == "string" and not MS.IsSecret(z) and z ~= "" and z or nil
+end
 function MS:InDungeonWithMe(unit)
     if unit == "player" then return true end
     if Yes(rawget(_G, "UnitInRange"), unit) or Yes(rawget(_G, "UnitIsVisible"), unit) then return true end
-    return MapOf("player") == MapOf(unit)                   -- (both none: both inside Forever's dungeon)
+    local mine, theirs = MapOf("player"), MapOf(unit)
+    if mine ~= theirs then return false end
+    -- (both none: both inside Forever's dungeon, as far as the maps say. In
+    -- a raid, people out in the world can have none too: the roster's zone
+    -- decides when it's known, so a raider fighting outside doesn't start
+    -- the clock in here)
+    if mine == nil then
+        local z, me = RosterZone(unit), MyZone()
+        if z and me then return z == me end
+    end
+    return true
 end
 
 -- You or anyone in the dungeon with you in combat.

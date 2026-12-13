@@ -187,6 +187,39 @@ function UI.PaintWhoButtons()
     end
 end
 
+-- How far someone is from where the group's going: "at the dungeon" or
+-- "~12 min from the dungeon", or for a raid "at the raid" / "from the raid"
+-- (a raid isn't a dungeon). Nil when it isn't known.
+local function FlatName(s) return (tostring(s or ""):lower():gsub("[^%w]", "")) end
+function UI.IsRaidName(name)
+    local f = FlatName(name)
+    if f == "" or not MS.RaidEntrances then return false end
+    for _, e in ipairs(MS:RaidEntrances()) do
+        if FlatName(e[1]) == f then return true end
+    end
+    return false
+end
+function UI.Arrival(secs, isRaid)
+    if secs == 0 then return Coloured(isRaid and L["at the raid"] or L["at the dungeon"], P.verdHi) end
+    if secs then return _fmt(isRaid and L["~%s from the raid"] or L["~%s from the dungeon"], MS.MinutesFrom(secs)) end
+end
+-- Where a listing's group is going: its dungeon, or its raid (by the
+-- activity's name, as the raid's entrances have it). Name, and whether
+-- it's a raid.
+function UI.ListingDestination(a)
+    if not a then return nil end
+    if a.dungeon then return a.dungeon, UI.IsRaidName(a.dungeon) end
+    if not MS.RaidEntrances then return nil end
+    for _, text in ipairs({ a.name, a.info and a.info.fullName }) do
+        local f = FlatName(text)
+        if f ~= "" then
+            for _, e in ipairs(MS:RaidEntrances()) do
+                if f:find(FlatName(e[1]), 1, true) then return e[1], true end
+            end
+        end
+    end
+end
+
 -- What /who said about someone, and how far that is from a dungeon.
 function UI.WhereLine(w, dungeon)
     if not w then return "" end
@@ -195,8 +228,8 @@ function UI.WhereLine(w, dungeon)
     local parts = {}
     if w.zone and w.zone ~= "" then parts[#parts + 1] = Coloured(w.zone, P.ivory) end
     local secs = dungeon and w.zone and MS:TravelFromZone(w.zone, dungeon)
-    if secs == 0 then parts[#parts + 1] = Coloured(L["at the dungeon"], P.verdHi)
-    elseif secs then parts[#parts + 1] = _fmt(L["~%s from the dungeon"], MS.MinutesFrom(secs)) end
+    local arrive = UI.Arrival(secs, dungeon and UI.IsRaidName(dungeon))
+    if arrive then parts[#parts + 1] = arrive end
     if w.guild and w.guild ~= "" then parts[#parts + 1] = "<" .. w.guild .. ">" end
     return table.concat(parts, "  ·  ")
 end
@@ -882,12 +915,12 @@ local function About(q)
     if w and w.guild and w.guild ~= "" then parts[#parts + 1] = "<" .. w.guild .. ">" end
     if w and w.zone and w.zone ~= "" then
         parts[#parts + 1] = w.zone
-        -- (how far from your listing's first dungeon)
+        -- (how far from your listing's first dungeon, or its raid)
         local mine = MS:MyListing()
         local a = mine and mine.ids[1] and MS._GroupActivity(mine.ids[1])
-        local secs = a and a.dungeon and MS:TravelFromZone(w.zone, a.dungeon)
-        if secs == 0 then parts[#parts + 1] = Coloured(L["at the dungeon"], P.verdHi)
-        elseif secs then parts[#parts + 1] = _fmt(L["~%s from the dungeon"], MS.MinutesFrom(secs)) end
+        local dest, isRaid = UI.ListingDestination(a)
+        local arrive = UI.Arrival(dest and MS:TravelFromZone(w.zone, dest), isRaid)
+        if arrive then parts[#parts + 1] = arrive end
     end
     if w and w.offline then parts[#parts + 1] = L["/who didn't find them (offline?)"] end
     if w and w.pending then parts[#parts + 1] = L["Asking /who..."] end
@@ -1047,15 +1080,58 @@ local function GroupMemberList(parent)
         r.name = Text(r, "semibold", 13, P.ivory); r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
         r.name:SetWidth(170); r.name:SetWordWrap(false)
         r.tags = Text(r, "medium", 12, P.ash); r.tags:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
-        r.tags:SetWidth(w - 560); r.tags:SetWordWrap(false)
+        r.tags:SetWidth(w - 620); r.tags:SetWordWrap(false)
         r.where = Text(r, "medium", 12, P.ash, "RIGHT"); r.where:SetPoint("RIGHT", -10, 0)
-        r.where:SetWidth(210); r.where:SetWordWrap(false)
+        r.where:SetWidth(270); r.where:SetWordWrap(false)
         r.level = Text(r, "medium", 12, P.ash, "RIGHT"); r.level:SetPoint("RIGHT", r.where, "LEFT", -14, 0)
         r.level:SetWidth(60)
         return r
     end
+    -- The dungeon your group is listed for (or was last, while you're still
+    -- in the group): each member's zone gets how far that is from its
+    -- entrance, as /who's answers do on the other tabs (no /who needed: the
+    -- game gives your group's zones).
+    -- Not listed (or the listing forgotten over a /reload): the dungeon
+    -- most of the group is standing in, if any is in one.
+    local function Flat(s) return (tostring(s or ""):lower():gsub("[^%w]", "")) end
+    local function DungeonAt(zone)
+        local f = Flat(zone)
+        if f == "" then return nil end
+        for _, e in ipairs(MS.ForeverData and MS.ForeverData.ENTRANCES or {}) do
+            local name = e[1]
+            if Flat(name) == f or Flat(name:match("^(.-):") or "") == f then return name:match("^(.-):") or name end
+        end
+        for _, e in ipairs(MS.RaidEntrances and MS:RaidEntrances() or {}) do
+            if Flat(e[1]) == f then return e[1] end
+        end
+    end
+    local function ListedDungeon(list)
+        local mine = MS:MyListing() or MS.groupLastListing
+        local id = mine and mine.ids and mine.ids[1]
+        local a = id and MS._GroupActivity and MS._GroupActivity(id)
+        local dest = UI.ListingDestination(a)
+        if dest then return dest end
+        local count, best, most = {}, nil, 0
+        for _, m in ipairs(list or {}) do
+            local d = m.online ~= false and DungeonAt(m.zone)
+            if d then
+                count[d] = (count[d] or 0) + 1
+                if count[d] > most then best, most = d, count[d] end
+            end
+        end
+        return best
+    end
+    local function ZoneText(zone, dungeon, isRaid)
+        if not zone or zone == "" then return "" end
+        local secs = dungeon and MS:TravelFromZone(zone, dungeon)
+        if secs == 0 then return zone .. "  " .. UI.Arrival(0, isRaid) end
+        if secs then return zone .. "  " .. Coloured(UI.Arrival(secs, isRaid), P.ivory) end
+        return zone
+    end
     function sl.Fill(list)
         local y = 0
+        local dungeon = ListedDungeon(list)
+        local isRaid = dungeon and UI.IsRaidName(dungeon)
         for i, m in ipairs(list) do
             local r = sl.rows[i] or MakeMemberRow()
             sl.rows[i] = r
@@ -1078,7 +1154,8 @@ local function GroupMemberList(parent)
             if not m.online then r.where:SetText(Coloured(L["Offline"], P.ash)); r.name:SetAlpha(0.5)
             else
                 r.name:SetAlpha(1)
-                r.where:SetText(m.dead and Coloured(L["Dead"], RED) .. (m.zone and ("  ·  " .. m.zone) or "") or (m.zone or ""))
+                local zt = ZoneText(m.zone, dungeon, isRaid)
+                r.where:SetText(m.dead and Coloured(L["Dead"], RED) .. (zt ~= "" and ("  ·  " .. zt) or "") or zt)
             end
             r:ClearAllPoints(); r:SetPoint("TOPLEFT", 4, -y)
             r:Show()

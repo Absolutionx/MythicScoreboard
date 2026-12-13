@@ -345,7 +345,8 @@ local function BuildHeader(f, r, t)
         tick:SetScript("OnUpdate", function()
             if not live.live then return end
             -- (all its bosses down: stopped at the last kill)
-            local s = live.clearedAt or _max(0, time() - (live.startedAt or time()))
+            -- (waiting for the first pull: 0, as the in-run frame says)
+            local s = MS.RaidElapsed and MS.RaidElapsed(live) or live.clearedAt or _max(0, time() - (live.startedAt or time()))
             if s ~= shown then shown = s; f.timeValue:SetText(Clock(s)) end
         end)
     end
@@ -1177,7 +1178,9 @@ local function LootRow(v, y, e, idx, byName)
     return y - LOOT_H
 end
 
-local function BuildLoot(f, r)
+-- As tall as the overview (fixed), however many items: more than fit
+-- scroll, as the 40-player overview does; fewer leave the room empty.
+local function BuildLoot(f, r, fixedH)
     local v = View(f)
     LabelBand(v, 0, 26)
     for _, c in ipairs(LCOLS) do
@@ -1187,9 +1190,18 @@ local function BuildLoot(f, r)
     end
     local byName = {}
     for _, p in ipairs(r.players) do byName[p.name] = p end
-    local y = -27
-    for i, e in ipairs(r.loot or {}) do y = LootRow(v, y, e, i, byName) end
-    v.height = -y
+    local items = r.loot or {}
+    fixedH = fixedH or (27 + 8 * LOOT_H)
+    local body, y = v, -27
+    if 27 + #items * LOOT_H > fixedH then
+        v.scroll = UI.MakeScrollFrame(v)
+        v.scroll:SetPoint("TOPLEFT", 0, -27); v.scroll:SetPoint("TOPRIGHT", 0, -27)
+        v.scroll:SetHeight(fixedH - 27)
+        body, y = v.scroll.scrollContent, 0
+    end
+    for i, e in ipairs(items) do y = LootRow(body, y, e, i, byName) end
+    if v.scroll then body:SetHeight(-y); v.scroll.UpdateRange() end
+    v.height = fixedH
     local sum = Text(v, "medium", 15, P.dmg)
     sum:SetPoint("LEFT", Footer(v), "RIGHT", 14, 0)
     sum:SetText(MS.Plural(#(r.loot or {}), "%d item", "%d items"))
@@ -1251,7 +1263,7 @@ local function BuildTabs(f, r, t)
     f.views.overview = BuildOverview(f, r, t); Add(L["Overview"], f.views.overview)
     f.views.ranks = BuildRanks(f, r)
     for _, m in ipairs(METRICS) do Add(L[m.tab], f.views.ranks, m) end
-    f.views.loot = BuildLoot(f, r)
+    f.views.loot = BuildLoot(f, r, f.views.overview.height)
     Add(L["Loot"], f.views.loot)
     SelectTab(f, f.tabs[1])
 end
@@ -1950,6 +1962,15 @@ function MS:RaidDump()
                     -- name, description, journalEncounterID, rootSectionID, link, journalInstanceID,
                     -- dungeonEncounterID, instanceID
                     e.encounters[j] = { name = r[2], journalEncounterID = r[4], dungeonEncounterID = r[8], instanceID = r[9] }
+                    -- Its creatures: id, name, display ID, icon (what the
+                    -- journal draws them with: copied into the boss list).
+                    local cr = {}
+                    for c = 1, 9 do
+                        local q = Pack(pcall(G("EJ_GetCreatureInfo") or error, c, tonumber(r[4]) or r[4]))
+                        if q[1] ~= "true" or q[3] == "nil" then break end
+                        cr[c] = { id = q[2], name = q[3], display = q[5], icon = q[6] }
+                    end
+                    e.encounters[j].creatures = cr
                 end
                 out.journal[#out.journal + 1] = e
             end

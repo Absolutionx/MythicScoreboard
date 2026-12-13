@@ -429,6 +429,16 @@ function MS:BossNpcID(name, aliases)
     end
 end
 
+-- A model from the built-in list that's drawn as given (sure = true), over
+-- any learned or asked of the game. Or nil.
+function MS:SureBossDisplay(name, aliases)
+    local list = BuiltIn()
+    for _, k in ipairs(KeysFor(name, aliases)) do
+        local ids = list[k]
+        if ids and ids.sure and ids.display then return ids.display end
+    end
+end
+
 -- What a boss looks like, from the built-in list: a display ID. Or nil.
 function MS:ShippedBossDisplay(name, aliases)
     local list = BuiltIn()
@@ -450,6 +460,9 @@ function MS:BossPortrait(boss, run)
     end
     if icon then return "icon", icon end
     local aliases = MS.ForeverBossAliases and MS:ForeverBossAliases(boss, run)
+    -- (the raids' bosses: the list's model, nothing learned or asked over it)
+    local sure = boss.name and MS:SureBossDisplay(boss.name, aliases)
+    if sure then return "display", sure end
     local learned = MS:LearnedBossDisplay(boss, aliases)
     if learned then return "display", learned end
     -- Not seen yet, but which creature it is is known: ask the game, and the

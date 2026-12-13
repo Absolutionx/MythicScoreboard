@@ -50,7 +50,22 @@ M.instance = { "Barrow Deeps", "raid", 14 }
 M.Fire("PLAYER_ENTERING_WORLD"); wait(2)
 local run = MS:CurrentRaid()
 check("in Barrow Deeps: a run", run and run.name == "Barrow Deeps" and run.raid == "barrow" and run.size == 10, run and run.name)
-check("its five bosses", run and run.bosses == 5 and run.bossNames[5] == "Amethrax")
+check("its eight bosses, the last three behind the door", run and run.bosses == 8 and run.bossNames[5] == "Amethrax"
+    and run.bossNames[8] == "Sonya Darkhallow")
+-- Cleared: all eight down, or the five before the door with none behind it
+-- fought.
+do
+    local function R(kills, fought)
+        local r = { raid = "barrow", bossNames = run.bossNames, pulls = {} }
+        for _, n in ipairs(kills) do r.pulls[#r.pulls + 1] = { name = n, kill = true } end
+        for _, n in ipairs(fought or {}) do r.pulls[#r.pulls + 1] = { name = n } end
+        return r
+    end
+    local five = { "Chillhowl", "Elder Tangleclaw", "Khalith the Dreadspinner", "Well of Sorrow", "Amethrax" }
+    check("cleared: the five before the door", MS._RaidCleared(R(five)) == true)
+    check("not cleared: four of them", MS._RaidCleared(R({ "Chillhowl", "Elder Tangleclaw", "Well of Sorrow", "Amethrax" })) == false)
+    check("not cleared: the five, and one behind the door fought", MS._RaidCleared(R(five, { "Del'lynar Songwood" })) == false)
+end
 check("everyone in it", run and #run.players == 5, run and #run.players)
 local function P(n) for _, p in ipairs(run.players) do if p.name:match("^" .. n) then return p end end end
 check("roles: the tank and healer the game knows; a mage is damage", P("Girthy").role == "TANK"
@@ -77,6 +92,8 @@ check("then the raid's own", P("Jay").damage == 5000 and P("Akasha").damage == 2
 
 -- Before the first pull: the clock held, and a death not counted.
 check("before the first pull: the clock waits at 0", run.waiting and run.time == 0, run.time)
+check("  its time 0, and the in-run frame's clock not counting up on its own", MS.RaidElapsed(run) == 0
+    and UI.RaidView(run).frame.at == nil)
 M.dead.party2 = true; wait(1)
 check("a death before the first pull: not counted", (P("Skip").deaths or 0) == 0)
 M.dead.party2 = nil; wait(1)
@@ -341,6 +358,55 @@ check("an emote 5 seconds in: still phase 1", ep.phase == 1)
 wait(40); M.Fire("CHAT_MSG_MONSTER_EMOTE", S, S)
 check("her emote past 40 seconds: phase 2", ep.phase == 2)
 M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
+-- Her landing, by how long her cast takes (what it is hidden): in the air,
+-- a boss cast of 1 to 1.85 seconds is phase 3 from its end. One cast on
+-- several units at once (her as targeted, as boss1) is one cast.
+M.roster.boss1.level = -1
+M.roster.target = M.roster.boss1
+M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
+local cp = ony.pulls[#ony.pulls]
+wait(5)
+M.Fire("UNIT_SPELLCAST_START", "boss1", S, S, 101); M.Advance(1.4)
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "boss1", S, S, 101)
+check("a 1.4 s cast on the ground: still phase 1", cp.phase == 1)
+wait(40); M.Fire("CHAT_MSG_MONSTER_EMOTE", S, S)
+check("in the air (her emote): phase 2", cp.phase == 2)
+M.Fire("UNIT_SPELLCAST_START", "boss1", S, S, 102); M.Advance(3)
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "boss1", S, S, 102)
+check("a 3 s cast in the air (a breath): still phase 2", cp.phase == 2)
+M.Fire("UNIT_SPELLCAST_START", "boss1", S, S, 103); M.Advance(0.2)
+M.Fire("UNIT_SPELLCAST_START", "target", S, S, 104); M.Advance(1.2)
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "target", S, S, 104)
+check("the same cast on two units, 1.4 s: phase 3, she's landed", cp.phase == 3 and cp.phaseAt[3] ~= nil)
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "boss1", S, S, 103)
+check("  counted once", cp.phase == 3)
+M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
+M.roster.target = nil
+-- Feared (her Bellowing Roar comes only once she's landed): phase 3, by the
+-- game's "while fleeing" error as you try to act; not in the first moments.
+rawset(_G, "SPELL_FAILED_FLEEING", "Can't do that while fleeing")
+M.Fire("ENCOUNTER_START", 1084, "Onyxia", 14, 40)
+local fp = ony.pulls[#ony.pulls]
+wait(5); M.Fire("UI_ERROR_MESSAGE", 57, "Can't do that while fleeing")
+check("feared 5 seconds in: still phase 1", fp.phase == 1)
+wait(60); M.Fire("UI_ERROR_MESSAGE", 61, "Spell is not ready yet.")
+check("another error: still phase 1", fp.phase == 1)
+M.Fire("UI_ERROR_MESSAGE", 57, "Can't do that while fleeing")
+check("feared past 40 seconds: phase 3", fp.phase == 3)
+M.Fire("ENCOUNTER_END", 1084, "Onyxia", 14, 40, 0)
+M.roster.boss1.level = nil
+-- In a raid, someone out in the world with no map (as inside Forever's
+-- instances): the roster's zone says they aren't in here with you.
+do
+    local cm, gri = C_Map, rawget(_G, "GetRaidRosterInfo")
+    C_Map = { GetBestMapForUnit = function() return nil end }
+    rawset(_G, "GetRaidRosterInfo", function(n)
+        return "R" .. n, 0, 1, 60, "Mage", "MAGE", n == 3 and "Winterspring" or "Onyxia's Lair"
+    end)
+    check("a raider in Winterspring: not in here with you", MS:InDungeonWithMe("raid3") == false)
+    check("a raider in the lair: with you", MS:InDungeonWithMe("raid4") == true)
+    C_Map = cm; rawset(_G, "GetRaidRosterInfo", gri)
+end
 rawset(_G, "UnitHealth", function(u) if u == "boss1" then return hp end return uh0 and uh0(u) or 100 end)
 -- A player with more than three items: the rest on hovering "+N".
 for i = 1, 4 do table.insert(ony.loot, { link = "|cnIQ4:|Hitem:29000" .. i .. "::::::::60:::::|h[Scale " .. i .. "]|h|r", who = ony.players[1].name, t = 1 }) end

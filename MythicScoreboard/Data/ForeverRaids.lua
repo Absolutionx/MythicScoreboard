@@ -3,15 +3,15 @@
 -- NPC ID, and for some the encounter ID that ENCOUNTER_START and
 -- ENCOUNTER_END report), and where its entrance is.
 --
--- Every boss has its encounter ID: Barrow Deeps' and six of Hyjal
+-- Every boss has its encounter ID: Barrow Deeps' eight and six of Hyjal
 -- Summit's from the client's data, Hyjal's other seven from Warcraft Logs'
 -- Forever rankings on release day (which agree with all fourteen we had).
 -- An encounter not listed is still learned the first time it's fought
 -- (Core/RaidRun.lua).
--- Barrow Deeps has five bosses. (Its achievement in the client's data names
--- eight: Del'lynar Songwood, Ravus and Darlissa and Sonya Darkhallow aren't
--- in the raid, and with them on the list it never counted as cleared.)
--- Order: the achievement's for Barrow Deeps; for
+-- Barrow Deeps' last three (locked = true) are behind a door the Brooch of
+-- the Wardens opens: until a run fights one of them, it's cleared, and its
+-- clock stops, when the five before the door are down.
+-- Order: the achievement's for Barrow Deeps (Sonya Darkhallow last); for
 -- Hyjal Summit, the wiki's (Nythus the Dreambound last; the raid lets
 -- groups choose their route).
 --
@@ -30,20 +30,23 @@ MS.ForeverData = D
 
 D.RAIDS = {
     barrow = {
-        name = "Barrow Deeps", aka = { "The Barrow Deeps" }, size = 10, instanceID = 3052,
+        name = "Barrow Deeps", aka = { "The Barrow Deeps" }, size = 10, final = "Sonya Darkhallow", instanceID = 3052,
         bosses = {
             { name = "Chillhowl",                npc = 259867, encounter = 3491 },
             { name = "Elder Tangleclaw",         npc = 259904, encounter = 3486 },
             { name = "Khalith the Dreadspinner", npc = 259902, encounter = 3489 },
             { name = "Well of Sorrow",           npc = 259866, encounter = 3483 },
             { name = "Amethrax",                 npc = 259907, encounter = 3484 },
+            { name = "Del'lynar Songwood",       npc = 259911, encounter = 3487, locked = true },
+            { name = "Ravus and Darlissa",       npc = 259905, encounter = 3485, locked = true },
+            { name = "Sonya Darkhallow",         npc = 259912, encounter = 3490, locked = true },
         },
     },
     hyjal = {
         name = "Hyjal Summit", size = 20, final = "Nythus the Dreambound", instanceID = 2981,
         bosses = {
             { name = "Bandalar",              npc = 249790, encounter = 3337 },
-            { name = "Time-Lost Battalion",                 encounter = 3339 },
+            { name = "Time-Lost Battalion",   npc = 250081, encounter = 3339 },
             { name = "Old Gloomlurker",       npc = 250070, encounter = 3338 },
             { name = "Kathris the Haunted",   npc = 250077, encounter = 3346 },
             { name = "Elder Minderel",        npc = 253861, encounter = 3342 },
@@ -74,6 +77,15 @@ D.RAIDS = {
         phaseByYellCount = { 1, 2 },
         -- Her emotes (Deep Breath) come only in the air: phase 2 at least.
         phaseByEmote = 2,
+        -- Her fear (Bellowing Roar) comes only once she's landed: you feared
+        -- in her pull is phase 3. In a boss fight the game hides her health
+        -- and her words, so this is how phase 3 is known there (when you
+        -- aren't feared, it isn't).
+        phaseByFear = 3,
+        -- Her casts, by how long each takes (what it is is hidden in a boss
+        -- fight, its start and end aren't): in the air, a cast of 1 to 1.85
+        -- seconds is her landing, phase 3 from its end.
+        phaseByCast = { { during = 2, min = 1.0, max = 1.85, to = 3 } },
         bosses = {
             { name = "Onyxia", npc = 10184, encounter = 1084 },
         },
@@ -95,6 +107,4 @@ D.RAID_ENTRANCES = {
     { "Barrow Deeps",  raid = "barrow", map = 1447, x = 0.387, y = 0.334, inside = "Blackmaw Hold" },
 }
 
--- Onyxia's model is the classic one, so her portrait is drawn straight
--- away; the new raids' bosses are learned from the game.
-if D.BOSSES and not D.BOSSES["Onyxia"] then D.BOSSES["Onyxia"] = { npc = 10184, display = 8570 } end
+-- (every raid boss's model: in the boss list, Data/ForeverBossNpcs.lua)

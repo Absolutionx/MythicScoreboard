@@ -1520,5 +1520,23 @@ do
     entry = entry0
 end
 
+-- Where a group's going: a dungeon, or a raid (its own words: a raid isn't
+-- a dungeon), by its entrances' names.
+do
+    local UI = MS.UI
+    check("a raid by its name: Onyxia's Lair", UI.IsRaidName("Onyxia's Lair") == true and UI.IsRaidName("Stratholme") == false)
+    local dest, isRaid = UI.ListingDestination({ name = "Onyxia's Lair (40)" })
+    check("a listing for Onyxia: going to the raid", dest == "Onyxia's Lair" and isRaid == true, tostring(dest))
+    dest, isRaid = UI.ListingDestination({ dungeon = "Shadowfang Keep" })
+    check("a listing for a dungeon: the dungeon", dest == "Shadowfang Keep" and isRaid == false)
+    check("at the raid / at the dungeon", UI.Arrival(0, true):find("at the raid", 1, true) and UI.Arrival(0, false):find("at the dungeon", 1, true))
+    check("from the raid / from the dungeon", UI.Arrival(600, true):find("from the raid", 1, true) and UI.Arrival(600, false):find("from the dungeon", 1, true))
+    check("not known: nothing", UI.Arrival(nil, true) == nil)
+    local doors = MS._GroupRaidDoorsNamed("Barrow Deeps")
+    local inside = false
+    for _, d in ipairs(doors) do if d.inside then inside = true end end
+    check("Barrow Deeps: its ways in out in the world, not the one inside another dungeon", #doors >= 1 and not inside, #doors)
+end
+
 io.stdout:write("forever: " .. passes .. " passed, " .. fails .. " failed\n")
 os.exit(fails == 0 and 0 or 1)

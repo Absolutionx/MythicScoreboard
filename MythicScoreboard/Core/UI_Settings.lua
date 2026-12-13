@@ -533,7 +533,9 @@ function UI.BuildSettingsPopup(sbFrame, settBtn)
     settPop:SetFrameStrata("FULLSCREEN_DIALOG")
     settPop:EnableMouse(true)
     settPop:SetPoint("TOPRIGHT", settBtn, "BOTTOMRIGHT", 0, -4)
-    Box(settPop)
+    -- The scoreboard window's own stone and bronze: grain, the black and
+    -- dark-bronze hairlines, the bronze top rule and its warm light.
+    UI.BuildChrome(settPop, 40)
     settPop:Hide()
     settPop.Refresh = function() end
 
