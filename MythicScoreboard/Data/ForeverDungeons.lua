@@ -17,11 +17,9 @@ MS.ForeverData = D
 --                aka = {...}    (other names the game may use for it)
 -- Dungeons with an empty boss list are announced but not yet documented.
 --
--- Sources: the classic dungeons from the game as it was; WoW Forever's own
--- dungeons from the public guides on warcrafttavern.com (Nov 2026), checked
--- against method.gg, lfcarry.com and allthings.how where they differ, with
--- the level ranges from Wowhead's Forever dungeon overview. Other names the
--- game used in our own runs are kept as aka.
+-- The classic dungeons as the game had them; WoW Forever's own from public
+-- guides (Nov 2026), compared where they differ, and checked in our own
+-- runs. Other names the game used in our runs are kept as aka.
 
 D.DUNGEONS = {
     ["Ragefire Chasm"] = { levels = {13, 18}, final = "Bazzalan", bosses = {
@@ -230,8 +228,8 @@ D.INSTANCE_ALIASES = {
 -- Wings by the map the game says you're on (C_Map.GetBestMapForUnit): the
 -- four Scarlet Monastery wings share one instance, but each is its own map.
 -- The game names all four just "Scarlet Monastery", so the name can't say.
--- (warcraft.wiki.gg/wiki/UiMapID; a map the bosses show to be another wing
--- is learned and wins over this.)
+-- (The game's map IDs; a map the bosses show to be another wing is
+-- learned and wins over this.)
 D.WING_MAPS = {
     [302] = "Scarlet Monastery: Graveyard", [303] = "Scarlet Monastery: Library",
     [304] = "Scarlet Monastery: Armory",    [305] = "Scarlet Monastery: Cathedral",
@@ -339,9 +337,8 @@ D.WING_TRASH = {
 }
 
 -- Dungeon entrances, for the world map's markers (Core/MapPins.lua): the
--- zone's map ID and the spot on it (x, y from 0 to 1). The classic ones from
--- Wowhead's Forever dungeon overview, WoW Forever's own from the
--- warcrafttavern.com guides (Nov 2026); wings that share an entrance share a
+-- zone's map ID and the spot on it (x, y from 0 to 1), from public guides
+-- (Nov 2026) and checked in game; wings that share an entrance share a
 -- marker. levels: for dungeons not in DUNGEONS above.
 D.ENTRANCES = {
     { "Ragefire Chasm",               map = 1454, x = 0.520, y = 0.490 },

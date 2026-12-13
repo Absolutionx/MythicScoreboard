@@ -3,7 +3,7 @@
 ## 2.26.3
 
 ### WoW Forever
-- **Raid boss portraits** are the bosses' own, as in Dungeon Journal: Onyxia, Hyjal Summit and the Barrow Deeps. Chillhowl, Elder Tangleclaw, Khalith and Well of Sorrow showed a gold face, and Bandalar showed Onyxia. (Sonya Darkhallow and the Council of Thorns still have none: no model is known for them.)
+- **Raid boss portraits** are the bosses' own: Onyxia, Hyjal Summit and the Barrow Deeps. Chillhowl, Elder Tangleclaw, Khalith and Well of Sorrow showed a gold face, and Bandalar showed Onyxia. (Sonya Darkhallow and the Council of Thorns still have none: no model is known for them.)
 - **Raids:**
   - **The clock waits for your raid's first pull.** A raider out in the world fighting something no longer starts it.
   - **After a /reload, the raid window and the in-run frame show the same time.** While the raid waited for its first pull, the in-run frame counted up on its own.

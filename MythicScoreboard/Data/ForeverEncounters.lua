@@ -7,8 +7,8 @@
 -- [id] = { dungeon, boss as ForeverDungeons.lua names it, also = { other
 -- bosses the same fight ends } }
 --
--- Sources: Forever's DungeonEncounter table, warcraft.wiki.gg, and the
--- encounters the game sent in our own runs.
+-- From the game's own encounter data, and the encounters the game sent in
+-- our own runs.
 local MS = _G["MythicScoreboard"]
 MS.ForeverData = MS.ForeverData or {}
 MS.ForeverData.ENCOUNTERS = {
