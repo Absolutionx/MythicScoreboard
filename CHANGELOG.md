@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.26.3
+
+### WoW Forever
+- **Raid boss portraits** are the bosses' own, as in Dungeon Journal: Onyxia, Hyjal Summit and the Barrow Deeps. Chillhowl, Elder Tangleclaw, Khalith and Well of Sorrow showed a gold face, and Bandalar showed Onyxia. (Sonya Darkhallow and the Council of Thorns still have none: no model is known for them.)
+- **Raids:**
+  - **The clock waits for your raid's first pull.** A raider out in the world fighting something no longer starts it.
+  - **After a /reload, the raid window and the in-run frame show the same time.** While the raid waited for its first pull, the in-run frame counted up on its own.
+  - **Loot** keeps the window the size of the Overview; more items than fit scroll.
+- **Group finder:**
+  - **Your group:** how far each member is from where you're listed for, beside their zone ("~12 min from the dungeon", or "at the dungeon"). Not listed, it's the dungeon most of the group is in.
+  - **Raids too:** "at the raid" and "~12 min from the raid", from the raid's nearest entrance, on Your group, Requests and Who. Groups listed for a raid show their travel time.
+- **Map search turns the map again**, through the game's own map: no more "MythicScoreboard tried to call the protected function SetPassThroughButtons" when opening the map in combat later on.
+- **Settings** have the scoreboard's grain and bronze edges.
+
 ## 2.26.2
 
 ### WoW Forever
