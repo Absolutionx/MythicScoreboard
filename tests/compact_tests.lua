@@ -203,6 +203,20 @@ check("preview: resized and kept", math.abs(MS:GetCompactScale() - 1.3) < 0.01 a
 check("preview: off again", MS:ToggleCompactPreview() == false and not frame()._shown)
 MS:SetCompactScale(5); check("size: no more than 160%", MS:GetCompactScale() == 1.6)
 MS:SetCompactScale(1)
+-- Its text, made smaller: shrinks less than the frame (a quarter at most).
+do
+    local fs = MS.UI.Text(frame(), "medium", 10)
+    local drawnR
+    fs._msRawColor = function(_, r) drawnR = r end
+    fs:SetTextColor(0.6, 0.6, 0.6, 1)
+    check("100%: its colour as asked", drawnR == 0.6, drawnR)
+    MS:SetCompactScale(0.6)
+    check("60%: its small text a quarter bigger", math.abs(fs._fontSize - 12.5) < 1e-6, fs._fontSize)
+    check("60%: its colour lifted toward white (a third of the way)", drawnR and math.abs(drawnR - (0.6 + 0.4 * 0.35)) < 1e-6, drawnR)
+    check("  read back as asked", fs:GetTextColor() == 0.6)
+    MS:SetCompactScale(1)
+    check("100%: as made", fs._fontSize == 10 and drawnR == 0.6, fs._fontSize)
+end
 -- Opens in the detailed view, whatever's picked; a right-click picks another.
 MS:SetCompactStyle("minimal")
 MS:ToggleCompactPreview()

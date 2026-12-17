@@ -212,9 +212,59 @@ local FONTS = {
     semibold = MEDIA .. "Fonts\\BarlowSemiCondensed-SemiBold.ttf",
 }
 
+-- ── Small text in a shrunk window ──────────────────────────────────────────
+-- A window shrinks as a whole, its text with it, and small text goes soft
+-- and hard to read on screen. In a window made smaller than its usual size,
+-- text shrinks less than the window: small text grows toward TEXT_FLOOR on
+-- screen, but never past TEXT_MAX_GROW of its size, so it still fits where
+-- it's laid out. At the usual size and above, nothing changes.
+local TEXT_FLOOR, TEXT_MAX_GROW = 9, 1.25
+local function WindowOf(fs)
+    local p = fs.GetParent and fs:GetParent()
+    for _ = 1, 20 do
+        if not p then return nil end
+        if rawget(p, "_msTextScale") then return p end
+        p = p.GetParent and p:GetParent()
+    end
+end
+local function SizeIn(win, size)
+    local s = win and win._msTextScale or 1
+    if s >= 1 or type(size) ~= "number" then return size end
+    return math.min(math.max(size, TEXT_FLOOR / s), size * TEXT_MAX_GROW)
+end
+-- Under 90%, small text is also drawn to be read: the heavier weight (the
+-- body weight's thin strokes wash out small), a size that lands on whole
+-- pixels on screen (in between, the game blurs it), and colours lifted
+-- toward white the smaller the window (a third of the way at the smallest).
+local SHARP_UNDER = 0.9
+local function Sharp(win)
+    return win and win._msTextScale and win._msTextScale < SHARP_UNDER
+end
+local function PixelsPerUnit(win)
+    local phys = rawget(_G, "GetPhysicalScreenSize")
+    local ok, _, h = pcall(phys or function() end)
+    local eff = win.GetEffectiveScale and win:GetEffectiveScale()
+    if not (ok and type(h) == "number" and h > 0 and type(eff) == "number" and eff > 0) then return nil end
+    return h / 768 * eff
+end
+local function Lift(win)
+    local s = win and win._msTextScale or 1
+    if s >= 1 then return 0 end
+    return math.min(0.35, (1 - s) * 0.9)
+end
+
 local function SetFont(fs, kind, size, flags, script)
     flags = flags or ""
-    local path = (kind == "game") and _FONT_PATH or FONTS[kind] or _FONT_PATH
+    -- (the window it's in, found once and kept)
+    local win = fs._msWin
+    if win == nil then
+        win = WindowOf(fs) or false
+        fs._msWin = win
+        if win then win._msFonts[fs] = true end
+    end
+    local drawKind = kind
+    if Sharp(win or nil) and (kind == "medium" or kind == "regular") then drawKind = "semibold" end
+    local path = (drawKind == "game") and _FONT_PATH or FONTS[drawKind] or _FONT_PATH
     local shown = ShownScript()
     if shown then
         -- The game font has these letters in that language's own client; a
@@ -223,10 +273,49 @@ local function SetFont(fs, kind, size, flags, script)
     end
     if script then path = SCRIPT_FONTS[script] or _FONT_PATH end
     fs._msKind, fs._msSize, fs._msFlags, fs._msScript = kind, size, flags, script
-    local ok = fs:SetFont(path, size, flags)
-    if ok == false or not fs:GetFont() then
-        fs:SetFont(_FONT_PATH, size, flags)
+    local drawn = SizeIn(win or nil, size)
+    if Sharp(win or nil) and type(drawn) == "number" then
+        local px = PixelsPerUnit(win)
+        if px then drawn = math.max(1, math.floor(drawn * px + 0.5)) / px end
     end
+    local ok = fs:SetFont(path, drawn, flags)
+    if ok == false or not fs:GetFont() then
+        fs:SetFont(_FONT_PATH, drawn, flags)
+    end
+end
+
+-- A window whose text follows its size: marked as it's made (before its
+-- text), then told each new size.
+function UI.MarkTextWindow(win, scale)
+    win._msTextScale = tonumber(scale) or 1
+    win._msFonts = win._msFonts or setmetatable({}, { __mode = "k" })
+end
+function UI.SetTextScale(win, scale)
+    if not (win and rawget(win, "_msTextScale")) then return end
+    scale = tonumber(scale) or 1
+    -- (in steps, so dragging the corner doesn't set every font every frame)
+    local function Step(s) return s >= 1 and 1 or math.floor(s * 40 + 0.5) / 40 end
+    local was = Step(win._msTextScale)
+    win._msTextScale = scale
+    if Step(scale) == was then return end
+    for fs in pairs(win._msFonts) do
+        if fs._msKind then
+            SetFont(fs, fs._msKind, fs._msSize, fs._msFlags, fs._msScript)
+            fs._fitText = nil        -- (a fitted name fits again at the next redraw)
+        end
+        if fs._msCol then fs:SetTextColor(fs._msCol[1], fs._msCol[2], fs._msCol[3], fs._msCol[4]) end
+    end
+end
+-- Its colour, as asked, lifted in a small window (kept, to lift again as
+-- the window's size changes).
+local function LiftedTextColor(fs, r, g, b, a)
+    fs._msCol = { r, g, b, a }
+    local win = fs._msWin
+    local k = win and Lift(win) or 0
+    if k > 0 and type(r) == "number" and type(g) == "number" and type(b) == "number" then
+        r, g, b = r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k
+    end
+    return fs._msRawColor(fs, r, g, b, a)
 end
 
 -- SetText for text that may hold a name in another script: switches the
@@ -242,6 +331,17 @@ end
 local function Text(parent, kind, size, col, justify, flags, layer)
     local fs = parent:CreateFontString(nil, layer or "OVERLAY")
     SetFont(fs, kind, size, flags)
+    if fs._msWin then
+        fs._msRawColor = fs.SetTextColor
+        fs.SetTextColor = LiftedTextColor
+        -- (read back as asked, not as lifted: lifted again, it would creep)
+        local rawGet = fs.GetTextColor
+        fs.GetTextColor = function(self)
+            local c = self._msCol
+            if c then return c[1], c[2], c[3], c[4] or 1 end
+            return rawGet(self)
+        end
+    end
     col = col or P.ivory
     fs:SetTextColor(col[1], col[2], col[3], col[4] or 1)
     -- A thin dark shadow keeps light text sharp on the dark stone (not

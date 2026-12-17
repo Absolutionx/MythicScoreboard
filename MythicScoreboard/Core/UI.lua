@@ -75,6 +75,7 @@ function UI.ScaleFrame(f, s, posKey)
     if not (f and s) then return end
     local left, top, old = f:GetLeft(), f:GetTop(), f:GetEffectiveScale()
     f:SetScale(s)
+    UI.SetTextScale(f, s)
     if left and top and old then
         local new = f:GetEffectiveScale()
         f:ClearAllPoints()
@@ -157,6 +158,7 @@ end
 
 local function BuildWindow()
     sbFrame = CreateFrame("Frame", "MythicScoreboardFrame", UIParent)
+    UI.MarkTextWindow(sbFrame, MS:GetWindowScale())
     UI.frame = sbFrame
     sbFrame:SetSize(FRAME_W, FRAME_H)
     -- HIGH, as windows are; toplevel so a click brings it to the front. (In

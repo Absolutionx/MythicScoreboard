@@ -93,6 +93,34 @@ MS:SetWindowScale(1)
 MS:SetWindowScale(1.3)
 grip:GetScript("OnMouseDown")(grip, "RightButton")
 check("right-click the corner: 100% again", MS:GetWindowScale() == 1 and math.abs(win:GetScale() - 1) < 1e-6)
+-- Text in a smaller window shrinks less than the window: small text grows
+-- toward 9 on screen, never past a quarter more; titles hardly change; at
+-- 100% and above, as made.
+do
+    local UI = MS.UI
+    local small = UI.Text(win, "medium", 10)
+    local title = UI.Text(win, "title", 22)
+    local deep = UI.Text(CreateFrame("Frame", nil, CreateFrame("Frame", nil, win)), "medium", 11)
+    local function on(fs) return fs._fontSize end
+    MS:SetWindowScale(1)
+    check("100%: text as made", on(small) == 10 and on(title) == 22 and on(deep) == 11)
+    MS:SetWindowScale(0.6)
+    check("60%: small text a quarter bigger (the most)", math.abs(on(small) - 12.5) < 1e-6, on(small))
+    check("60%: in frames inside the window too", math.abs(on(deep) - 13.75) < 1e-6, on(deep))
+    check("60%: a title as made (big enough)", on(title) == 22, on(title))
+    check("60%: body text in the heavier weight, a title in its own", small._fontPath:find("SemiBold", 1, true) ~= nil
+        and title._fontPath:find("Cinzel", 1, true) ~= nil, small._fontPath)
+    MS:SetWindowScale(0.8)
+    check("80%: small text toward 9 on screen", math.abs(on(small) - 11.25) < 1e-6, on(small))
+    MS:SetWindowScale(1.3)
+    check("130%: text as made", on(small) == 10 and on(deep) == 11)
+    check("130%: and in its own weight", small._fontPath:find("Medium", 1, true) ~= nil, small._fontPath)
+    local made = UI.Text(win, "medium", 10)
+    MS:SetWindowScale(0.6)
+    check("text made after: follows too", math.abs(on(made) - 12.5) < 1e-6, on(made))
+    MS:SetWindowScale(1)
+    check("back to 100%: all as made", on(small) == 10 and on(made) == 10 and on(deep) == 11)
+end
 -- Settings' Reset size button.
 MS:SetWindowScale(0.7)
 local pop = win.SettingsPopup

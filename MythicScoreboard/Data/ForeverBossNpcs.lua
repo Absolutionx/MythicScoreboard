@@ -40,7 +40,7 @@ MS.ForeverData.BOSSES = {
     ["Izha'Rel"]           = { npc = 253218, display = 143040 },
     ["Tor'Rel"]            = { npc = 261811, display = 143039 },
     ["Nanaya"]             = { npc = 261809, display = 143832 },
-    ["King Op"]            = { npc = 261993 },     -- (its model: asked of the game)
+    ["King Op"]            = { npc = 261993, display = 143129 },
 
     -- Blackmaw Hold
     ["Withermaw"]              = { npc = 247195, display = 140708 },
@@ -54,7 +54,7 @@ MS.ForeverData.BOSSES = {
     ["Gortek the Apprentice"]  = { npc = 269111, display = 145808 },
     ["Tunnelweb Matriarch"]    = { npc = 250034, display = 2424 },
     ["Sabella No-Eyes"]        = { npc = 269151, display = 6829 },
-    ["Mopes"]                  = { npc = 247412 },     -- (its model: asked of the game)
+    ["Mopes"]                  = { npc = 247412, display = 130499 },
 
     -- Alcaz Prison
     ["Overseer Wrex"]        = { npc = 255391, display = 7914 },
@@ -213,7 +213,7 @@ MS.ForeverData.BOSSES = {
     ["Malor the Zealous"]      = { npc = 11032, display = 10458 },
     ["Postmaster Malown"]      = { npc = 11143, display = 10669 },
     ["Ezra Grimm"]             = { npc = 11058, display = 10475 },
-    ["Crimson Hammersmith"]    = { npc = 11120 },      -- (its model: asked of the game)
+    ["Crimson Hammersmith"]    = { npc = 11120, display = 10637 },
     ["Cannon Master Willey"]   = { npc = 10997, display = 10674 },
     ["Archivist Galford"]      = { npc = 10811, display = 10544 },
     ["Balnazzar"]              = { npc = 10813, display = 10691 },
@@ -221,7 +221,7 @@ MS.ForeverData.BOSSES = {
     ["Sothos"]                 = { npc = 16102, display = 16003 },
 
     -- Stratholme: Undead
-    ["Black Guard Swordsmith"] = { npc = 11121 },      -- (its model: asked of the game)
+    ["Black Guard Swordsmith"] = { npc = 11121, display = 775 },
     ["Stonespine"]           = { npc = 10809, display = 7856 },
     ["Magistrate Barthilas"] = { npc = 10435, display = 10433 },
     ["Nerub'enkan"]          = { npc = 10437, display = 9793 },
@@ -382,8 +382,8 @@ MS.ForeverData.BOSSES = {
 
     -- Raids. sure = true: drawn as given, never replaced by the game's
     -- answer when asked (for these it answers with the wrong model).
-    -- Sonya Darkhallow and the Council of Thorns have none known yet: theirs
-    -- is learned in play. The Wild King: its model is creature 256409's; the
+    -- Sonya Darkhallow has none known yet: hers is learned in play. The
+    -- Council of Thorns: drawn as Elder Sendariel, the first of its four. The Wild King: its model is creature 256409's; the
     -- raid's achievement names him as 250079 (Data/ForeverRaids.lua).
     -- The Barrow Deeps
     ["Chillhowl"]                = { npc = 259867, display = 141938, sure = true },
@@ -406,6 +406,7 @@ MS.ForeverData.BOSSES = {
     ["Anara Chillwind"]       = { npc = 249787, display = 136065, sure = true },
     ["Tracker Stillwind"]     = { npc = 250074, display = 136167, sure = true },
     ["Nythus the Dreambound"] = { npc = 250078, display = 137726, sure = true },
+    ["Council of Thorns"]     = { npc = 250082, display = 136168, sure = true },
     -- Onyxia's Lair
     ["Onyxia"]                = { npc = 10184,  display = 8570, sure = true },
 }

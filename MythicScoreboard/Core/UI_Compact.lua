@@ -107,6 +107,12 @@ local function TextWidth(fs)
     local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
     return _ceil(w or 0)
 end
+-- A cell's text in a column of its own: one line, its width, stepping down
+-- a size or two to fit (a longer translation, a bigger size in a small frame).
+local function InCell(fs, w, text, size)
+    OneLine(fs, w, size)
+    UI.FitText(fs, text, "game", GameSize(size), GameSize(size) - 3)
+end
 local function Rule(key, y)
     local t = Bar(key, P.line)
     Place(t, PAD, y); t:SetSize(W - 2 * PAD, 1)
@@ -366,9 +372,9 @@ local function KeyStats(run, bosses, y)
     }
     for i, c in ipairs(cells) do
         local lbl = FS("cellL" .. i, "regular", 11, P.ash, "LEFT")
-        Place(lbl, PAD + (i - 1) * col, y); lbl:SetText(c[1])
+        Place(lbl, PAD + (i - 1) * col, y); InCell(lbl, col - 4, c[1], 11)
         local val = FS("cellV" .. i, "semibold", 15, P.ivory, "LEFT")
-        Place(val, PAD + (i - 1) * col, y - 13); val:SetText(c[2])
+        Place(val, PAD + (i - 1) * col, y - 13); InCell(val, col - 4, c[2], 15)
     end
     return y - 34
 end
@@ -804,9 +810,9 @@ local function Progress(run, y)
     }
     for i, c in ipairs(cells) do
         local l = FS("pcl" .. i, "regular", 11, P.ash, "LEFT")
-        Place(l, PAD + (i - 1) * col, y); l:SetText(c[1])
+        Place(l, PAD + (i - 1) * col, y); InCell(l, col - 4, c[1], 11)
         local v = FS("pcv" .. i, "semibold", 14, P.ivory, "LEFT")
-        Place(v, PAD + (i - 1) * col, y - 13); v:SetText(c[2])
+        Place(v, PAD + (i - 1) * col, y - 13); InCell(v, col - 4, c[2], 14)
     end
     return y - 34
 end
@@ -1027,6 +1033,7 @@ end
 
 local function Build()
     f = CreateFrame("Button", "MythicScoreboardCompact", UIParent)
+    UI.MarkTextWindow(f, MS:GetCompactScale())
     f:SetSize(W, 120)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
