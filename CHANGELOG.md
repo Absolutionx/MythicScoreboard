@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.4
+
+### WoW Forever
+- **More boss portraits:** the Council of Thorns, drawn as Elder Sendariel, and Mopes, King Op, Crimson Hammersmith and Black Guard Swordsmith, shown before anyone has met them.
+
+### Everyone
+- **Text stays readable in a smaller window.** Below 100%, the scoreboard's and the in-run frame's small text shrinks less than the window. Below 90%, it's also drawn crisper, heavier and brighter. At 100% and above, nothing changes.
+- **The in-run frame's numbers keep to their columns.** Mobs killed, Deaths and Gold looted (and Bosses, Enemy Forces and Deaths in a keystone) no longer run into each other; a label too long for its column steps down a size.
+
 ## 2.26.3
 
 ### WoW Forever
